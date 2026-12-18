@@ -3,9 +3,8 @@ import { headers as getHeaders } from 'next/headers.js'
 import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 
-import { checkRole } from '@/access/utilities'
 import { ConsentForm } from '@/components/forms/ConsentForm'
-import { MCP_SCOPES } from '@/lib/auth/options'
+import { isAllowedMcpAdmin, MCP_SCOPES } from '@/lib/auth/options'
 import configPromise from '@payload-config'
 
 const ADMIN_ONLY_SCOPES = new Set<string>(MCP_SCOPES)
@@ -38,7 +37,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Sear
   const scopes = rawScope.split(/\s+/).filter(Boolean)
 
   const requestsAdminScope = scopes.some((scope) => ADMIN_ONLY_SCOPES.has(scope))
-  const isAdminUser = checkRole(['admin'], user)
+  const isAdminUser = isAllowedMcpAdmin(user)
 
   return (
     <div className="container my-16 max-w-xl space-y-6">

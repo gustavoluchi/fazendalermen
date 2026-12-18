@@ -15,6 +15,8 @@ const SCOPE_LABELS: Record<string, string> = {
   'orders:approve': 'Aprovar, atualizar ou cancelar pedidos',
 }
 
+const WRITE_SCOPES = new Set(['products:write', 'orders:approve'])
+
 type Props = {
   clientId: string
   oauthQuery: string
@@ -22,11 +24,19 @@ type Props = {
 }
 
 export const ConsentForm: React.FC<Props> = ({ clientId, oauthQuery, scopes }) => {
-  const [submitting, setSubmitting] = useState<'accept' | 'deny' | null>(null)
+  const [submitting, setSubmitting] = useState<'accept' | 'readOnly' | 'deny' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const handleDecision = async (accept: boolean) => {
-    setSubmitting(accept ? 'accept' : 'deny')
+  const readOnlyScopes = scopes.filter((scope) => !WRITE_SCOPES.has(scope))
+  const canGrantReadOnly =
+    scopes.some((scope) => WRITE_SCOPES.has(scope)) && readOnlyScopes.includes('mcp:read')
+
+  const handleDecision = async (
+    accept: boolean,
+    grantedScopes: string[] = scopes,
+    mode: 'accept' | 'readOnly' | 'deny' = accept ? 'accept' : 'deny',
+  ) => {
+    setSubmitting(mode)
     setError(null)
     try {
       const response = await fetch('/api/auth/oauth2/consent', {
@@ -37,7 +47,7 @@ export const ConsentForm: React.FC<Props> = ({ clientId, oauthQuery, scopes }) =
         },
         body: JSON.stringify({
           accept,
-          scope: scopes.join(' '),
+          scope: grantedScopes.join(' '),
           oauth_query: oauthQuery,
         }),
       })
@@ -74,8 +84,8 @@ export const ConsentForm: React.FC<Props> = ({ clientId, oauthQuery, scopes }) =
 
       <div className="space-y-4 rounded-lg border p-6">
         <p className="text-muted-foreground text-sm">
-          O aplicativo <span className="text-foreground font-mono font-medium">{clientId}</span> está
-          solicitando as seguintes permissões na sua conta:
+          O aplicativo <span className="text-foreground font-mono font-medium">{clientId}</span>{' '}
+          está solicitando as seguintes permissões na sua conta:
         </p>
 
         <ul className="list-disc space-y-2 pl-5 text-sm">
@@ -88,19 +98,30 @@ export const ConsentForm: React.FC<Props> = ({ clientId, oauthQuery, scopes }) =
         </ul>
       </div>
 
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-4">
         <Button
           disabled={submitting !== null}
-          onClick={() => handleDecision(false)}
+          onClick={() => handleDecision(false, scopes, 'deny')}
           size="lg"
           type="button"
           variant="outline"
         >
           {submitting === 'deny' ? 'Recusando...' : 'Recusar'}
         </Button>
+        {canGrantReadOnly ? (
+          <Button
+            disabled={submitting !== null}
+            onClick={() => handleDecision(true, readOnlyScopes, 'readOnly')}
+            size="lg"
+            type="button"
+            variant="secondary"
+          >
+            {submitting === 'readOnly' ? 'Autorizando...' : 'Autorizar somente leitura'}
+          </Button>
+        ) : null}
         <Button
           disabled={submitting !== null}
-          onClick={() => handleDecision(true)}
+          onClick={() => handleDecision(true, scopes, 'accept')}
           size="lg"
           type="button"
           variant="default"

@@ -4,8 +4,13 @@ import configPromise from '@payload-config'
 import type { JWTPayload } from 'jose'
 import { getPayload, type Payload } from 'payload'
 
-import { checkRole } from '@/access/utilities'
-import { getAuthBaseURL, getMcpResourceURL, type McpScope } from '@/lib/auth/options'
+import {
+  getAuthBaseURL,
+  getMcpResourceURL,
+  isAllowedMcpAdmin,
+  type McpScope,
+} from '@/lib/auth/options'
+import { checkMcpRateLimit, getMcpRateLimitConfig } from '@/lib/mcp/rateLimit'
 import type { User } from '@/payload-types'
 
 export type McpAuthenticatedContext = {
@@ -77,6 +82,36 @@ function buildForbiddenResponse(message: string, errorCode = 'access_denied'): R
   )
 }
 
+function buildRateLimitedResponse(retryAfterSeconds: number): Response {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      error: {
+        code: -32029,
+        message: 'Rate limit exceeded. Retry later.',
+      },
+      id: null,
+    }),
+    {
+      status: 429,
+      headers: {
+        'Content-Type': 'application/json',
+        'Retry-After': String(retryAfterSeconds),
+      },
+    },
+  )
+}
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for')
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim()
+    if (first) return first
+  }
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  return realIp || 'unknown'
+}
+
 export function getBetterAuth(payload: Payload) {
   const auth = (payload as PayloadWithAuth).betterAuth
   if (!auth) {
@@ -103,7 +138,18 @@ export function requireMcpAdminAuth(
 
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
-    if (url.searchParams.has('access_token') || url.searchParams.has('token')) {
+    const { windowMs, adminMax, unauthMax } = getMcpRateLimitConfig()
+    const hasQueryToken = url.searchParams.has('access_token') || url.searchParams.has('token')
+    const hasAuthHeader = Boolean(request.headers.get('authorization')?.trim())
+
+    if (hasQueryToken || !hasAuthHeader) {
+      const rate = checkMcpRateLimit(`unauth:${getClientIp(request)}`, unauthMax, windowMs)
+      if (!rate.allowed) {
+        return buildRateLimitedResponse(rate.retryAfterSeconds)
+      }
+    }
+
+    if (hasQueryToken) {
       return buildUnauthorizedChallenge('Bearer tokens must be sent in the Authorization header.')
     }
 
@@ -144,8 +190,21 @@ export function requireMcpAdminAuth(
           return buildUnauthorizedChallenge('Authenticated user no longer exists.')
         }
 
-        if (requireAdmin && !checkRole(['admin'], user)) {
+        if (requireAdmin && !isAllowedMcpAdmin(user)) {
+          payload.logger.warn(
+            { event: 'mcp.auth_denied', reason: 'admin_required', userId: user.id },
+            'MCP access denied',
+          )
           return buildForbiddenResponse('Admin role is required for this MCP endpoint.')
+        }
+
+        const adminRate = checkMcpRateLimit(`admin:${user.id}`, adminMax, windowMs)
+        if (!adminRate.allowed) {
+          payload.logger.warn(
+            { event: 'mcp.rate_limited', adminId: user.id },
+            'MCP rate limit exceeded',
+          )
+          return buildRateLimitedResponse(adminRate.retryAfterSeconds)
         }
 
         return handler(verifiedReq, {
