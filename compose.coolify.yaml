@@ -4,8 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile.coolify
     environment:
-      NEXT_PUBLIC_SERVER_URL: http://fazendalermen.com.br
-      PAYLOAD_PUBLIC_SERVER_URL: http://fazendalermen.com.br
+      NEXT_PUBLIC_SERVER_URL: https://fazendalermen.com.br
+      PAYLOAD_PUBLIC_SERVER_URL: https://fazendalermen.com.br
       MCP_RESOURCE_URL: https://fazendalermen.com.br/api/mcp
       DATABASE_URL: postgres://fazendalermen:${POSTGRES_PASSWORD}@postgres:5432/fazendalermen
       PAYLOAD_SECRET: ${PAYLOAD_SECRET}
