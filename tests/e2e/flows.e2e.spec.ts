@@ -57,6 +57,12 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await page.goto('/')
     await expect(page).toHaveTitle(/Fazenda Lermen/i)
 
+    await expect(page.getByRole('heading', { name: 'Um pedacinho do mundo que deu certo!' })).toBeVisible()
+    await expect(
+      page.getByText(
+        'Empresa familiar administrada por Renato Lermen, tendo como foco a criação de gado puro de origem Angus e Red-Angus, ovinos Texel de afixo REAL e cavalo Crioulo de afixo GILAR. Agricultura: arroz e soja.',
+      ),
+    ).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Alguma dúvida?' })).toBeVisible()
     await page.locator('.farm-nav').getByRole('link', { name: 'Loja' }).click()
     await expect(page).toHaveURL(/\/loja/)

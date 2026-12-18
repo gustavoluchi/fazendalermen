@@ -114,7 +114,7 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
           <Media resource={photos[1]} fill size="(max-width: 720px) 100vw, 50vw" />
           <div>
             <p className="farm-kicker">A fazenda</p>
-            <h2>Uma tradição de família</h2>
+            <h2>Um pedacinho do mundo que deu certo!</h2>
             {story ? (
               <RichText
                 enableGutter={false}

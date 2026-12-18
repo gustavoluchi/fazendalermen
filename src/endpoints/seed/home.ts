@@ -42,7 +42,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
       richText: richText([
         heading('h1', 'Fazenda Lermen'),
         paragraph(
-          'Empresa familiar administrada por Renato Lermen. Seleção de gado Puro de Origem Angus e Red Angus, ovinos Texel de afixo REAL, cavalo Crioulo de afixo GILAR e agricultura de arroz e soja.',
+          'Empresa familiar administrada por Renato Lermen, tendo como foco a criação de gado puro de origem Angus e Red-Angus, ovinos Texel de afixo REAL e cavalo Crioulo de afixo GILAR. Agricultura: arroz e soja.',
         ),
       ]),
     },
