@@ -5,8 +5,10 @@ import { FormItem } from '@/components/forms/FormItem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { trackFindOrder } from '@/lib/analytics'
 import { useAuth } from '@/providers/Auth'
-import React, { Fragment, useCallback, useState } from 'react'
+import type React from 'react'
+import { Fragment, useCallback, useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { sendOrderAccessEmail } from './sendOrderAccessEmail'
 
@@ -20,6 +22,7 @@ type Props = {
 }
 
 export const FindOrderForm: React.FC<Props> = ({ initialEmail }) => {
+  const fieldId = useId()
   const { user } = useAuth()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -46,24 +49,25 @@ export const FindOrderForm: React.FC<Props> = ({ initialEmail }) => {
       })
 
       if (result.success) {
+        trackFindOrder(Boolean(user))
         setSuccess(true)
       } else {
-        setSubmitError(result.error || 'Something went wrong. Please try again.')
+        setSubmitError(result.error || 'Algo deu errado. Por favor, tente novamente.')
       }
     } catch {
-      setSubmitError('Something went wrong. Please try again.')
+      setSubmitError('Algo deu errado. Por favor, tente novamente.')
     } finally {
       setIsSubmitting(false)
     }
-  }, [])
+  }, [user])
 
   if (success) {
     return (
       <Fragment>
-        <h1 className="text-xl mb-4">Check your email</h1>
+        <h1 className="mb-4 text-xl">Verifique seu e-mail</h1>
         <div className="prose dark:prose-invert">
           <p>
-            {`If an order exists with the provided email and order ID, we've sent you an email with a link to view your order details.`}
+            {`Se existir um pedido com o e-mail e o número informados, enviamos um e-mail com um link para você visualizar os detalhes do pedido.`}
           </p>
         </div>
       </Fragment>
@@ -72,38 +76,38 @@ export const FindOrderForm: React.FC<Props> = ({ initialEmail }) => {
 
   return (
     <Fragment>
-      <h1 className="text-xl mb-4">Find my order</h1>
+      <h1 className="mb-4 text-xl">Localizar meu pedido</h1>
       <div className="prose dark:prose-invert mb-8">
-        <p>{`Please enter your email and order ID below. We'll send you a link to view your order.`}</p>
+        <p>{`Informe seu e-mail e o número do pedido abaixo. Enviaremos um link para você visualizar seu pedido.`}</p>
       </div>
-      <form className="max-w-lg flex flex-col gap-8" onSubmit={handleSubmit(onSubmit)}>
+      <form className="flex max-w-lg flex-col gap-8" onSubmit={handleSubmit(onSubmit)}>
         <FormItem>
-          <Label htmlFor="email" className="mb-2">
-            Email address
+          <Label htmlFor={`${fieldId}-email`} className="mb-2">
+            Endereço de e-mail
           </Label>
           <Input
-            id="email"
-            {...register('email', { required: 'Email is required.' })}
+            id={`${fieldId}-email`}
+            {...register('email', { required: 'O e-mail é obrigatório.' })}
             type="email"
           />
-          {errors.email && <FormError message={errors.email.message} />}
+          {errors.email ? <FormError message={errors.email.message} /> : null}
         </FormItem>
         <FormItem>
-          <Label htmlFor="orderID" className="mb-2">
-            Order ID
+          <Label htmlFor={`${fieldId}-orderID`} className="mb-2">
+            Número do pedido
           </Label>
           <Input
-            id="orderID"
+            id={`${fieldId}-orderID`}
             {...register('orderID', {
-              required: 'Order ID is required.',
+              required: 'O número do pedido é obrigatório.',
             })}
             type="text"
           />
-          {errors.orderID && <FormError message={errors.orderID.message} />}
+          {errors.orderID ? <FormError message={errors.orderID.message} /> : null}
         </FormItem>
-        {submitError && <FormError message={submitError} />}
+        {submitError ? <FormError message={submitError} /> : null}
         <Button type="submit" className="self-start" variant="default" disabled={isSubmitting}>
-          {isSubmitting ? 'Sending...' : 'Find order'}
+          {isSubmitting ? 'Enviando...' : 'Localizar pedido'}
         </Button>
       </form>
     </Fragment>

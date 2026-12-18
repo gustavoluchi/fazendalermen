@@ -27,3 +27,116 @@
     }
   }
 }
+.farm-nav {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: 6%;
+  right: 6%;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fffdf4;
+  border-bottom: 1px solid #ffffff52;
+  font-size: 15px;
+}
+.farm-nav :is(a, button),
+.farm-tools,
+.farm-links {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.farm-brand {
+  font:
+    34px/0.94 Georgia,
+    serif;
+  letter-spacing: -1px;
+}
+.farm-brand small {
+  display: block;
+  text-transform: uppercase;
+  font:
+    500 10px/1.6 var(--font-geist-sans),
+    sans-serif;
+  letter-spacing: 4px;
+  text-align: center;
+}
+.farm-links {
+  gap: clamp(22px, 3vw, 55px);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.farm-links a {
+  padding: 9px 0;
+  border-bottom: 1px solid transparent;
+}
+.farm-links :is(.current, a:hover) {
+  border-color: #f9d395;
+}
+.farm-tools {
+  gap: 24px;
+}
+.farm-tools button {
+  font: inherit;
+  letter-spacing: normal;
+  color: inherit;
+  text-transform: none;
+  padding: 0;
+  background: none;
+}
+.farm-tools button svg {
+  width: 19px;
+  height: 19px;
+}
+.farm-tools button:after,
+.farm-toggle {
+  display: none;
+}
+@media (max-width: 930px) {
+  .farm-links,
+  .farm-tools > a,
+  .farm-tools button span:first-of-type {
+    display: none;
+  }
+  .farm-toggle {
+    display: block;
+  }
+  .farm-nav {
+    height: 80px;
+  }
+  .farm-toggle button {
+    background: transparent;
+    color: inherit;
+    border: none;
+    justify-content: start;
+  }
+  .farm-brand {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 28px;
+  }
+  .farm-brand small {
+    font-size: 8px;
+  }
+  .farm-brand svg {
+    width: 44px;
+  }
+  .farm-tools button,
+  .farm-toggle button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .farm-tools button {
+    justify-content: end;
+  }
+  .farm-tools button svg,
+  .farm-toggle button svg {
+    width: 23px;
+    height: 23px;
+  }
+}

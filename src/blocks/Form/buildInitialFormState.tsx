@@ -1,44 +1,21 @@
 import type { FormFieldBlock } from '@payloadcms/plugin-form-builder/types'
 
 export const buildInitialFormState = (fields: FormFieldBlock[]) => {
-  return fields?.reduce((initialSchema, field) => {
-    if (field.blockType === 'checkbox') {
-      return {
-        ...initialSchema,
-        [field.name]: field.defaultValue,
-      }
-    }
-    if (field.blockType === 'country') {
-      return {
-        ...initialSchema,
-        [field.name]: '',
-      }
-    }
-    if (field.blockType === 'email') {
-      return {
-        ...initialSchema,
-        [field.name]: '',
-      }
-    }
-    if (field.blockType === 'text') {
-      return {
-        ...initialSchema,
-        [field.name]: '',
-      }
-    }
-    if (field.blockType === 'select') {
-      return {
-        ...initialSchema,
-        [field.name]: '',
-      }
-    }
-    if (field.blockType === 'state') {
-      return {
-        ...initialSchema,
-        [field.name]: '',
-      }
-    }
+  const initialSchema: Record<string, string | boolean | undefined> = {}
 
-    return {}
-  }, {})
+  for (const field of fields ?? []) {
+    if (field.blockType === 'checkbox') {
+      initialSchema[field.name] = field.defaultValue
+    } else if (
+      field.blockType === 'country' ||
+      field.blockType === 'email' ||
+      field.blockType === 'text' ||
+      field.blockType === 'select' ||
+      field.blockType === 'state'
+    ) {
+      initialSchema[field.name] = ''
+    }
+  }
+
+  return initialSchema
 }

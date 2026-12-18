@@ -1,7 +1,8 @@
-import type { Product, Variant } from '@/payload-types'
+import { TrackedProductLink } from '@/components/analytics/TrackedLink'
+import { getOffers } from '@/lib/offers'
+import type { Product } from '@/payload-types'
 
-import Link from 'next/link'
-import React from 'react'
+import type React from 'react'
 import clsx from 'clsx'
 import { Media } from '@/components/Media'
 import { Price } from '@/components/Price'
@@ -11,52 +12,53 @@ type Props = {
 }
 
 export const ProductGridItem: React.FC<Props> = ({ product }) => {
-  const { gallery, priceInUSD, title } = product
+  const { gallery, title, livestock } = product
 
-  let price = priceInUSD
-
-  const variants = product.variants?.docs
-
-  if (variants && variants.length > 0) {
-    const variant = variants[0]
-    if (
-      variant &&
-      typeof variant === 'object' &&
-      variant?.priceInUSD &&
-      typeof variant.priceInUSD === 'number'
-    ) {
-      price = variant.priceInUSD
-    }
-  }
+  const { low: price, high } = getOffers(product)
 
   const image =
     gallery?.[0]?.image && typeof gallery[0]?.image !== 'string' ? gallery[0]?.image : false
 
   return (
-    <Link className="relative inline-block h-full w-full group" href={`/products/${product.slug}`}>
+    <TrackedProductLink
+      className="group relative inline-block size-full"
+      href={`/products/${product.slug}`}
+      listName="Loja"
+      product={product}
+    >
       {image ? (
         <Media
           className={clsx(
-            'relative aspect-square object-cover border rounded-2xl p-8 bg-primary-foreground',
+            'bg-primary-foreground relative aspect-4/3 overflow-hidden rounded-2xl border',
           )}
-          height={80}
-          imgClassName={clsx('h-full w-full object-cover rounded-2xl', {
-            'transition duration-300 ease-in-out group-hover:scale-102': true,
+          height={480}
+          imgClassName={clsx('size-full object-cover', {
+            'transition duration-300 ease-in-out group-hover:scale-105': true,
           })}
           resource={image}
-          width={80}
+          width={640}
         />
       ) : null}
 
-      <div className="font-mono text-primary/50 group-hover:text-primary flex justify-between items-center mt-4">
-        <div>{title}</div>
-
-        {typeof price === 'number' && (
-          <div className="">
-            <Price amount={price} />
+      <div className="mt-4 flex flex-col gap-1">
+        {livestock?.affix || livestock?.registration ? (
+          <div className="text-muted-foreground flex items-center gap-2 font-mono text-xs tracking-wider uppercase">
+            {livestock.affix ? <span>Afixo {livestock.affix}</span> : null}
+            {livestock.affix && livestock.registration ? <span>•</span> : null}
+            {livestock.registration ? <span>{livestock.registration}</span> : null}
           </div>
-        )}
+        ) : null}
+        <div className="text-primary/80 group-hover:text-primary flex items-baseline justify-between gap-2 font-medium">
+          <div>{title}</div>
+
+          {typeof price === 'number' && (
+            <div className="shrink-0 font-mono text-sm">
+              {high !== price && <span className="block text-xs">A partir de</span>}
+              <Price amount={price} />
+            </div>
+          )}
+        </div>
       </div>
-    </Link>
+    </TrackedProductLink>
   )
 }

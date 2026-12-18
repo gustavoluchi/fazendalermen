@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import React from 'react'
+import type React from 'react'
 
 /* [
           classes.message,
@@ -25,10 +25,10 @@ export const Message: React.FC<{
     return (
       <div
         className={clsx(
-          'p-4 my-8 rounded-lg',
+          'my-8 rounded-lg p-4',
           {
-            'bg-success ': Boolean(success),
-            ' bg-warning': Boolean(warning),
+            'bg-success': Boolean(success),
+            'bg-warning': Boolean(warning),
             'bg-error': Boolean(error),
           },
           className,

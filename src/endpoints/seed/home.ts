@@ -1,619 +1,180 @@
-import type { Category, Media } from '@/payload-types'
-import { RequiredDataFromCollectionSlug } from 'payload'
+import type { Media, Product } from '@/payload-types'
+import type { RequiredDataFromCollectionSlug } from 'payload'
+import { heading, paragraph, richText } from './richText'
 
-type ProductArgs = {
-  metaImage: Media
-  contentImage: Media
+type HomePageArgs = {
+  heroImage: Media
+  criouloImage: Media
+  agriculturaImage: Media
+  featuredProducts: [Product, Product, Product]
 }
 
-export const homePageData: (args: ProductArgs) => RequiredDataFromCollectionSlug<'pages'> = ({
-  metaImage,
-  contentImage,
+export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlug<'pages'> = ({
+  heroImage,
+  criouloImage,
+  agriculturaImage,
+  featuredProducts,
 }) => {
   return {
     slug: 'home',
     _status: 'published',
     hero: {
-      type: 'lowImpact',
+      type: 'highImpact',
+      media: heroImage.id,
       links: [
         {
           link: {
             type: 'custom',
             appearance: 'default',
-            label: 'All products',
-            url: '/search',
+            label: 'Ver animais e lotes',
+            url: '/shop',
           },
         },
         {
           link: {
             type: 'custom',
             appearance: 'outline',
-            label: 'Contact',
-            url: '/contact',
+            label: 'Conheça a Fazenda',
+            url: '/a-fazenda',
           },
         },
       ],
-      richText: {
-        root: {
-          type: 'root',
-          children: [
-            {
-              type: 'heading',
-              children: [
-                {
-                  type: 'text',
-                  detail: 0,
-                  format: 0,
-                  mode: 'normal',
-                  style: '',
-                  text: 'Payload Ecommerce Template',
-                  version: 1,
-                },
-              ],
-              direction: null,
-              format: '',
-              indent: 0,
-              tag: 'h1',
-              version: 1,
-            },
-            {
-              type: 'paragraph',
-              children: [
-                {
-                  type: 'link',
-                  children: [
-                    {
-                      type: 'text',
-                      detail: 0,
-                      format: 0,
-                      mode: 'normal',
-                      style: '',
-                      text: 'Visit the admin dashboard',
-                      version: 1,
-                    },
-                  ],
-                  direction: null,
-                  fields: {
-                    linkType: 'custom',
-                    newTab: false,
-                    url: '/admin',
-                  },
-                  format: '',
-                  indent: 0,
-                  version: 3,
-                },
-                {
-                  type: 'text',
-                  detail: 0,
-                  format: 0,
-                  mode: 'normal',
-                  style: '',
-                  text: " to begin managing this site's content. The code for this template is completely open-source and can be found ",
-                  version: 1,
-                },
-                {
-                  type: 'link',
-                  children: [
-                    {
-                      type: 'text',
-                      detail: 0,
-                      format: 0,
-                      mode: 'normal',
-                      style: '',
-                      text: 'on our Github',
-                      version: 1,
-                    },
-                  ],
-                  direction: null,
-                  fields: {
-                    linkType: 'custom',
-                    newTab: true,
-                    url: 'https://github.com/payloadcms/payload/tree/3.x/templates/ecommerce',
-                  },
-                  format: '',
-                  indent: 0,
-                  version: 3,
-                },
-                {
-                  type: 'text',
-                  detail: 0,
-                  format: 0,
-                  mode: 'normal',
-                  style: '',
-                  text: '. ',
-                  version: 1,
-                },
-              ],
-              direction: null,
-              format: '',
-              indent: 0,
-              textFormat: 0,
-              version: 1,
-            },
-          ],
-          direction: null,
-          format: '',
-          indent: 0,
-          version: 1,
-        },
-      },
+      richText: richText([
+        heading('h1', 'Fazenda Lermen'),
+        paragraph(
+          'Empresa familiar administrada por Renato Lermen. Seleção de gado Puro de Origem Angus e Red Angus, ovinos Texel de afixo REAL, cavalo Crioulo de afixo GILAR e agricultura de arroz e soja.',
+        ),
+      ]),
     },
     layout: [
       {
-        blockName: 'Content Block',
         blockType: 'content',
+        blockName: 'Destaques à Venda',
         columns: [
           {
-            richText: {
-              root: {
-                type: 'root',
-                children: [
-                  {
-                    type: 'heading',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Core features',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    tag: 'h2',
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                version: 1,
-              },
-            },
             size: 'full',
-          },
-          {
-            enableLink: false,
-            richText: {
-              root: {
-                type: 'root',
-                children: [
-                  {
-                    type: 'heading',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Admin Dashboard',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    tag: 'h3',
-                    version: 1,
-                  },
-                  {
-                    type: 'paragraph',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: "Manage this site's pages and products from the ",
-                        version: 1,
-                      },
-                      {
-                        type: 'link',
-                        children: [
-                          {
-                            type: 'text',
-                            detail: 0,
-                            format: 0,
-                            mode: 'normal',
-                            style: '',
-                            text: 'admin dashboard',
-                            version: 1,
-                          },
-                        ],
-                        direction: null,
-                        fields: {
-                          linkType: 'custom',
-                          newTab: false,
-                          url: '/admin',
-                        },
-                        format: '',
-                        indent: 0,
-                        version: 2,
-                      },
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: '.',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    textFormat: 0,
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                version: 1,
-              },
-            },
-            size: 'oneThird',
-          },
-          {
-            enableLink: false,
-            richText: {
-              root: {
-                type: 'root',
-                children: [
-                  {
-                    type: 'heading',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Preview',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    tag: 'h3',
-                    version: 1,
-                  },
-                  {
-                    type: 'paragraph',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Using versions, drafts, and preview, editors can review and share their changes before publishing them.',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    textFormat: 0,
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                version: 1,
-              },
-            },
-            size: 'oneThird',
-          },
-          {
-            enableLink: false,
-            richText: {
-              root: {
-                type: 'root',
-                children: [
-                  {
-                    type: 'heading',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Page Builder',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    tag: 'h3',
-                    version: 1,
-                  },
-                  {
-                    type: 'paragraph',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Custom page builder allows you to create unique page and product layouts for any type of content.',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    textFormat: 0,
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                version: 1,
-              },
-            },
-            size: 'oneThird',
-          },
-          {
-            enableLink: false,
-            richText: {
-              root: {
-                type: 'root',
-                children: [
-                  {
-                    type: 'heading',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'SEO',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    tag: 'h3',
-                    version: 1,
-                  },
-                  {
-                    type: 'paragraph',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Editors have complete control over SEO data and site content directly from the ',
-                        version: 1,
-                      },
-                      {
-                        type: 'link',
-                        children: [
-                          {
-                            type: 'text',
-                            detail: 0,
-                            format: 0,
-                            mode: 'normal',
-                            style: '',
-                            text: 'admin dashboard',
-                            version: 1,
-                          },
-                        ],
-                        direction: null,
-                        fields: {
-                          linkType: 'custom',
-                          newTab: false,
-                          url: '/admin',
-                        },
-                        format: '',
-                        indent: 0,
-                        version: 2,
-                      },
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: '.',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    textFormat: 0,
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                version: 1,
-              },
-            },
-            size: 'oneThird',
-          },
-          {
-            enableLink: false,
-            richText: {
-              root: {
-                type: 'root',
-                children: [
-                  {
-                    type: 'heading',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Dark Mode',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    tag: 'h3',
-                    version: 1,
-                  },
-                  {
-                    type: 'paragraph',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'Users will experience this site in their preferred color scheme and each block can be inverted.',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    format: '',
-                    indent: 0,
-                    textFormat: 0,
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                version: 1,
-              },
-            },
-            size: 'oneThird',
+            richText: richText([
+              heading('h2', 'Genética disponível para comercialização'),
+              paragraph(
+                'Carneiros reprodutores Texel PO (afixo REAL), cordeiros Texel de alto rendimento e bovinos Angus e Red Angus Puro de Origem selecionados a campo.',
+              ),
+            ]),
           },
         ],
       },
       {
-        blockName: 'Media Block',
-        blockType: 'mediaBlock',
-        media: contentImage,
+        blockType: 'threeItemGrid',
+        blockName: 'Grade de Destaques',
+        products: featuredProducts.map((p) => p.id),
       },
       {
-        blockName: 'CTA',
+        blockType: 'content',
+        blockName: 'Nossas Atividades',
+        columns: [
+          {
+            size: 'half',
+            richText: richText([
+              heading('h3', 'Bovinos Angus & Red Angus PO'),
+              paragraph(
+                'Rebanho Puro de Origem com foco em precocidade sexual, fertilidade, habilidade materna e marmoreio de carcaça. Touros reprodutores e matrizes avaliados a pasto.',
+              ),
+            ]),
+            enableLink: true,
+            link: {
+              type: 'custom',
+              appearance: 'outline',
+              label: 'Ver bovinos Angus',
+              url: '/shop',
+            },
+          },
+          {
+            size: 'half',
+            richText: richText([
+              heading('h3', 'Ovinos Texel — Afixo REAL'),
+              paragraph(
+                'Tradição na seleção de ovinos Texel sob o afixo REAL. Carneiros reprodutores PO e cordeiros com excelente conformação muscular, ganho de peso e rendimento frigorífico.',
+              ),
+            ]),
+            enableLink: true,
+            link: {
+              type: 'custom',
+              appearance: 'outline',
+              label: 'Ver ovinos Texel',
+              url: '/shop',
+            },
+          },
+          {
+            size: 'half',
+            richText: richText([
+              heading('h3', 'Cavalo Crioulo — Afixo GILAR'),
+              paragraph(
+                'Criação de cavalos Crioulos de afixo GILAR, valorizando morfologia, rusticidade, temperamento e função para a lida campeira e provas da raça.',
+              ),
+            ]),
+          },
+          {
+            size: 'half',
+            richText: richText([
+              heading('h3', 'Agricultura: Arroz e Soja'),
+              paragraph(
+                'Lavouras de arroz irrigado e soja conduzidas com tecnologia e integração lavoura-pecuária, garantindo sustentabilidade e alta produtividade safra após safra.',
+              ),
+            ]),
+          },
+        ],
+      },
+      {
+        blockType: 'carousel',
+        blockName: 'Carrossel de Animais',
+        populateBy: 'collection',
+        relationTo: 'products',
+        limit: 10,
+      },
+      {
+        blockType: 'mediaBlock',
+        blockName: 'Cavalo Crioulo GILAR',
+        media: criouloImage.id,
+      },
+      {
+        blockType: 'mediaBlock',
+        blockName: 'Agricultura Arroz e Soja',
+        media: agriculturaImage.id,
+      },
+      {
         blockType: 'cta',
+        blockName: 'Chamada para Contato',
         links: [
           {
             link: {
               type: 'custom',
               appearance: 'default',
-              label: 'All products',
-              url: '/products',
+              label: 'Ir para a Loja',
+              url: '/shop',
+            },
+          },
+          {
+            link: {
+              type: 'custom',
+              appearance: 'outline',
+              label: 'Fale Conosco',
+              url: '/contato',
             },
           },
         ],
-        richText: {
-          root: {
-            type: 'root',
-            children: [
-              {
-                type: 'heading',
-                children: [
-                  {
-                    type: 'text',
-                    detail: 0,
-                    format: 0,
-                    mode: 'normal',
-                    style: '',
-                    text: 'This is a call to action',
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                tag: 'h3',
-                version: 1,
-              },
-              {
-                type: 'paragraph',
-                children: [
-                  {
-                    type: 'text',
-                    detail: 0,
-                    format: 0,
-                    mode: 'normal',
-                    style: '',
-                    text: 'This is a custom layout building block ',
-                    version: 1,
-                  },
-                  {
-                    type: 'link',
-                    children: [
-                      {
-                        type: 'text',
-                        detail: 0,
-                        format: 0,
-                        mode: 'normal',
-                        style: '',
-                        text: 'configured in the admin dashboard',
-                        version: 1,
-                      },
-                    ],
-                    direction: null,
-                    fields: {
-                      linkType: 'custom',
-                      newTab: false,
-                      url: '/admin',
-                    },
-                    format: '',
-                    indent: 0,
-                    version: 2,
-                  },
-                  {
-                    type: 'text',
-                    detail: 0,
-                    format: 0,
-                    mode: 'normal',
-                    style: '',
-                    text: '.',
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                textFormat: 0,
-                version: 1,
-              },
-            ],
-            direction: null,
-            format: '',
-            indent: 0,
-            version: 1,
-          },
-        },
+        richText: richText([
+          heading('h3', 'Interessado em lotes fechados ou visitas à cabanha?'),
+          paragraph(
+            'Converse diretamente com a administração de Renato Lermen para consultar genealogia completa, exames andrológicos e condições de entrega.',
+          ),
+        ]),
       },
     ],
     meta: {
-      description: 'An open-source ecommerce site built with Payload and Next.js.',
-      // @ts-ignore
-      image: metaImage,
-      title: 'Payload Ecommerce Template',
+      description:
+        'Fazenda Lermen — Venda de cordeiros Texel, carneiros reprodutores afixo REAL e bovinos Angus e Red Angus PO. Empresa familiar administrada por Renato Lermen.',
+      image: heroImage.id,
+      title: 'Fazenda Lermen — Genética Angus, Texel REAL & Crioulo GILAR',
     },
-    title: 'Home',
+    title: 'Início',
   }
 }

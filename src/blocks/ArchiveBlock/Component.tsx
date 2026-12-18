@@ -1,8 +1,8 @@
 import type { Product, ArchiveBlock as ArchiveBlockProps } from '@/payload-types'
 
 import configPromise from '@payload-config'
-import { DefaultDocumentIDType, getPayload } from 'payload'
-import React from 'react'
+import { type DefaultDocumentIDType, getPayload } from 'payload'
+import type React from 'react'
 import { RichText } from '@/components/RichText'
 
 import { CollectionArchive } from '@/components/CollectionArchive'
@@ -45,9 +45,9 @@ export const ArchiveBlock: React.FC<
     posts = fetchedProducts.docs
   } else {
     if (selectedDocs?.length) {
-      const filteredSelectedPosts = selectedDocs.map((post) => {
-        if (typeof post.value === 'object') return post.value
-      }) as Product[]
+      const filteredSelectedPosts = selectedDocs.flatMap(({ value }) =>
+        typeof value === 'object' && value ? [value] : [],
+      )
 
       posts = filteredSelectedPosts
     }
@@ -55,11 +55,11 @@ export const ArchiveBlock: React.FC<
 
   return (
     <div className="my-16" id={`block-${id}`}>
-      {introContent && (
+      {introContent ? (
         <div className="container mb-16">
           <RichText className="ml-0 max-w-3xl" data={introContent} enableGutter={false} />
         </div>
-      )}
+      ) : null}
       <CollectionArchive posts={posts} />
     </div>
   )

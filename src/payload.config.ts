@@ -1,4 +1,7 @@
+import { requestOrder } from './endpoints/requestOrder'
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
+import { pt } from '@payloadcms/translations/languages/pt'
 import {
   BoldFeature,
   EXPERIMENTAL_TableFeature,
@@ -10,9 +13,16 @@ import {
   UnorderedListFeature,
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
-import path from 'path'
+import path from 'node:path'
 import { buildConfig } from 'payload'
-import { fileURLToPath } from 'url'
+import sharp from 'sharp'
+import { fileURLToPath } from 'node:url'
+import { betterAuth } from 'better-auth'
+import {
+  betterAuthCollections,
+  createBetterAuthPlugin,
+  payloadAdapter,
+} from '@delmaredigital/payload-better-auth'
 
 import { Categories } from '@/collections/Categories'
 import { Media } from '@/collections/Media'
@@ -20,6 +30,12 @@ import { Pages } from '@/collections/Pages'
 import { Users } from '@/collections/Users'
 import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
+import {
+  betterAuthOptions,
+  buildBetterAuthOptions,
+  getAuthBaseURL,
+} from '@/lib/auth/options'
+import { createPayloadLogger } from '@/utilities/logger'
 import { plugins } from './plugins'
 
 const filename = fileURLToPath(import.meta.url)
@@ -78,16 +94,77 @@ export default buildConfig({
       ]
     },
   }),
-  //email: nodemailerAdapter(),
-  endpoints: [],
+  email: nodemailerAdapter({
+    defaultFromAddress: 'contato@fazendalermen.com.br',
+    defaultFromName: 'Fazenda Lermen',
+    skipVerify: !process.env.SMTP_HOST,
+    transportOptions: process.env.SMTP_HOST
+      ? {
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT) || 587,
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS,
+          },
+        }
+      : {
+          host: '127.0.0.1',
+          port: 1025,
+        },
+  }),
+  endpoints: [requestOrder],
   globals: [Header, Footer],
-  plugins,
+  i18n: {
+    fallbackLanguage: 'pt',
+    supportedLanguages: { pt },
+  },
+  logger: createPayloadLogger(),
+  loggingLevels: {
+    AuthenticationError: 'warn',
+    Forbidden: 'warn',
+    NotFound: 'info',
+    ValidationError: 'warn',
+  },
+  plugins: [
+    betterAuthCollections({
+      betterAuthOptions,
+      skipCollections: ['user'],
+      roleField: 'roles',
+      firstUserAdmin: {
+        adminRole: 'admin',
+        defaultRole: 'customer',
+      },
+    }),
+    createBetterAuthPlugin({
+      createAuth: (payload) => {
+        const baseURL = getAuthBaseURL()
+        return betterAuth({
+          ...buildBetterAuthOptions(payload),
+          database: payloadAdapter({ payloadClient: payload }),
+          advanced: { database: { generateId: 'serial' } },
+          baseURL,
+          secret: process.env.BETTER_AUTH_SECRET || process.env.PAYLOAD_SECRET || '',
+          trustedOrigins: [baseURL],
+        })
+      },
+      admin: {
+        betterAuthOptions,
+        enableManagementUI: true,
+        login: {
+          title: 'Fazenda Lermen — Administração',
+          requiredRole: 'admin',
+          enablePasskey: true,
+          enableForgotPassword: true,
+          enableSignUp: false,
+          resetPasswordUrl: '/reset-password',
+        },
+      },
+    }),
+    ...plugins,
+  ],
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
-  // Sharp is now an optional dependency -
-  // if you want to resize images, crop, set focal point, etc.
-  // make sure to install it and pass it to the config.
-  // sharp,
+  sharp,
 })

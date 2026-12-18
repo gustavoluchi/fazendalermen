@@ -1,6 +1,7 @@
 'use client'
 import { Button } from '@/components/ui/button'
-import React, { useState } from 'react'
+import type React from 'react'
+import { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -10,8 +11,8 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { AddressForm } from '@/components/forms/AddressForm'
-import { Address } from '@/payload-types'
-import { DefaultDocumentIDType } from 'payload'
+import type { Address } from '@/payload-types'
+import type { DefaultDocumentIDType } from 'payload'
 
 type Props = {
   addressID?: DefaultDocumentIDType
@@ -26,8 +27,8 @@ type Props = {
 export const CreateAddressModal: React.FC<Props> = ({
   addressID,
   initialData,
-  buttonText = 'Add a new address',
-  modalTitle = 'Add a new address',
+  buttonText = 'Adicionar novo endereço',
+  modalTitle = 'Adicionar novo endereço',
   callback,
   skipSubmission,
   disabled,
@@ -57,7 +58,7 @@ export const CreateAddressModal: React.FC<Props> = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{modalTitle}</DialogTitle>
-          <DialogDescription>This address will be connected to your account.</DialogDescription>
+          <DialogDescription>Este endereço será vinculado à sua conta.</DialogDescription>
         </DialogHeader>
 
         <AddressForm

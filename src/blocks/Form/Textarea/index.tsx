@@ -3,7 +3,7 @@ import type { FieldErrorsImpl, FieldValues, UseFormRegister } from 'react-hook-f
 
 import { Label } from '@/components/ui/label'
 import { Textarea as TextAreaComponent } from '@/components/ui/textarea'
-import React from 'react'
+import type React from 'react'
 
 import { Width } from '../Width'
 import { capitaliseFirstLetter } from '@/utilities/capitaliseFirstLetter'
@@ -12,11 +12,7 @@ import { FormError } from '@/components/forms/FormError'
 
 export const Textarea: React.FC<
   TextField & {
-    errors: Partial<
-      FieldErrorsImpl<{
-        [x: string]: any
-      }>
-    >
+    errors: Partial<FieldErrorsImpl<FieldValues>>
     register: UseFormRegister<FieldValues>
     rows?: number
   }

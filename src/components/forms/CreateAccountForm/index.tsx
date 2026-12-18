@@ -6,11 +6,13 @@ import { Message } from '@/components/Message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { trackSignUp } from '@/lib/analytics'
 import { useAuth } from '@/providers/Auth'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getSafeRedirect } from 'payload/shared'
-import React, { useCallback, useRef, useState } from 'react'
+import type React from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 
 type FormData = {
@@ -20,9 +22,10 @@ type FormData = {
 }
 
 export const CreateAccountForm: React.FC = () => {
+  const fieldId = useId()
   const searchParams = useSearchParams()
   const allParams = searchParams.toString() ? `?${searchParams.toString()}` : ''
-  const { login } = useAuth()
+  const { create } = useAuth()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<null | string>(null)
@@ -39,100 +42,87 @@ export const CreateAccountForm: React.FC = () => {
 
   const onSubmit = useCallback(
     async (data: FormData) => {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_SERVER_URL}/api/users`, {
-        body: JSON.stringify(data),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      })
-
-      if (!response.ok) {
-        const message = response.statusText || 'There was an error creating the account.'
-        setError(message)
-        return
-      }
-
+      setError(null)
       const redirect = getSafeRedirect({
-        fallbackTo: `/account?success=${encodeURIComponent('Account created successfully')}`,
+        fallbackTo: `/account?success=${encodeURIComponent('Conta criada com sucesso')}`,
         redirectTo: searchParams.get('redirect') ?? '',
       })
 
-      const timer = setTimeout(() => {
-        setLoading(true)
-      }, 1000)
-
+      setLoading(true)
       try {
-        await login(data)
-        clearTimeout(timer)
+        await create(data)
+        trackSignUp('email')
         router.push(redirect)
-      } catch (_) {
-        clearTimeout(timer)
-        setError('There was an error with the credentials provided. Please try again.')
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'Ocorreu um erro ao criar sua conta. Tente novamente.',
+        )
+      } finally {
+        setLoading(false)
       }
     },
-    [login, router, searchParams],
+    [create, router, searchParams],
   )
 
   return (
     <form className="max-w-lg py-4" onSubmit={handleSubmit(onSubmit)}>
       <div className="prose dark:prose-invert mb-6">
         <p>
-          {`This is where new customers can signup and create a new account. To manage all users, `}
-          <Link href="/admin/collections/users">login to the admin dashboard</Link>.
+          Crie sua conta na Fazenda Lermen para acompanhar seus pedidos e facilitar suas próximas
+          compras.
         </p>
       </div>
 
       <Message error={error} />
 
-      <div className="flex flex-col gap-8 mb-8">
+      <div className="mb-8 flex flex-col gap-8">
         <FormItem>
-          <Label htmlFor="email" className="mb-2">
-            Email Address
+          <Label htmlFor={`${fieldId}-email`} className="mb-2">
+            Endereço de e-mail
           </Label>
           <Input
-            id="email"
-            {...register('email', { required: 'Email is required.' })}
+            id={`${fieldId}-email`}
+            {...register('email', { required: 'O e-mail é obrigatório.' })}
             type="email"
           />
-          {errors.email && <FormError message={errors.email.message} />}
+          {errors.email ? <FormError message={errors.email.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="password" className="mb-2">
-            New password
+          <Label htmlFor={`${fieldId}-password`} className="mb-2">
+            Nova senha
           </Label>
           <Input
-            id="password"
-            {...register('password', { required: 'Password is required.' })}
+            id={`${fieldId}-password`}
+            {...register('password', { required: 'A senha é obrigatória.' })}
             type="password"
           />
-          {errors.password && <FormError message={errors.password.message} />}
+          {errors.password ? <FormError message={errors.password.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="passwordConfirm" className="mb-2">
-            Confirm Password
+          <Label htmlFor={`${fieldId}-passwordConfirm`} className="mb-2">
+            Confirmar senha
           </Label>
           <Input
-            id="passwordConfirm"
+            id={`${fieldId}-passwordConfirm`}
             {...register('passwordConfirm', {
-              required: 'Please confirm your password.',
-              validate: (value) => value === password.current || 'The passwords do not match',
+              required: 'Por favor, confirme sua senha.',
+              validate: (value) => value === password.current || 'As senhas não conferem',
             })}
             type="password"
           />
-          {errors.passwordConfirm && <FormError message={errors.passwordConfirm.message} />}
+          {errors.passwordConfirm ? <FormError message={errors.passwordConfirm.message} /> : null}
         </FormItem>
       </div>
       <Button disabled={loading} type="submit" variant="default">
-        {loading ? 'Processing' : 'Create Account'}
+        {loading ? 'Processando...' : 'Criar conta'}
       </Button>
 
       <div className="prose dark:prose-invert mt-8">
         <p>
-          {'Already have an account? '}
-          <Link href={`/login${allParams}`}>Login</Link>
+          {'Já tem uma conta? '}
+          <Link href={`/login${allParams}`}>Entrar</Link>
         </p>
       </div>
     </form>

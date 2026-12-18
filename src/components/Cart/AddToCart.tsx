@@ -1,12 +1,15 @@
 'use client'
 
+import { trackAddToCart } from '@/lib/analytics'
+import { pricedVariants } from '@/lib/offers'
 import { Button } from '@/components/ui/button'
-import type { Product, Variant } from '@/payload-types'
+import type { Product } from '@/payload-types'
 
 import { useCart } from '@payloadcms/plugin-ecommerce/client/react'
 import clsx from 'clsx'
-import { useSearchParams } from 'next/navigation'
-import React, { useCallback, useMemo } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import type React from 'react'
+import { useCallback, useMemo } from 'react'
 import { toast } from 'sonner'
 type Props = {
   product: Product
@@ -14,28 +17,12 @@ type Props = {
 
 export function AddToCart({ product }: Props) {
   const { addItem, cart, isLoading } = useCart()
+  const router = useRouter()
   const searchParams = useSearchParams()
 
-  const variants = product.variants?.docs || []
-
-  const selectedVariant = useMemo<Variant | undefined>(() => {
-    if (product.enableVariants && variants.length) {
-      const variantId = searchParams.get('variant')
-
-      const validVariant = variants.find((variant) => {
-        if (typeof variant === 'object') {
-          return String(variant.id) === variantId
-        }
-        return String(variant) === variantId
-      })
-
-      if (validVariant && typeof validVariant === 'object') {
-        return validVariant
-      }
-    }
-
-    return undefined
-  }, [product.enableVariants, searchParams, variants])
+  const selectedVariant = pricedVariants(product).find(
+    (v) => String(v.id) === searchParams.get('variant'),
+  )
 
   const addToCart = useCallback(
     (e: React.FormEvent<HTMLButtonElement>) => {
@@ -44,11 +31,25 @@ export function AddToCart({ product }: Props) {
       addItem({
         product: product.id,
         variant: selectedVariant?.id ?? undefined,
-      }).then(() => {
-        toast.success('Item added to cart.')
       })
+        .then(() => {
+          trackAddToCart({
+            product,
+            variant: selectedVariant,
+            quantity: 1,
+          })
+          toast.success('Item adicionado ao carrinho.', {
+            action: {
+              label: 'Ir ao carrinho',
+              onClick: () => router.push('/checkout'),
+            },
+          })
+        })
+        .catch(() => {
+          toast.error('Não foi possível adicionar o item ao carrinho.')
+        })
     },
-    [addItem, product, selectedVariant],
+    [addItem, product, router, selectedVariant],
   )
 
   const disabled = useMemo<boolean>(() => {
@@ -66,6 +67,7 @@ export function AddToCart({ product }: Props) {
         }
         return true
       }
+      return false
     })
 
     if (existingItem) {
@@ -82,11 +84,11 @@ export function AddToCart({ product }: Props) {
         return true
       }
 
-      if (selectedVariant.inventory === 0) {
+      if ((selectedVariant.inventory ?? 0) <= 0) {
         return true
       }
     } else {
-      if (product.inventory === 0) {
+      if ((product.inventory ?? 0) <= 0) {
         return true
       }
     }
@@ -96,7 +98,7 @@ export function AddToCart({ product }: Props) {
 
   return (
     <Button
-      aria-label="Add to cart"
+      aria-label="Adicionar ao carrinho"
       variant={'outline'}
       className={clsx({
         'hover:opacity-90': true,
@@ -105,7 +107,7 @@ export function AddToCart({ product }: Props) {
       onClick={addToCart}
       type="submit"
     >
-      Add To Cart
+      Adicionar ao carrinho
     </Button>
   )
 }

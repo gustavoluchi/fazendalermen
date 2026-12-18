@@ -6,7 +6,6 @@ import { createUrl } from '@/utilities/createUrl'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import React from 'react'
 
 import type { ListItem } from '.'
 import type { PathFilterItem as PathFilterItemType } from '.'
@@ -21,10 +20,10 @@ function PathFilterItem({ item }: { item: PathFilterItemType }) {
   newParams.delete('q')
 
   return (
-    <li className="mt-2 flex text-black dark:text-white" key={item.title}>
+    <li className="text-foreground mt-2 flex" key={item.title}>
       <DynamicTag
         className={clsx(
-          'w-full text-sm underline-offset-4 hover:underline dark:hover:text-neutral-100',
+          'hover:text-primary w-full text-sm underline-offset-4 hover:underline',
           {
             'underline underline-offset-4': active,
           },
@@ -46,13 +45,13 @@ function SortFilterItem({ item }: { item: SortFilterItemType }) {
     pathname,
     new URLSearchParams({
       ...(q && { q }),
-      ...(item.slug && item.slug.length && { sort: item.slug }),
+      ...(item.slug?.length && { sort: item.slug }),
     }),
   )
   const DynamicTag = active ? 'p' : Link
 
   return (
-    <li className="mt-2 flex text-sm text-black dark:text-white" key={item.title}>
+    <li className="text-foreground mt-2 flex text-sm" key={item.title}>
       <DynamicTag
         className={clsx('w-full hover:underline hover:underline-offset-4', {
           'underline underline-offset-4': active,

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
-import React from 'react'
 import { FindOrderForm } from '@/components/forms/FindOrderForm'
 import { getPayload } from 'payload'
 import { headers as getHeaders } from 'next/headers.js'
@@ -20,10 +19,10 @@ export default async function FindOrderPage() {
 }
 
 export const metadata: Metadata = {
-  description: 'Find your order using your email and order ID.',
+  description: 'Encontre seu pedido usando seu e-mail e o número do pedido.',
   openGraph: mergeOpenGraph({
-    title: 'Find order',
+    title: 'Localizar pedido',
     url: '/find-order',
   }),
-  title: 'Find order',
+  title: 'Localizar pedido',
 }

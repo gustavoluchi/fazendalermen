@@ -10,6 +10,7 @@
 .playwright
 playwright-report/
 playwright-report/index.html
+test-results/
 
 # next.js
 /.next/
@@ -31,6 +32,9 @@ yarn-error.log*
 # local env files
 .env*
 !.env.example
+keys.txt
+*.agekey
+secrets.json
 
 # vercel
 .vercel
@@ -40,4 +44,4 @@ yarn-error.log*
 next-env.d.ts
 
 public/media
-
+downloads/

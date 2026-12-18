@@ -1,0 +1,26 @@
+# Optional local observability stack (Grafana + Loki + Tempo + Prometheus + OTel Collector)
+# Local development only — see ROADMAP.md for the production multi-container setup.
+# Usage:
+#   pnpm obs:up
+#   pnpm obs:down
+# Grafana UI: http://127.0.0.1:3001 (default login: admin / admin)
+# OTLP HTTP:  http://127.0.0.1:4318
+# OTLP gRPC:  http://127.0.0.1:4317
+
+name: fazendalermen-obs
+
+services:
+  otel-lgtm:
+    image: grafana/otel-lgtm:latest
+    ports:
+      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - otel-lgtm-data:/data
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+
+volumes:
+  otel-lgtm-data:

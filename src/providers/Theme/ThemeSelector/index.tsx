@@ -35,13 +35,13 @@ export const ThemeSelector: React.FC = () => {
 
   return (
     <Select onValueChange={onThemeChange} value={value}>
-      <SelectTrigger className="w-auto bg-transparent gap-2 md:pl-3 border-none">
-        <SelectValue placeholder="Theme" />
+      <SelectTrigger className="w-auto gap-2 border-none bg-transparent md:pl-3">
+        <SelectValue placeholder="Tema" />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="auto">Auto</SelectItem>
-        <SelectItem value="light">Light</SelectItem>
-        <SelectItem value="dark">Dark</SelectItem>
+        <SelectItem value="auto">Automático</SelectItem>
+        <SelectItem value="light">Claro</SelectItem>
+        <SelectItem value="dark">Escuro</SelectItem>
       </SelectContent>
     </Select>
   )

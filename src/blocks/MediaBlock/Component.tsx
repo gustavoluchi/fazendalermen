@@ -1,7 +1,7 @@
 import type { StaticImageData } from 'next/image'
 
 import { cn } from '@/utilities/cn'
-import React from 'react'
+import type React from 'react'
 import { RichText } from '@/components/RichText'
 import type { MediaBlock as MediaBlockProps } from '@/payload-types'
 
@@ -29,8 +29,7 @@ export const MediaBlock: React.FC<
     disableInnerContainer,
   } = props
 
-  let caption
-  if (media && typeof media === 'object') caption = media.caption
+  const caption = media && typeof media === 'object' ? media.caption : undefined
 
   return (
     <div
@@ -43,11 +42,11 @@ export const MediaBlock: React.FC<
       )}
     >
       <Media
-        imgClassName={cn('border border-border rounded-[0.8rem]', imgClassName)}
+        imgClassName={cn('border-border rounded-[0.8rem] border', imgClassName)}
         resource={media}
         src={staticImage}
       />
-      {caption && (
+      {caption ? (
         <div
           className={cn(
             'mt-6',
@@ -59,7 +58,7 @@ export const MediaBlock: React.FC<
         >
           <RichText data={caption} enableGutter={false} />
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

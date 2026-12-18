@@ -1,6 +1,7 @@
 'use client'
 import { useHeaderTheme } from '@/providers/HeaderTheme'
-import React, { useEffect } from 'react'
+import type React from 'react'
+import { useEffect } from 'react'
 
 import type { Page } from '@/payload-types'
 
@@ -13,21 +14,21 @@ export const HighImpactHero: React.FC<Page['hero']> = ({ links, media, richText 
 
   useEffect(() => {
     setHeaderTheme('dark')
-  })
+  }, [setHeaderTheme])
 
   return (
     <div
-      className="relative -mt-[10.4rem] flex items-center justify-center text-white"
+      className="relative -mt-[10.4rem] flex min-h-[80vh] items-center justify-center overflow-hidden text-white"
       data-theme="dark"
     >
-      <div className="container mb-8 z-10 relative flex items-center justify-center">
+      <div className="relative z-10 container mb-8 flex items-center justify-center pt-24">
         <div className="max-w-146 md:text-center">
-          {richText && <RichText className="mb-6" data={richText} enableGutter={false} />}
+          {richText ? <RichText className="mb-6" data={richText} enableGutter={false} /> : null}
           {Array.isArray(links) && links.length > 0 && (
-            <ul className="flex md:justify-center gap-4">
-              {links.map(({ link }, i) => {
+            <ul className="flex gap-4 md:justify-center">
+              {links.map(({ id, link }) => {
                 return (
-                  <li key={i}>
+                  <li key={id ?? link.label ?? link.url}>
                     <CMSLink {...link} />
                   </li>
                 )
@@ -36,10 +37,17 @@ export const HighImpactHero: React.FC<Page['hero']> = ({ links, media, richText 
           )}
         </div>
       </div>
-      <div className="min-h-[80vh] select-none">
+      <div className="absolute inset-0 select-none">
         {media && typeof media === 'object' && (
-          <Media fill imgClassName="-z-10 object-cover" priority resource={media} />
+          <Media
+            fill
+            htmlElement={null}
+            imgClassName="object-cover"
+            priority
+            resource={media}
+          />
         )}
+        <div className="absolute inset-0 bg-black/45" />
       </div>
     </div>
   )

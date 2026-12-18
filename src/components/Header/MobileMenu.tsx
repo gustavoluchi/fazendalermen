@@ -16,7 +16,7 @@ import { useAuth } from '@/providers/Auth'
 import { MenuIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 interface Props {
   menu: Header['navItems']
@@ -29,8 +29,6 @@ export function MobileMenu({ menu }: Props) {
   const searchParams = useSearchParams()
   const [isOpen, setIsOpen] = useState(false)
 
-  const closeMobileMenu = () => setIsOpen(false)
-
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth > 768) {
@@ -39,21 +37,26 @@ export function MobileMenu({ menu }: Props) {
     }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
-  }, [isOpen])
+  }, [])
 
   useEffect(() => {
-    setIsOpen(false)
+    if (pathname || searchParams) {
+      setIsOpen(false)
+    }
   }, [pathname, searchParams])
 
   return (
     <Sheet onOpenChange={setIsOpen} open={isOpen}>
-      <SheetTrigger className="relative flex h-11 w-11 items-center justify-center rounded-md border border-neutral-200 text-black transition-colors dark:border-neutral-700 dark:bg-black dark:text-white">
+      <SheetTrigger
+        aria-label="Abrir menu"
+        className="border-border bg-card text-foreground relative flex size-11 items-center justify-center rounded-md border transition-colors"
+      >
         <MenuIcon className="h-4" />
       </SheetTrigger>
 
       <SheetContent side="left" className="px-4">
         <SheetHeader className="px-0 pt-4 pb-0">
-          <SheetTitle>My Store</SheetTitle>
+          <SheetTitle>Fazenda Lermen</SheetTitle>
 
           <SheetDescription />
         </SheetHeader>
@@ -72,35 +75,35 @@ export function MobileMenu({ menu }: Props) {
 
         {user ? (
           <div className="mt-4">
-            <h2 className="text-xl mb-4">My account</h2>
+            <h2 className="mb-4 text-xl">Minha conta</h2>
             <hr className="my-2" />
             <ul className="flex flex-col gap-2">
               <li>
-                <Link href="/orders">Orders</Link>
+                <Link href="/orders">Pedidos</Link>
               </li>
               <li>
-                <Link href="/account/addresses">Addresses</Link>
+                <Link href="/account/addresses">Endereços</Link>
               </li>
               <li>
-                <Link href="/account">Manage account</Link>
+                <Link href="/account">Gerenciar conta</Link>
               </li>
               <li className="mt-6">
                 <Button asChild variant="outline">
-                  <Link href="/logout">Log out</Link>
+                  <Link href="/logout">Sair</Link>
                 </Button>
               </li>
             </ul>
           </div>
         ) : (
           <div>
-            <h2 className="text-xl mb-4">My account</h2>
+            <h2 className="mb-4 text-xl">Minha conta</h2>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
               <Button asChild className="w-full sm:flex-1" variant="outline">
-                <Link href="/login">Log in</Link>
+                <Link href="/login">Entrar</Link>
               </Button>
-              <span className="text-center text-sm text-muted-foreground sm:text-base">or</span>
+              <span className="text-muted-foreground text-center text-sm sm:text-base">ou</span>
               <Button asChild className="w-full sm:flex-1">
-                <Link href="/create-account">Create an account</Link>
+                <Link href="/create-account">Criar conta</Link>
               </Button>
             </div>
           </div>

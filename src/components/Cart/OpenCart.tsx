@@ -1,7 +1,6 @@
 import { Button } from '@/components/ui/button'
+import { ShoppingBag } from 'lucide-react'
 import clsx from 'clsx'
-import { ShoppingCart } from 'lucide-react'
-import React from 'react'
 
 export function OpenCartButton({
   className,
@@ -14,11 +13,13 @@ export function OpenCartButton({
   return (
     <Button
       variant="nav"
+      aria-label="Carrinho"
       size="clear"
-      className="navLink relative items-end hover:cursor-pointer"
+      className={clsx('navLink relative items-end hover:cursor-pointer', className)}
       {...rest}
     >
-      <span>Cart</span>
+      <ShoppingBag size={19} aria-hidden="true" />
+      <span>Carrinho</span>
 
       {quantity ? (
         <>

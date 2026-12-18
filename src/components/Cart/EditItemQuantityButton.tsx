@@ -1,10 +1,13 @@
 'use client'
 
-import { CartItem } from '@/components/Cart'
+import { toast } from 'sonner'
+import type { CartItem } from '@/components/Cart'
+import { trackAddToCart, trackRemoveFromCart } from '@/lib/analytics'
 import { useCart } from '@payloadcms/plugin-ecommerce/client/react'
 import clsx from 'clsx'
 import { MinusIcon, PlusIcon } from 'lucide-react'
-import React, { useMemo } from 'react'
+import type React from 'react'
+import { useMemo } from 'react'
 
 export function EditItemQuantityButton({ type, item }: { item: CartItem; type: 'minus' | 'plus' }) {
   const { decrementItem, incrementItem, isLoading } = useCart()
@@ -37,31 +40,43 @@ export function EditItemQuantityButton({ type, item }: { item: CartItem; type: '
     <form>
       <button
         disabled={disabled || isLoading}
-        aria-label={type === 'plus' ? 'Increase item quantity' : 'Reduce item quantity'}
+        aria-label={type === 'plus' ? 'Aumentar quantidade' : 'Diminuir quantidade'}
         className={clsx(
-          'ease hover:cursor-pointer flex h-full min-w-[36px] max-w-[36px] flex-none items-center justify-center rounded-full px-2 transition-all duration-200 hover:border-neutral-800 hover:opacity-80',
+          'ease hover:border-border flex h-full max-w-[36px] min-w-[36px] flex-none items-center justify-center rounded-full px-2 transition-all duration-200 hover:cursor-pointer hover:opacity-80',
           {
             'cursor-not-allowed': disabled || isLoading,
             'ml-auto': type === 'minus',
           },
         )}
-        onClick={(e: React.FormEvent<HTMLButtonElement>) => {
+        onClick={async (e: React.FormEvent<HTMLButtonElement>) => {
           e.preventDefault()
 
-          if (item.id) {
-            if (type === 'plus') {
-              incrementItem(item.id)
-            } else {
-              decrementItem(item.id)
+          try {
+            if (item.id) {
+              if (type === 'plus') {
+                await incrementItem(item.id)
+                if (item.product && typeof item.product === 'object') {
+                  trackAddToCart({
+                    product: item.product,
+                    variant: item.variant,
+                    quantity: 1,
+                  })
+                }
+              } else {
+                await decrementItem(item.id)
+                trackRemoveFromCart(item, 1)
+              }
             }
+          } catch {
+            toast.error('Não foi possível atualizar o carrinho.')
           }
         }}
         type="button"
       >
         {type === 'plus' ? (
-          <PlusIcon className="h-4 w-4 dark:text-neutral-500 hover:text-blue-300" />
+          <PlusIcon className="text-muted-foreground hover:text-primary size-4" />
         ) : (
-          <MinusIcon className="h-4 w-4 dark:text-neutral-500 hover:text-blue-300" />
+          <MinusIcon className="text-muted-foreground hover:text-primary size-4" />
         )}
       </button>
     </form>

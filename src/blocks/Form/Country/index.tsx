@@ -9,21 +9,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import React from 'react'
+import type React from 'react'
 import { Controller } from 'react-hook-form'
 
-import { Error } from '../Error'
+import { FieldError } from '../Error'
 import { Width } from '../Width'
 import { countryOptions } from './options'
 
 export const Country: React.FC<
   CountryField & {
-    control: Control<FieldValues, any>
-    errors: Partial<
-      FieldErrorsImpl<{
-        [x: string]: any
-      }>
-    >
+    control: Control<FieldValues, unknown>
+    errors: Partial<FieldErrorsImpl<FieldValues>>
   }
 > = ({ name, control, errors, label, required, width }) => {
   return (
@@ -57,7 +53,7 @@ export const Country: React.FC<
         }}
         rules={{ required }}
       />
-      {required && errors[name] && <Error />}
+      {Boolean(required && errors[name]) && <FieldError />}
     </Width>
   )
 }

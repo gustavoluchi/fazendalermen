@@ -1,5 +1,6 @@
 'use client'
-import { Product, Variant } from '@/payload-types'
+import { pricedVariants } from '@/lib/offers'
+import type { Product } from '@/payload-types'
 import { useSearchParams } from 'next/navigation'
 import { useMemo } from 'react'
 
@@ -10,25 +11,9 @@ type Props = {
 export const StockIndicator: React.FC<Props> = ({ product }) => {
   const searchParams = useSearchParams()
 
-  const variants = product.variants?.docs || []
-
-  const selectedVariant = useMemo<Variant | undefined>(() => {
-    if (product.enableVariants && variants.length) {
-      const variantId = searchParams.get('variant')
-      const validVariant = variants.find((variant) => {
-        if (typeof variant === 'object') {
-          return String(variant.id) === variantId
-        }
-        return String(variant) === variantId
-      })
-
-      if (validVariant && typeof validVariant === 'object') {
-        return validVariant
-      }
-    }
-
-    return undefined
-  }, [product.enableVariants, searchParams, variants])
+  const selectedVariant = pricedVariants(product).find(
+    (v) => String(v.id) === searchParams.get('variant'),
+  )
 
   const stockQuantity = useMemo(() => {
     if (product.enableVariants) {
@@ -44,9 +29,9 @@ export const StockIndicator: React.FC<Props> = ({ product }) => {
   }
 
   return (
-    <div className="uppercase font-mono text-sm font-medium text-gray-500">
-      {stockQuantity < 10 && stockQuantity > 0 && <p>Only {stockQuantity} left in stock</p>}
-      {(stockQuantity === 0 || !stockQuantity) && <p>Out of stock</p>}
+    <div className="text-muted-foreground font-mono text-sm font-medium uppercase">
+      {stockQuantity < 10 && stockQuantity > 0 && <p>Disponível: {stockQuantity}</p>}
+      {(stockQuantity === 0 || !stockQuantity) && <p>Esgotado</p>}
     </div>
   )
 }

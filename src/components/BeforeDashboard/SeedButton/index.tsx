@@ -1,15 +1,16 @@
 'use client'
 
-import React, { Fragment, useCallback, useState, MouseEvent } from 'react'
+import type React from 'react'
+import { Fragment, useCallback, useState, type MouseEvent } from 'react'
 import { toast } from '@payloadcms/ui'
 
 import './index.scss'
 
 const SuccessMessage: React.FC = () => (
   <div>
-    Database seeded! You can now{' '}
-    <a target="_blank" href="/">
-      visit your website
+    Banco de dados populado! Você já pode{' '}
+    <a target="_blank" rel="noopener noreferrer" href="/">
+      visitar o site
     </a>
   </div>
 )
@@ -24,15 +25,15 @@ export const SeedButton: React.FC = () => {
       e.preventDefault()
 
       if (seeded) {
-        toast.info('Database already seeded.')
+        toast.info('O banco de dados já foi populado.')
         return
       }
       if (loading) {
-        toast.info('Seeding already in progress.')
+        toast.info('Carregamento dos dados já está em andamento.')
         return
       }
       if (error) {
-        toast.error(`An error occurred, please refresh and try again.`)
+        toast.error('Ocorreu um erro. Recarregue a página e tente novamente.')
         return
       }
 
@@ -48,7 +49,7 @@ export const SeedButton: React.FC = () => {
                     resolve(true)
                     setSeeded(true)
                   } else {
-                    reject('An error occurred while seeding.')
+                    reject(new Error('Ocorreu um erro ao popular o banco de dados.'))
                   }
                 })
                 .catch((error) => {
@@ -59,9 +60,9 @@ export const SeedButton: React.FC = () => {
             }
           }),
           {
-            loading: 'Seeding with data....',
+            loading: 'Carregando dados iniciais...',
             success: <SuccessMessage />,
-            error: 'An error occurred while seeding.',
+            error: 'Ocorreu um erro ao popular o banco de dados.',
           },
         )
       } catch (err) {
@@ -72,14 +73,14 @@ export const SeedButton: React.FC = () => {
   )
 
   let message = ''
-  if (loading) message = ' (seeding...)'
-  if (seeded) message = ' (done!)'
-  if (error) message = ` (error: ${error})`
+  if (loading) message = ' (carregando...)'
+  if (seeded) message = ' (concluído!)'
+  if (error) message = ` (erro: ${error})`
 
   return (
     <Fragment>
-      <button className="seedButton" onClick={handleClick}>
-        Seed your database
+      <button type="button" className="seedButton" onClick={handleClick}>
+        Carregar dados iniciais
       </button>
       {message}
     </Fragment>

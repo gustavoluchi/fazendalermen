@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: ^secrets[.]enc[.]json$
+    age: age13ewwlp6rr4jjgsey6kgyeyhvmg4hs5k7znzk0xydcs067t4e5arsew9pam

@@ -7,7 +7,8 @@ import { FormBlock } from '@/blocks/Form/Component'
 import { MediaBlock } from '@/blocks/MediaBlock/Component'
 import { ThreeItemGridBlock } from '@/blocks/ThreeItemGrid/Component'
 import { toKebabCase } from '@/utilities/toKebabCase'
-import React, { Fragment } from 'react'
+import type React from 'react'
+import { Fragment } from 'react'
 
 import type { Page } from '../payload-types'
 
@@ -32,18 +33,18 @@ export const RenderBlocks: React.FC<{
   if (hasBlocks) {
     return (
       <Fragment>
-        {blocks.map((block, index) => {
-          const { blockName, blockType } = block
+        {blocks.map((block) => {
+          const { blockName, blockType, id } = block
 
           if (blockType && blockType in blockComponents) {
             const Block = blockComponents[blockType]
 
             if (Block) {
               return (
-                <div className="my-16" key={index}>
+                <div className="my-16" key={id ?? `${blockType}-${blockName ?? ''}`}>
                   {/* eslint-disable-next-line @typescript-eslint/ban-ts-comment */}
                   {/* @ts-ignore - weird type mismatch here */}
-                  <Block id={toKebabCase(blockName!)} {...block} />
+                  <Block id={toKebabCase(blockName ?? '')} {...block} />
                 </div>
               )
             }

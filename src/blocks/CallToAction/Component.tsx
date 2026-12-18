@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 
 import type { CallToActionBlock as CTABlockProps } from '@/payload-types'
 import { RichText } from '@/components/RichText'
@@ -12,13 +12,13 @@ export const CallToActionBlock: React.FC<
 > = ({ links, richText }) => {
   return (
     <div className="container">
-      <div className="bg-card rounded border-border border p-4 flex flex-col gap-8 md:flex-row md:justify-between md:items-center">
-        <div className="max-w-3xl flex items-center">
-          {richText && <RichText className="mb-0" data={richText} enableGutter={false} />}
+      <div className="bg-card border-border flex flex-col gap-8 rounded border p-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex max-w-3xl items-center">
+          {richText ? <RichText className="mb-0" data={richText} enableGutter={false} /> : null}
         </div>
         <div className="flex flex-col gap-8">
-          {(links || []).map(({ link }, i) => {
-            return <CMSLink key={i} size="lg" {...link} />
+          {(links || []).map(({ id, link }) => {
+            return <CMSLink key={id ?? link.label ?? link.url} size="lg" {...link} />
           })}
         </div>
       </div>

@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 
 import { RenderParams } from '@/components/RenderParams'
-import Link from 'next/link'
-import React from 'react'
 
 import { headers as getHeaders } from 'next/headers'
 import configPromise from '@payload-config'
@@ -16,18 +14,18 @@ export default async function Login() {
   const { user } = await payload.auth({ headers })
 
   if (user) {
-    redirect(`/account?warning=${encodeURIComponent('You are already logged in.')}`)
+    redirect(`/account?warning=${encodeURIComponent('Você já está conectado.')}`)
   }
 
   return (
     <div className="container">
-      <div className="max-w-xl mx-auto my-12">
+      <div className="mx-auto my-12 max-w-xl">
         <RenderParams />
 
-        <h1 className="mb-4 text-[1.8rem]">Log in</h1>
+        <h1 className="mb-4 text-[1.8rem]">Entrar</h1>
         <p className="mb-8">
-          {`This is where your customers will login to manage their account, review their order history, and more. To manage all users, `}
-          <Link href="/admin/collections/users">login to the admin dashboard</Link>.
+          Acesse sua conta na Fazenda Lermen para gerenciar seus dados, acompanhar o histórico de
+          pedidos e muito mais.
         </p>
         <LoginForm />
       </div>
@@ -36,10 +34,10 @@ export default async function Login() {
 }
 
 export const metadata: Metadata = {
-  description: 'Login or create an account to get started.',
+  description: 'Entre na sua conta ou crie uma nova conta na Fazenda Lermen.',
   openGraph: {
-    title: 'Login',
+    title: 'Entrar',
     url: '/login',
   },
-  title: 'Login',
+  title: 'Entrar',
 }

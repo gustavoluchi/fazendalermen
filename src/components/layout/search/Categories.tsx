@@ -1,9 +1,7 @@
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import clsx from 'clsx'
-import React, { Suspense } from 'react'
-
-import { FilterList } from './filter'
+import { Suspense } from 'react'
 import { CategoryItem } from './Categories.client'
 
 async function CategoryList() {
@@ -16,7 +14,7 @@ async function CategoryList() {
 
   return (
     <div>
-      <h3 className="text-xs mb-2 text-neutral-500 dark:text-neutral-400">Category</h3>
+      <h3 className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">Categorias</h3>
 
       <ul>
         {categories.docs.map((category) => {

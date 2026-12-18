@@ -1,18 +1,19 @@
 'use client'
 
+import { pricedVariants, resolveLotOption } from '@/lib/offers'
+import { Price } from '@/components/Price'
 import { Button } from '@/components/ui/button'
 import type { Product } from '@/payload-types'
 
 import { createUrl } from '@/utilities/createUrl'
 import clsx from 'clsx'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import React from 'react'
 
 export function VariantSelector({ product }: { product: Product }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const variants = product.variants?.docs
+  const variants = pricedVariants(product)
   const variantTypes = product.variantTypes
   const hasVariants = Boolean(product.enableVariants && variants?.length && variantTypes?.length)
 
@@ -22,23 +23,22 @@ export function VariantSelector({ product }: { product: Product }) {
 
   return variantTypes?.map((type) => {
     if (!type || typeof type !== 'object') {
-      return <></>
+      return null
     }
 
     const options = type.options?.docs
 
     if (!options || !Array.isArray(options) || !options.length) {
-      return <></>
+      return null
     }
 
     return (
       <dl className="" key={type.id}>
         <dt className="mb-4 text-sm">{type.label}</dt>
         <dd className="flex flex-wrap gap-3">
-          <React.Fragment>
-            {options?.map((option) => {
+          {options?.map((option) => {
               if (!option || typeof option !== 'object') {
-                return <></>
+                return null
               }
 
               const optionID = option.id
@@ -55,37 +55,13 @@ export function VariantSelector({ product }: { product: Product }) {
               // if the option was clicked.
               optionSearchParams.set(optionKeyLowerCase, String(optionID))
 
-              const currentOptions = Array.from(optionSearchParams.values())
-
-              let isAvailableForSale = true
-
-              // Find a matching variant
-              if (variants) {
-                const matchingVariant = variants
-                  .filter((variant) => typeof variant === 'object')
-                  .find((variant) => {
-                    if (!variant.options || !Array.isArray(variant.options)) return false
-
-                    // Check if all variant options match the current options in the URL
-                    return variant.options.every((variantOption) => {
-                      if (typeof variantOption !== 'object')
-                        return currentOptions.includes(String(variantOption))
-
-                      return currentOptions.includes(String(variantOption.id))
-                    })
-                  })
-
-                if (matchingVariant) {
-                  // If we found a matching variant, set the variant ID in the search params.
-                  optionSearchParams.set('variant', String(matchingVariant.id))
-
-                  if (matchingVariant.inventory && matchingVariant.inventory > 0) {
-                    isAvailableForSale = true
-                  } else {
-                    isAvailableForSale = false
-                  }
-                }
-              }
+              const selectedOptions = variantTypes.flatMap((t) =>
+                typeof t === 'object' ? [optionSearchParams.get(t.name)] : [],
+              )
+              const result = resolveLotOption(variants, optionID, selectedOptions)
+              if (!result) return null
+              const { matchingVariant, isAvailableForSale } = result
+              if (matchingVariant) optionSearchParams.set('variant', String(matchingVariant.id))
 
               const optionUrl = createUrl(pathname, optionSearchParams)
 
@@ -97,6 +73,7 @@ export function VariantSelector({ product }: { product: Product }) {
               return (
                 <Button
                   variant={'ghost'}
+                  aria-pressed={isActive}
                   aria-disabled={!isAvailableForSale}
                   className={clsx('px-2', {
                     'bg-primary/5 text-primary': isActive,
@@ -108,13 +85,14 @@ export function VariantSelector({ product }: { product: Product }) {
                       scroll: false,
                     })
                   }}
-                  title={`${option.label} ${!isAvailableForSale ? ' (Out of Stock)' : ''}`}
+                  title={`${option.label} ${!isAvailableForSale ? ' (Esgotado)' : ''}`}
                 >
                   {option.label}
+                  {matchingVariant ? <Price as="span" amount={matchingVariant.priceInBRL} /> : null}
+                  {!isAvailableForSale && ' · Esgotado'}
                 </Button>
               )
             })}
-          </React.Fragment>
         </dd>
       </dl>
     )

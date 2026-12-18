@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 
 import { RenderParams } from '@/components/RenderParams'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
-import React from 'react'
 import { headers as getHeaders } from 'next/headers'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
@@ -16,12 +15,12 @@ export default async function CreateAccount() {
   const { user } = await payload.auth({ headers })
 
   if (user) {
-    redirect(`/account?warning=${encodeURIComponent('You are already logged in.')}`)
+    redirect(`/account?warning=${encodeURIComponent('Você já está conectado.')}`)
   }
 
   return (
     <div className="container py-16">
-      <h1 className="text-xl mb-4">Create Account</h1>
+      <h1 className="mb-4 text-xl">Criar conta</h1>
       <RenderParams />
       <CreateAccountForm />
     </div>
@@ -29,10 +28,10 @@ export default async function CreateAccount() {
 }
 
 export const metadata: Metadata = {
-  description: 'Create an account or log in to your existing account.',
+  description: 'Crie uma conta ou acesse sua conta existente na Fazenda Lermen.',
   openGraph: mergeOpenGraph({
-    title: 'Account',
+    title: 'Criar conta',
     url: '/account',
   }),
-  title: 'Account',
+  title: 'Criar conta',
 }

@@ -2,9 +2,10 @@
 
 import { useAuth } from '@/providers/Auth'
 import Link from 'next/link'
-import React, { Fragment, useEffect, useState } from 'react'
+import type React from 'react'
+import { Fragment, useEffect, useState } from 'react'
 
-export const LogoutPage: React.FC = (props) => {
+export const LogoutPage: React.FC = () => {
   const { logout } = useAuth()
   const [success, setSuccess] = useState('')
   const [error, setError] = useState('')
@@ -13,9 +14,9 @@ export const LogoutPage: React.FC = (props) => {
     const performLogout = async () => {
       try {
         await logout()
-        setSuccess('Logged out successfully.')
+        setSuccess('Você saiu da sua conta com sucesso.')
       } catch (_) {
-        setError('You are already logged out.')
+        setError('Você já saiu da sua conta.')
       }
     }
 
@@ -24,21 +25,21 @@ export const LogoutPage: React.FC = (props) => {
 
   return (
     <Fragment>
-      {(error || success) && (
+      {error || success ? (
         <div className="prose dark:prose-invert">
           <h1>{error || success}</h1>
           <p>
-            What would you like to do next?
-            <Fragment>
+            O que você gostaria de fazer agora?
+            
               {' '}
-              <Link href="/search">Click here</Link>
-              {` to shop.`}
-            </Fragment>
-            {` To log back in, `}
-            <Link href="/login">click here</Link>.
+              <Link href="/search">Clique aqui</Link>
+              {` para continuar comprando.`}
+            
+            {` Para entrar novamente, `}
+            <Link href="/login">clique aqui</Link>.
           </p>
         </div>
-      )}
+      ) : null}
     </Fragment>
   )
 }

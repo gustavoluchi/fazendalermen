@@ -6,11 +6,12 @@ import { Message } from '@/components/Message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { trackLogin } from '@/lib/analytics'
 import { useAuth } from '@/providers/Auth'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getSafeRedirect } from 'payload/shared'
-import React, { useCallback, useRef } from 'react'
+import React, { useCallback, useId } from 'react'
 import { useForm } from 'react-hook-form'
 
 type FormData = {
@@ -19,76 +20,110 @@ type FormData = {
 }
 
 export const LoginForm: React.FC = () => {
+  const fieldId = useId()
   const searchParams = useSearchParams()
   const allParams = searchParams.toString() ? `?${searchParams.toString()}` : ''
-  const redirect = useRef(
-    getSafeRedirect({
-      fallbackTo: '/account',
-      redirectTo: searchParams.get('redirect') ?? '',
-    }),
-  )
-  const { login } = useAuth()
+  const redirectTo = getSafeRedirect({
+    fallbackTo: '/account',
+    redirectTo: searchParams.get('redirect') ?? '',
+  })
+  const { login, loginWithPasskey } = useAuth()
   const router = useRouter()
   const [error, setError] = React.useState<null | string>(null)
+  const [passkeyLoading, setPasskeyLoading] = React.useState(false)
 
   const {
-    formState: { errors, isLoading },
+    formState: { errors, isLoading, isSubmitting },
     handleSubmit,
     register,
   } = useForm<FormData>()
 
   const onSubmit = useCallback(
     async (data: FormData) => {
+      setError(null)
       try {
         await login(data)
-        router.push(redirect.current)
+        trackLogin('email')
+        router.push(redirectTo)
       } catch (_) {
-        setError('There was an error with the credentials provided. Please try again.')
+        setError('E-mail ou senha inválidos. Por favor, tente novamente.')
       }
     },
-    [login, router],
+    [login, redirectTo, router],
   )
+
+  const onPasskeyLogin = useCallback(async () => {
+    setError(null)
+    setPasskeyLoading(true)
+    try {
+      await loginWithPasskey()
+      trackLogin('passkey')
+      router.push(redirectTo)
+    } catch (_) {
+      setError('Não foi possível autenticar com Passkey. Tente novamente ou use e-mail e senha.')
+    } finally {
+      setPasskeyLoading(false)
+    }
+  }, [loginWithPasskey, redirectTo, router])
 
   return (
     <form className="" onSubmit={handleSubmit(onSubmit)}>
       <Message className="classes.message" error={error} />
       <div className="flex flex-col gap-8">
         <FormItem>
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor={`${fieldId}-email`}>E-mail</Label>
           <Input
-            id="email"
+            id={`${fieldId}-email`}
             type="email"
-            {...register('email', { required: 'Email is required.' })}
+            {...register('email', { required: 'O e-mail é obrigatório.' })}
           />
-          {errors.email && <FormError message={errors.email.message} />}
+          {errors.email ? <FormError message={errors.email.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor={`${fieldId}-password`}>Senha</Label>
           <Input
-            id="password"
+            id={`${fieldId}-password`}
             type="password"
-            {...register('password', { required: 'Please provide a password.' })}
+            {...register('password', { required: 'Por favor, informe sua senha.' })}
           />
-          {errors.password && <FormError message={errors.password.message} />}
+          {errors.password ? <FormError message={errors.password.message} /> : null}
         </FormItem>
 
-        <div className="text-primary/70 mb-6 prose prose-a:hover:text-primary dark:prose-invert">
+        <div className="text-primary/70 prose prose-a:hover:text-primary dark:prose-invert mb-6">
           <p>
-            Forgot your password?{' '}
-            <Link href={`/forgot-password${allParams}`}>Click here to reset it</Link>
+            Esqueceu sua senha?{' '}
+            <Link href={`/forgot-password${allParams}`}>Clique aqui para redefinir</Link>
           </p>
         </div>
       </div>
 
-      <div className="flex gap-4 justify-between">
-        <Button asChild variant="outline" size="lg">
-          <Link href={`/create-account${allParams}`} className="grow max-w-[50%]">
-            Create an account
-          </Link>
-        </Button>
-        <Button className="grow" disabled={isLoading} size="lg" type="submit" variant="default">
-          {isLoading ? 'Processing' : 'Continue'}
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-between gap-4">
+          <Button asChild variant="outline" size="lg">
+            <Link href={`/create-account${allParams}`} className="max-w-[50%] grow">
+              Criar uma conta
+            </Link>
+          </Button>
+          <Button
+            className="grow"
+            disabled={isLoading || isSubmitting || passkeyLoading}
+            size="lg"
+            type="submit"
+            variant="default"
+          >
+            {isLoading || isSubmitting ? 'Processando...' : 'Continuar'}
+          </Button>
+        </div>
+
+        <Button
+          disabled={isLoading || isSubmitting || passkeyLoading}
+          onClick={onPasskeyLogin}
+          size="lg"
+          type="button"
+          variant="secondary"
+        >
+          {passkeyLoading ? 'Verificando Passkey...' : 'Entrar com Passkey'}
         </Button>
       </div>
     </form>

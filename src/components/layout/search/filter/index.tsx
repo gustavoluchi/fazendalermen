@@ -10,8 +10,8 @@ export type PathFilterItem = { path: string; title: string }
 function FilterItemList({ list }: { list: ListItem[] }) {
   return (
     <React.Fragment>
-      {list.map((item: ListItem, i) => (
-        <FilterItem item={item} key={i} />
+      {list.map((item: ListItem) => (
+        <FilterItem item={item} key={item.title} />
       ))}
     </React.Fragment>
   )
@@ -19,22 +19,20 @@ function FilterItemList({ list }: { list: ListItem[] }) {
 
 export function FilterList({ list, title }: { list: ListItem[]; title?: string }) {
   return (
-    <React.Fragment>
-      <nav>
+    <nav>
         {title ? (
-          <h3 className="text-xs mb-2 text-neutral-500 dark:text-neutral-400">{title}</h3>
+          <h3 className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">{title}</h3>
         ) : null}
         <ul className="hidden md:block">
           <Suspense fallback={null}>
             <FilterItemList list={list} />
           </Suspense>
         </ul>
-        <ul className="md:hidden">
+        <div className="md:hidden">
           <Suspense fallback={null}>
             <FilterItemDropdown list={list} />
           </Suspense>
-        </ul>
+        </div>
       </nav>
-    </React.Fragment>
   )
 }

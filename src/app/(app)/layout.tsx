@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react'
 
+import { CookieConsentBanner } from '@/components/analytics/CookieConsentBanner'
+import { InitConsent } from '@/components/analytics/InitConsent'
 import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
-import { ensureStartsWith } from '@/utilities/ensureStartsWith'
+import { GA_MEASUREMENT_ID } from '@/lib/analytics'
+import { GoogleAnalytics } from '@next/third-parties/google'
 import { Providers } from '@/providers'
 import { InitTheme } from '@/providers/Theme/InitTheme'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
-import React from 'react'
 import './globals.css'
 
 /* const { SITE_NAME, TWITTER_CREATOR, TWITTER_SITE } = process.env
@@ -39,17 +41,26 @@ const twitterSite = TWITTER_SITE ? ensureStartsWith(TWITTER_SITE, 'https://') : 
     }),
 } */
 
+export const metadata = {
+  title: {
+    default: 'Fazenda Lermen — Genética Angus, Texel REAL & Crioulo GILAR',
+    template: '%s | Fazenda Lermen',
+  },
+  description:
+    'Empresa familiar administrada por Renato Lermen. Venda de cordeiros Texel, carneiros reprodutores afixo REAL, bovinos Angus e Red Angus PO, cavalo Crioulo afixo GILAR e agricultura de arroz e soja.',
+}
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       className={[GeistSans.variable, GeistMono.variable].filter(Boolean).join(' ')}
-      lang="en"
+      lang="pt-BR"
       suppressHydrationWarning
     >
       <head>
         <InitTheme />
+        <InitConsent />
         <link href="/favicon.ico" rel="icon" sizes="32x32" />
-        <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
       </head>
       <body>
         <Providers>
@@ -59,7 +70,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <Header />
           <main>{children}</main>
           <Footer />
+          <CookieConsentBanner />
         </Providers>
+        {GA_MEASUREMENT_ID ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null}
       </body>
     </html>
   )

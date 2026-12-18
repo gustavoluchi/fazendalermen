@@ -3,7 +3,7 @@ import type { Page, Product } from '@/payload-types'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { cn } from '@/utilities/cn'
 import Link from 'next/link'
-import React from 'react'
+import type React from 'react'
 
 type CMSLinkType = {
   appearance?: 'inline' | ButtonProps['variant']
@@ -49,8 +49,8 @@ export const CMSLink: React.FC<CMSLinkType> = (props) => {
   if (appearance === 'inline') {
     return (
       <Link className={cn(className)} href={href} {...newTabProps}>
-        {label && label}
-        {children && children}
+        {label || null}
+        {children || null}
       </Link>
     )
   }
@@ -58,8 +58,8 @@ export const CMSLink: React.FC<CMSLinkType> = (props) => {
   return (
     <Button asChild className={className} size={size} variant={appearance}>
       <Link className={cn(className)} href={href} {...newTabProps}>
-        {label && label}
-        {children && children}
+        {label || null}
+        {children || null}
       </Link>
     </Button>
   )

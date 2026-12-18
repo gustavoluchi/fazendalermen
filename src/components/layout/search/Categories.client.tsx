@@ -1,7 +1,8 @@
 'use client'
-import React, { useCallback, useMemo } from 'react'
+import type React from 'react'
+import { useCallback, useMemo } from 'react'
 
-import { Category } from '@/payload-types'
+import type { Category } from '@/payload-types'
 import { usePathname, useSearchParams, useRouter } from 'next/navigation'
 import clsx from 'clsx'
 
@@ -29,14 +30,15 @@ export const CategoryItem: React.FC<Props> = ({ category }) => {
 
     const newParams = params.toString()
 
-    router.push(pathname + '?' + newParams)
+    router.push(`${pathname}?${newParams}`)
   }, [category.id, isActive, pathname, router, searchParams])
 
   return (
     <button
+      type="button"
       onClick={() => setQuery()}
       className={clsx('hover:cursor-pointer', {
-        ' underline': isActive,
+        'underline': isActive,
       })}
     >
       {category.title}

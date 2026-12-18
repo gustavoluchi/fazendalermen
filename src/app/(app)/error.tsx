@@ -1,21 +1,19 @@
 'use client'
 
-import React from 'react'
 
-export default function Error({ reset }: { reset: () => void }) {
+export default function PageError({ reset }: { reset: () => void }) {
   return (
-    <div className="mx-auto my-4 flex max-w-xl flex-col rounded-lg border border-neutral-200 bg-white p-8 md:p-12 dark:border-neutral-800 dark:bg-black">
-      <h2 className="text-xl font-bold">Oh no!</h2>
+    <div className="border-border bg-card mx-auto my-4 flex max-w-xl flex-col rounded-lg border p-8 md:p-12">
+      <h2 className="text-xl font-bold">Ops! Algo deu errado</h2>
       <p className="my-2">
-        There was an issue with our storefront. This could be a temporary issue, please try your
-        action again.
+        Ocorreu um problema na nossa loja. Pode ser algo temporário — tente novamente em instantes.
       </p>
       <button
-        className="mx-auto mt-4 flex w-full items-center justify-center rounded-full bg-blue-600 p-4 tracking-wide text-white hover:opacity-90"
+        className="bg-primary text-primary-foreground hover:bg-primary/90 mx-auto mt-4 flex w-full items-center justify-center rounded-full p-4 tracking-wide"
         onClick={() => reset()}
         type="button"
       >
-        Try Again
+        Tentar novamente
       </button>
     </div>
   )

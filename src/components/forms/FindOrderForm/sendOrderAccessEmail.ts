@@ -32,7 +32,7 @@ export async function sendOrderAccessEmail({
 
     const order = orders[0]
 
-    if (!order || !order.accessToken) {
+    if (!order?.accessToken) {
       return { success: true }
     }
 
@@ -40,19 +40,19 @@ export async function sendOrderAccessEmail({
     const orderURL = `${serverURL}/orders/${order.id}?email=${encodeURIComponent(email)}&accessToken=${order.accessToken}`
 
     const emailBody = `
-        <h1>View Your Order</h1>
-        <p>Click the link below to view your order details:</p>
-        <p><a href="${orderURL}">View Order #${order.id}</a></p>
-        <p>Or copy and paste this URL into your browser:</p>
+        <h1>Acompanhe seu pedido</h1>
+        <p>Clique no link abaixo para visualizar os detalhes do seu pedido na Fazenda Lermen:</p>
+        <p><a href="${orderURL}">Ver Pedido #${order.id}</a></p>
+        <p>Ou copie e cole este endereço no seu navegador:</p>
         <p>${orderURL}</p>
-        <p>This link will give you access to view your order details.</p>
+        <p>Este link dá acesso aos detalhes do seu pedido.</p>
       `
 
     console.log('[sendOrderAccessEmail] Email body:', emailBody)
 
     await payload.sendEmail({
       to: email,
-      subject: `Access your order #${order.id}`,
+      subject: `Acesse seu pedido #${order.id} — Fazenda Lermen`,
       html: emailBody,
     })
 

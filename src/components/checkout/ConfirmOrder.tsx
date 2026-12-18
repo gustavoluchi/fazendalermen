@@ -3,7 +3,7 @@
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { useCart, usePayments } from '@payloadcms/plugin-ecommerce/client/react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export const ConfirmOrder: React.FC = () => {
   const { confirmOrder } = usePayments()
@@ -12,10 +12,11 @@ export const ConfirmOrder: React.FC = () => {
   const searchParams = useSearchParams()
   const router = useRouter()
   // Ensure we only confirm the order once, even if the component re-renders
+  const [failed, setFailed] = useState(false)
   const isConfirming = useRef(false)
 
   useEffect(() => {
-    if (!cart || !cart.items || cart.items?.length === 0) {
+    if (!cart?.items || cart.items?.length === 0) {
       return
     }
 
@@ -30,22 +31,26 @@ export const ConfirmOrder: React.FC = () => {
           additionalData: {
             paymentIntentID,
           },
-        }).then((result) => {
-          if (result && typeof result === 'object' && 'orderID' in result && result.orderID) {
-            const accessToken = 'accessToken' in result ? (result.accessToken as string) : ''
-            const queryParams = new URLSearchParams()
-
-            if (email) {
-              queryParams.set('email', email)
-            }
-            if (accessToken) {
-              queryParams.set('accessToken', accessToken)
-            }
-
-            const queryString = queryParams.toString()
-            router.push(`/orders/${result.orderID}${queryString ? `?${queryString}` : ''}`)
-          }
         })
+          .then((result) => {
+            if (result && typeof result === 'object' && 'orderID' in result && result.orderID) {
+              const accessToken = 'accessToken' in result ? (result.accessToken as string) : ''
+              const queryParams = new URLSearchParams()
+
+              if (email) {
+                queryParams.set('email', email)
+              }
+              if (accessToken) {
+                queryParams.set('accessToken', accessToken)
+              }
+
+              const queryString = queryParams.toString()
+              router.push(`/orders/${result.orderID}${queryString ? `?${queryString}` : ''}`)
+            } else {
+              setFailed(true)
+            }
+          })
+          .catch(() => setFailed(true))
       }
     } else {
       // If no payment intent ID is found, redirect to the home
@@ -53,11 +58,18 @@ export const ConfirmOrder: React.FC = () => {
     }
   }, [cart, confirmOrder, router, searchParams])
 
-  return (
-    <div className="text-center w-full flex flex-col items-center justify-start gap-4">
-      <h1 className="text-2xl">Confirming Order</h1>
+  if (failed)
+    return (
+      <p role="alert">
+        Não foi possível confirmar o pedido. Verifique seus pedidos antes de tentar novamente.
+      </p>
+    )
 
-      <LoadingSpinner className="w-12 h-6" />
+  return (
+    <div className="flex w-full flex-col items-center justify-start gap-4 text-center">
+      <h1 className="text-2xl">Confirmando pedido</h1>
+
+      <LoadingSpinner className="h-6 w-12" />
     </div>
   )
 }

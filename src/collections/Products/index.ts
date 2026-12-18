@@ -3,7 +3,7 @@ import { Content } from '@/blocks/Content/config'
 import { MediaBlock } from '@/blocks/MediaBlock/config'
 import { slugField } from 'payload'
 import { generatePreviewPath } from '@/utilities/generatePreviewPath'
-import { CollectionOverride } from '@payloadcms/plugin-ecommerce/types'
+import type { CollectionOverride } from '@payloadcms/plugin-ecommerce/types'
 import {
   MetaDescriptionField,
   MetaImageField,
@@ -18,7 +18,7 @@ import {
   InlineToolbarFeature,
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
-import { DefaultDocumentIDType, Where } from 'payload'
+import type { DefaultDocumentIDType, Where } from 'payload'
 
 export const ProductsCollection: CollectionOverride = ({ defaultCollection }) => ({
   ...defaultCollection,
@@ -49,7 +49,7 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
     variants: true,
     enableVariants: true,
     gallery: true,
-    priceInUSD: true,
+    priceInBRL: true,
     inventory: true,
     meta: true,
   },
@@ -99,8 +99,8 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
                   },
                   filterOptions: ({ data }) => {
                     if (data?.enableVariants && data?.variantTypes?.length) {
-                      const variantTypeIDs = data.variantTypes.map((item: any) => {
-                        if (typeof item === 'object' && item?.id) {
+                      const variantTypeIDs = data.variantTypes.map((item: unknown) => {
+                        if (typeof item === 'object' && item !== null && 'id' in item && item.id) {
                           return item.id
                         }
                         return item
@@ -143,6 +143,96 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
         {
           fields: [
             ...defaultCollection.fields,
+            {
+              name: 'livestock',
+              type: 'group',
+              label: 'Dados Zootécnicos',
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'breed',
+                      type: 'select',
+                      label: 'Raça',
+                      options: [
+                        { label: 'Texel', value: 'texel' },
+                        { label: 'Angus', value: 'angus' },
+                        { label: 'Red Angus', value: 'red-angus' },
+                        { label: 'Crioulo', value: 'crioulo' },
+                      ],
+                    },
+                    {
+                      name: 'affix',
+                      type: 'select',
+                      label: 'Afixo / Cabanha',
+                      options: [
+                        { label: 'REAL (Ovinos Texel)', value: 'REAL' },
+                        { label: 'GILAR (Cavalo Crioulo)', value: 'GILAR' },
+                        { label: 'Fazenda Lermen (Angus / Red Angus)', value: 'Fazenda Lermen' },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'animalCategory',
+                      type: 'select',
+                      label: 'Categoria',
+                      options: [
+                        { label: 'Cordeiro', value: 'cordeiro' },
+                        { label: 'Carneiro Reprodutor', value: 'carneiro-reprodutor' },
+                        { label: 'Borrega / Matriz Ovina', value: 'borrega-matriz' },
+                        { label: 'Touro Reprodutor PO', value: 'touro-reprodutor' },
+                        { label: 'Novilha / Matriz Bovina', value: 'novilha-matriz' },
+                        { label: 'Terneiro / Lote Bovino', value: 'terneiro-lote' },
+                      ],
+                    },
+                    {
+                      name: 'registration',
+                      type: 'text',
+                      label: 'Registro (PO / RGB)',
+                      admin: {
+                        placeholder: 'Ex: ARCO PO, ABA PO',
+                      },
+                    },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'tattoo',
+                      type: 'text',
+                      label: 'Tatuagem / Identificação',
+                      admin: {
+                        placeholder: 'Ex: REAL 412',
+                      },
+                    },
+                    {
+                      name: 'averageWeightKg',
+                      type: 'number',
+                      label: 'Peso Médio (kg)',
+                    },
+                    {
+                      name: 'ageMonths',
+                      type: 'number',
+                      label: 'Idade (meses)',
+                    },
+                  ],
+                },
+                {
+                  name: 'lineage',
+                  type: 'text',
+                  label: 'Linhagem / Genealogia',
+                  admin: {
+                    placeholder: 'Pai x Mãe ou linhagem de destaque',
+                  },
+                },
+              ],
+            },
             {
               name: 'relatedProducts',
               type: 'relationship',

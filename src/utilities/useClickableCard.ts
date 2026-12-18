@@ -31,32 +31,28 @@ export function useClickableCard<T extends HTMLElement>({
   const hasActiveParent = useRef<boolean>(false)
   const pressedButton = useRef<number>(0)
 
-  const handleMouseDown = useCallback(
-    (e: MouseEvent) => {
-      if (e.target) {
-        const target = e.target as Element
+  const handleMouseDown = useCallback((e: MouseEvent) => {
+    if (e.target) {
+      const target = e.target as Element
 
-        const timeNow = +new Date()
-        const parent = target?.closest('a')
+      const timeNow = Date.now()
+      const parent = target?.closest('a')
 
-        pressedButton.current = e.button
+      pressedButton.current = e.button
 
-        if (!parent) {
-          hasActiveParent.current = false
-          timeDown.current = timeNow
-        } else {
-          hasActiveParent.current = true
-        }
+      if (!parent) {
+        hasActiveParent.current = false
+        timeDown.current = timeNow
+      } else {
+        hasActiveParent.current = true
       }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [router, card, link, timeDown],
-  )
+    }
+  }, [])
 
   const handleMouseUp = useCallback(
     (e: MouseEvent) => {
       if (link.current?.href) {
-        const timeNow = +new Date()
+        const timeNow = Date.now()
         const difference = timeNow - timeDown.current
 
         if (link.current?.href && difference <= 250) {
@@ -71,8 +67,7 @@ export function useClickableCard<T extends HTMLElement>({
         }
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [router, card, link, timeDown],
+    [external, newTab, router, scroll],
   )
 
   useEffect(() => {
@@ -85,14 +80,11 @@ export function useClickableCard<T extends HTMLElement>({
 
     return () => {
       if (cardNode) {
-        if (cardNode) {
-          cardNode?.removeEventListener('mousedown', handleMouseDown)
-          cardNode?.removeEventListener('mouseup', handleMouseUp)
-        }
+        cardNode.removeEventListener('mousedown', handleMouseDown)
+        cardNode.removeEventListener('mouseup', handleMouseUp)
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card, link, router])
+  }, [handleMouseDown, handleMouseUp])
 
   return {
     card: {

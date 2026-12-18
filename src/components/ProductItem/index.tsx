@@ -1,9 +1,6 @@
 import { Media } from '@/components/Media'
-import { OrderStatus } from '@/components/OrderStatus'
 import { Price } from '@/components/Price'
-import { Button } from '@/components/ui/button'
-import { Media as MediaType, Order, Product, Variant } from '@/payload-types'
-import { formatDateTime } from '@/utilities/formatDateTime'
+import type { Product, Variant } from '@/payload-types'
 import Link from 'next/link'
 
 type Props = {
@@ -19,7 +16,6 @@ type Props = {
 
 export const ProductItem: React.FC<Props> = ({
   product,
-  style = 'default',
   quantity,
   variant,
   currencyCode,
@@ -55,25 +51,25 @@ export const ProductItem: React.FC<Props> = ({
     }
   }
 
-  const itemPrice = variant?.priceInUSD || product.priceInUSD
+  const itemPrice = variant?.priceInBRL || product.priceInBRL
   const itemURL = `/products/${product.slug}${variant ? `?variant=${variant.id}` : ''}`
 
   return (
     <div className="flex items-center gap-4">
-      <div className="flex items-stretch justify-stretch h-20 w-20 p-2 rounded-lg border">
-        <div className="relative w-full h-full">
+      <div className="flex size-20 items-stretch justify-stretch rounded-lg border p-2">
+        <div className="relative size-full">
           {image && typeof image !== 'string' && (
             <Media className="" fill imgClassName="rounded-lg object-cover" resource={image} />
           )}
         </div>
       </div>
-      <div className="flex grow justify-between items-center">
+      <div className="flex grow items-center justify-between">
         <div className="flex flex-col gap-1">
-          <p className="font-medium text-lg">
+          <p className="text-lg font-medium">
             <Link href={itemURL}>{title}</Link>
           </p>
-          {variant && (
-            <p className="text-sm font-mono text-primary/50 tracking-widest">
+          {variant ? (
+            <p className="text-primary/50 font-mono text-sm tracking-widest">
               {variant.options
                 ?.map((option) => {
                   if (typeof option === 'object') return option.label
@@ -81,23 +77,23 @@ export const ProductItem: React.FC<Props> = ({
                 })
                 .join(', ')}
             </p>
-          )}
+          ) : null}
           <div>
             {'x'}
             {quantity}
           </div>
         </div>
 
-        {itemPrice && quantity && (
+        {itemPrice != null && quantity ? (
           <div className="text-right">
-            <p className="font-medium text-lg">Subtotal</p>
+            <p className="text-lg font-medium">Subtotal</p>
             <Price
-              className="font-mono text-primary/50 text-sm"
+              className="text-primary/50 font-mono text-sm"
               amount={itemPrice * quantity}
               currencyCode={currencyCode}
             />
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   )

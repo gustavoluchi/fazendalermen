@@ -1,5 +1,7 @@
+import { getOffers, structuredOffer } from '@/lib/offers'
 import type { Media, Product } from '@/payload-types'
 
+import { TrackedProductLink } from '@/components/analytics/TrackedLink'
 import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { GridTileImage } from '@/components/Grid/tile'
 import { Gallery } from '@/components/product/Gallery'
@@ -12,7 +14,7 @@ import { notFound } from 'next/navigation'
 import React, { Suspense } from 'react'
 import { Button } from '@/components/ui/button'
 import { ChevronLeftIcon } from 'lucide-react'
-import { Metadata } from 'next'
+import type { Metadata } from 'next'
 
 type Args = {
   params: Promise<{
@@ -40,9 +42,9 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
           images: [
             {
               alt: seoImage?.alt,
-              height: seoImage.height!,
+              height: seoImage.height ?? undefined,
               url: seoImage?.url,
-              width: seoImage.width!,
+              width: seoImage.width ?? undefined,
             },
           ],
         }
@@ -74,36 +76,13 @@ export default async function ProductPage({ params }: Args) {
       })) || []
 
   const metaImage = typeof product.meta?.image === 'object' ? product.meta?.image : undefined
-  const hasStock = product.enableVariants
-    ? product?.variants?.docs?.some((variant) => {
-        if (typeof variant !== 'object') return false
-        return variant.inventory && variant?.inventory > 0
-      })
-    : product.inventory! > 0
-
-  let price = product.priceInUSD
-
-  if (product.enableVariants && product?.variants?.docs?.length) {
-    price = product?.variants?.docs?.reduce((acc, variant) => {
-      if (typeof variant === 'object' && variant?.priceInUSD && acc && variant?.priceInUSD > acc) {
-        return variant.priceInUSD
-      }
-      return acc
-    }, price)
-  }
-
   const productJsonLd = {
     name: product.title,
     '@context': 'https://schema.org',
     '@type': 'Product',
-    description: product.description,
+    description: product.meta?.description ?? product.title,
     image: metaImage?.url,
-    offers: {
-      '@type': 'AggregateOffer',
-      availability: hasStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      price: price,
-      priceCurrency: 'usd',
-    },
+    offers: structuredOffer(product),
   }
 
   const relatedProducts =
@@ -112,23 +91,24 @@ export default async function ProductPage({ params }: Args) {
   return (
     <React.Fragment>
       <script
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: Escaped JSON-LD structured data for SEO
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(productJsonLd),
+          __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c'),
         }}
         type="application/ld+json"
       />
-      <div className="container pt-8 pb-8">
+      <div className="container py-8">
         <Button asChild variant="ghost" className="mb-4">
           <Link href="/shop">
             <ChevronLeftIcon />
-            All products
+            Todos os lotes e animais
           </Link>
         </Button>
-        <div className="flex flex-col gap-12 rounded-lg border p-8 md:py-12 lg:flex-row lg:gap-8 bg-primary-foreground">
-          <div className="h-full w-full basis-full lg:basis-1/2">
+        <div className="bg-primary-foreground flex flex-col gap-12 rounded-lg border p-8 md:py-12 lg:flex-row lg:gap-8">
+          <div className="size-full basis-full lg:basis-1/2">
             <Suspense
               fallback={
-                <div className="relative aspect-square h-full max-h-[550px] w-full overflow-hidden" />
+                <div className="relative aspect-square size-full max-h-[550px] overflow-hidden" />
               }
             >
               {Boolean(gallery?.length) && <Gallery gallery={gallery} />}
@@ -141,15 +121,13 @@ export default async function ProductPage({ params }: Args) {
         </div>
       </div>
 
-      {product.layout?.length ? <RenderBlocks blocks={product.layout} /> : <></>}
+      {product.layout?.length ? <RenderBlocks blocks={product.layout} /> : null}
 
       {relatedProducts.length ? (
         <div className="container">
           <RelatedProducts products={relatedProducts as Product[]} />
         </div>
-      ) : (
-        <></>
-      )}
+      ) : null}
     </React.Fragment>
   )
 }
@@ -159,22 +137,27 @@ function RelatedProducts({ products }: { products: Product[] }) {
 
   return (
     <div className="py-8">
-      <h2 className="mb-4 text-2xl font-bold">Related Products</h2>
+      <h2 className="mb-4 text-2xl font-bold">Animais e Lotes Relacionados</h2>
       <ul className="flex w-full gap-4 overflow-x-auto pt-1">
         {products.map((product) => (
           <li
-            className="aspect-square w-full flex-none min-[475px]:w-1/2 sm:w-1/3 md:w-1/4 lg:w-1/5"
+            className="aspect-4/3 w-full flex-none min-[475px]:w-1/2 sm:w-1/3 md:w-1/4"
             key={product.id}
           >
-            <Link className="relative h-full w-full" href={`/products/${product.slug}`}>
+            <TrackedProductLink
+              className="relative size-full"
+              href={`/products/${product.slug}`}
+              listName="Animais e Lotes Relacionados"
+              product={product}
+            >
               <GridTileImage
                 label={{
-                  amount: product.priceInUSD!,
+                  amount: getOffers(product).low ?? 0,
                   title: product.title,
                 }}
                 media={product.meta?.image as Media}
               />
-            </Link>
+            </TrackedProductLink>
           </li>
         ))}
       </ul>
@@ -207,7 +190,8 @@ const queryProductBySlug = async ({ slug }: { slug: string }) => {
     populate: {
       variants: {
         title: true,
-        priceInUSD: true,
+        priceInBRL: true,
+        priceInBRLEnabled: true,
         inventory: true,
         options: true,
       },

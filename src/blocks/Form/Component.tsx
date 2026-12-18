@@ -2,7 +2,8 @@
 import type { Form as FormType } from '@payloadcms/plugin-form-builder/types'
 
 import { useRouter } from 'next/navigation'
-import React, { useCallback, useState } from 'react'
+import type React from 'react'
+import { useCallback, useState } from 'react'
 import { useForm, FormProvider } from 'react-hook-form'
 import { RichText } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
@@ -10,8 +11,9 @@ import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical
 
 import { buildInitialFormState } from './buildInitialFormState'
 import { fields } from './fields'
+import { trackContactFormSubmit } from '@/lib/analytics'
 import { getClientSideURL } from '@/utilities/getURL'
-import { DefaultDocumentIDType } from 'payload'
+import type { DefaultDocumentIDType } from 'payload'
 
 export type Value = unknown
 
@@ -43,8 +45,8 @@ export const FormBlock: React.FC<
     introContent,
   } = props
 
-  const formMethods = useForm({
-    defaultValues: buildInitialFormState(formFromProps.fields),
+  const formMethods = useForm<Data>({
+    defaultValues: buildInitialFormState(formFromProps.fields) as unknown as Data,
   })
   const {
     control,
@@ -103,6 +105,10 @@ export const FormBlock: React.FC<
 
           setIsLoading(false)
           setHasSubmitted(true)
+          trackContactFormSubmit({
+            formId: formID,
+            formName: formFromProps?.title,
+          })
 
           if (confirmationType === 'redirect' && redirect) {
             const { url } = redirect
@@ -122,7 +128,7 @@ export const FormBlock: React.FC<
 
       void submitForm()
     },
-    [router, formID, redirect, confirmationType],
+    [router, formID, formFromProps?.title, redirect, confirmationType],
   )
 
   return (
@@ -130,25 +136,29 @@ export const FormBlock: React.FC<
       {enableIntro && introContent && !hasSubmitted && (
         <RichText className="mb-8 lg:mb-12" data={introContent} enableGutter={false} />
       )}
-      <div className="p-4 lg:p-6 border border-border rounded-[0.8rem]">
+      <div className="border-border rounded-[0.8rem] border p-4 lg:p-6">
         <FormProvider {...formMethods}>
           {!isLoading && hasSubmitted && confirmationType === 'message' && (
             <RichText data={confirmationMessage} />
           )}
           {isLoading && !hasSubmitted && <p>Loading, please wait...</p>}
-          {error && <div>{`${error.status || '500'}: ${error.message || ''}`}</div>}
+          {error ? <div>{`${error.status || '500'}: ${error.message || ''}`}</div> : null}
           {!hasSubmitted && (
             <form id={formID} onSubmit={handleSubmit(onSubmit)}>
               <div className="mb-4 last:mb-0">
-                {formFromProps &&
-                  formFromProps.fields &&
-                  formFromProps.fields?.map((field, index) => {
-                    const Field: React.FC<any> | undefined =
-                      fields?.[field.blockType as keyof typeof fields]
+                {formFromProps?.fields?.map((field) => {
+                    const Field = fields?.[field.blockType as keyof typeof fields] as
+                      | React.ComponentType<Record<string, unknown>>
+                      | undefined
 
                     if (Field) {
+                      const fieldKey = String(
+                        ('id' in field && field.id) ||
+                          ('name' in field && field.name) ||
+                          field.blockType,
+                      )
                       return (
-                        <div className="mb-6 last:mb-0" key={index}>
+                        <div className="mb-6 last:mb-0" key={fieldKey}>
                           <Field
                             form={formFromProps}
                             {...field}

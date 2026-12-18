@@ -3,7 +3,7 @@ import type { Media as MediaType } from '@/payload-types'
 import { Media } from '@/components/Media'
 import { Label } from '@/components/Grid/Label'
 import clsx from 'clsx'
-import React from 'react'
+import type React from 'react'
 
 type Props = {
   active?: boolean
@@ -25,17 +25,17 @@ export const GridTileImage: React.FC<Props> = ({
   return (
     <div
       className={clsx(
-        'group flex h-full w-full items-center justify-center overflow-hidden rounded-lg border bg-white hover:border-blue-600 dark:bg-black',
+        'group bg-card hover:border-ring flex size-full items-center justify-center overflow-hidden rounded-lg border',
         {
-          'border-2 border-blue-600': active,
-          'border-neutral-200 dark:border-neutral-800': !active,
+          'border-ring border-2': active,
+          'border-border': !active,
           relative: label,
         },
       )}
     >
       {props.media ? (
         <Media
-          className={clsx('relative h-full w-full object-cover', {
+          className={clsx('relative size-full object-cover', {
             'transition duration-300 ease-in-out group-hover:scale-105': isInteractive,
           })}
           height={80}

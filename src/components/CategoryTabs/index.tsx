@@ -1,7 +1,7 @@
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import clsx from 'clsx'
-import React, { Suspense } from 'react'
+import { Suspense } from 'react'
 
 import { Item } from './Item'
 
@@ -24,10 +24,9 @@ async function List() {
   })
 
   return (
-    <React.Fragment>
-      <nav>
+    <nav>
         <ul className="flex gap-3">
-          <Item title="All" href="/shop" />
+          <Item title="Todos" href="/shop" />
           <Suspense fallback={null}>
             {categories.map((category) => {
               return <Item {...category} key={category.href} />
@@ -35,7 +34,6 @@ async function List() {
           </Suspense>
         </ul>
       </nav>
-    </React.Fragment>
   )
 }
 

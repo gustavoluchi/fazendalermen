@@ -1,4 +1,4 @@
-import { OrderStatus as StatusOptions } from '@/payload-types'
+import type { OrderStatus as StatusOptions } from '@/payload-types'
 import { cn } from '@/utilities/cn'
 
 type Props = {
@@ -6,11 +6,19 @@ type Props = {
   className?: string
 }
 
+const statusLabels: Record<NonNullable<StatusOptions>, string> = {
+  pending: 'Pendente de aprovação',
+  processing: 'Aprovado',
+  completed: 'Concluído',
+  cancelled: 'Cancelado',
+  refunded: 'Reembolsado',
+}
+
 export const OrderStatus: React.FC<Props> = ({ status, className }) => {
   return (
     <div
       className={cn(
-        'text-xs tracking-widest font-mono uppercase py-0 px-2 rounded w-fit',
+        'w-fit rounded px-2 py-0 font-mono text-xs tracking-widest uppercase',
         className,
         {
           'bg-primary/10': status === 'processing',
@@ -18,7 +26,7 @@ export const OrderStatus: React.FC<Props> = ({ status, className }) => {
         },
       )}
     >
-      {status}
+      {status ? (statusLabels[status] ?? status) : null}
     </div>
   )
 }

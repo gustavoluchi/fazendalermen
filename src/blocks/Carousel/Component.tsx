@@ -1,8 +1,8 @@
 import type { Product, CarouselBlock as CarouselBlockProps } from '@/payload-types'
 
 import configPromise from '@payload-config'
-import { DefaultDocumentIDType, getPayload } from 'payload'
-import React from 'react'
+import { type DefaultDocumentIDType, getPayload } from 'payload'
+import type React from 'react'
 
 import { CarouselClient } from './Component.client'
 
@@ -11,7 +11,7 @@ export const CarouselBlock: React.FC<
     id?: DefaultDocumentIDType
   }
 > = async (props) => {
-  const { id, categories, limit = 3, populateBy, selectedDocs } = props
+  const { categories, limit = 3, populateBy, selectedDocs } = props
 
   let products: Product[] = []
 
@@ -42,15 +42,15 @@ export const CarouselBlock: React.FC<
 
     products = fetchedProducts.docs
   } else if (selectedDocs?.length) {
-    products = selectedDocs.map((post) => {
-      if (typeof post.value !== 'string') return post.value
-    }) as Product[]
+    products = selectedDocs.flatMap(({ value }) =>
+      typeof value === 'object' && value ? [value] : [],
+    )
   }
 
   if (!products?.length) return null
 
   return (
-    <div className=" w-full pb-6 pt-1">
+    <div className="w-full pt-1 pb-6">
       <CarouselClient products={products} />
     </div>
   )

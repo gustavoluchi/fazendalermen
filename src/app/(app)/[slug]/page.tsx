@@ -1,3 +1,5 @@
+import { FarmContact } from '@/components/FarmContact'
+import { FarmHome } from '@/components/FarmHome'
 import type { Metadata } from 'next'
 
 import { RenderBlocks } from '@/blocks/RenderBlocks'
@@ -7,12 +9,14 @@ import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { draftMode } from 'next/headers'
 import { homeStaticData } from '@/endpoints/seed/home-static'
-import React from 'react'
 
 import type { Page } from '@/payload-types'
 import { notFound } from 'next/navigation'
 
 export async function generateStaticParams() {
+  // Dev runs this in separate workers, each initializing another Payload pool and schema sync.
+  if (process.env.NODE_ENV === 'development') return []
+
   const payload = await getPayload({ config: configPromise })
   const pages = await payload.find({
     collection: 'pages',
@@ -44,7 +48,6 @@ type Args = {
 
 export default async function Page({ params }: Args) {
   const { slug = 'home' } = await params
-  const url = '/' + slug
 
   let page = await queryPageBySlug({
     slug,
@@ -60,10 +63,12 @@ export default async function Page({ params }: Args) {
   }
 
   const { hero, layout } = page
+  if (slug === 'home' && hero.type === 'highImpact') return <FarmHome hero={hero} layout={layout} />
 
   return (
     <article className="pt-16 pb-24">
       <RenderHero {...hero} />
+      {slug === 'contato' && <FarmContact />}
       <RenderBlocks blocks={layout} />
     </article>
   )

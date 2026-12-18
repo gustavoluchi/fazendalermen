@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { headers as getHeaders } from 'next/headers.js'
 import configPromise from '@payload-config'
 import { AccountForm } from '@/components/forms/AccountForm'
-import { Order } from '@/payload-types'
+import type { Order } from '@/payload-types'
 import { OrderItem } from '@/components/OrderItem'
 import { getPayload } from 'payload'
 import { redirect } from 'next/navigation'
@@ -20,7 +20,7 @@ export default async function AccountPage() {
 
   if (!user) {
     redirect(
-      `/login?warning=${encodeURIComponent('Please login to access your account settings.')}`,
+      `/login?warning=${encodeURIComponent('Por favor, entre na sua conta para acessar as configurações.')}`,
     )
   }
 
@@ -39,7 +39,7 @@ export default async function AccountPage() {
     })
 
     orders = ordersResult?.docs || []
-  } catch (error) {
+  } catch {
     // when deploying this template on Payload Cloud, this page needs to build before the APIs are live
     // so swallow the error here and simply render the page with fallback data where necessary
     // in production you may want to redirect to a 404  page or at least log the error somewhere
@@ -48,28 +48,28 @@ export default async function AccountPage() {
 
   return (
     <>
-      <div className="border p-8 rounded-lg bg-primary-foreground">
-        <h1 className="text-3xl font-medium mb-8">Account settings</h1>
+      <div className="bg-primary-foreground rounded-lg border p-8">
+        <h1 className="mb-8 text-3xl font-medium">Configurações da conta</h1>
         <AccountForm />
       </div>
 
-      <div className=" border p-8 rounded-lg bg-primary-foreground">
-        <h2 className="text-3xl font-medium mb-8">Recent Orders</h2>
+      <div className="bg-primary-foreground rounded-lg border p-8">
+        <h2 className="mb-8 text-3xl font-medium">Pedidos recentes</h2>
 
         <div className="prose dark:prose-invert mb-8">
           <p>
-            These are the most recent orders you have placed. Each order is associated with an
-            payment. As you place more orders, they will appear in your orders list.
+            Estes são os pedidos mais recentes que você realizou. Conforme você fizer novos pedidos,
+            eles aparecerão na sua lista de pedidos.
           </p>
         </div>
 
         {(!orders || !Array.isArray(orders) || orders?.length === 0) && (
-          <p className="mb-8">You have no orders.</p>
+          <p className="mb-8">Você ainda não possui pedidos.</p>
         )}
 
         {orders && orders.length > 0 && (
-          <ul className="flex flex-col gap-6 mb-8">
-            {orders?.map((order, index) => (
+          <ul className="mb-8 flex flex-col gap-6">
+            {orders?.map((order) => (
               <li key={order.id}>
                 <OrderItem order={order} />
               </li>
@@ -78,7 +78,7 @@ export default async function AccountPage() {
         )}
 
         <Button asChild variant="default">
-          <Link href="/orders">View all orders</Link>
+          <Link href="/orders">Ver todos os pedidos</Link>
         </Button>
       </div>
     </>
@@ -86,10 +86,10 @@ export default async function AccountPage() {
 }
 
 export const metadata: Metadata = {
-  description: 'Create an account or log in to your existing account.',
+  description: 'Gerencie sua conta e acompanhe seus pedidos na Fazenda Lermen.',
   openGraph: mergeOpenGraph({
-    title: 'Account',
+    title: 'Minha conta',
     url: '/account',
   }),
-  title: 'Account',
+  title: 'Minha conta',
 }

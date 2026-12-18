@@ -1,6 +1,6 @@
-import React from 'react'
+import type React from 'react'
 import { cn } from '@/utilities/cn'
-import { VariantProps, cva } from 'class-variance-authority'
+import { type VariantProps, cva } from 'class-variance-authority'
 import { Loader2 } from 'lucide-react'
 
 const spinnerVariants = cva('flex-col items-center justify-center', {
@@ -15,7 +15,7 @@ const spinnerVariants = cva('flex-col items-center justify-center', {
   },
 })
 
-const loaderVariants = cva('animate-spin text-primary', {
+const loaderVariants = cva('text-primary animate-spin', {
   variants: {
     size: {
       small: 'size-6',

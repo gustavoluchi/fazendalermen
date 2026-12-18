@@ -1,15 +1,18 @@
 import type { CollectionSlug, GlobalSlug, Payload, PayloadRequest, File } from 'payload'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { contactFormData } from './contact-form'
 import { contactPageData } from './contact-page'
-import { productHatData } from './product-hat'
-import { productTshirtData, productTshirtVariant } from './product-tshirt'
+import { aboutPageData } from './about-page'
 import { homePageData } from './home'
-import { imageHatData } from './image-hat'
-import { imageTshirtBlackData } from './image-tshirt-black'
-import { imageTshirtWhiteData } from './image-tshirt-white'
-import { imageHero1Data } from './image-hero-1'
-import { Address, Transaction, VariantOption } from '@/payload-types'
+import { buildProductsData, buildVariant } from './products'
+import { getBetterAuth } from '@/lib/mcp/auth'
+import type { Address, Transaction } from '@/payload-types'
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
 
 const collections: CollectionSlug[] = [
   'categories',
@@ -27,67 +30,47 @@ const collections: CollectionSlug[] = [
   'orders',
 ]
 
-const categories = ['Accessories', 'T-Shirts', 'Hats']
-
-const sizeVariantOptions = [
-  { label: 'Small', value: 'small' },
-  { label: 'Medium', value: 'medium' },
-  { label: 'Large', value: 'large' },
-  { label: 'X Large', value: 'xlarge' },
-]
-
-const colorVariantOptions = [
-  { label: 'Black', value: 'black' },
-  { label: 'White', value: 'white' },
-]
-
 const globals: GlobalSlug[] = ['header', 'footer']
 
-const baseAddressUSData: Transaction['billingAddress'] = {
-  title: 'Dr.',
-  firstName: 'Otto',
-  lastName: 'Octavius',
-  phone: '1234567890',
-  company: 'Oscorp',
-  addressLine1: '123 Main St',
-  addressLine2: 'Suite 100',
-  city: 'New York',
-  state: 'NY',
-  postalCode: '10001',
-  country: 'US',
+const baseAddressBRData: Transaction['billingAddress'] = {
+  title: 'Sr.',
+  firstName: 'Carlos',
+  lastName: 'Mendes',
+  phone: '(51) 99999-0000',
+  company: 'Estância São Pedro',
+  addressLine1: 'Estrada Municipal km 14',
+  addressLine2: 'Zona Rural',
+  city: 'Cachoeira do Sul',
+  state: 'RS',
+  postalCode: '96500-000',
+  country: 'BR',
 }
 
-const baseAddressUKData: Transaction['billingAddress'] = {
-  title: 'Mr.',
-  firstName: 'Oliver',
-  lastName: 'Twist',
-  phone: '1234567890',
-  addressLine1: '48 Great Portland St',
-  city: 'London',
-  postalCode: 'W1W 7ND',
-  country: 'GB',
+async function readLocalSeedFile(fileName: string): Promise<File> {
+  const filePath = path.join(dirname, fileName)
+  const data = await fs.readFile(filePath)
+  const ext = path.extname(fileName).replace('.', '').toLowerCase()
+  const mimetype = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext || 'png'}`
+
+  return {
+    name: fileName,
+    data,
+    mimetype,
+    size: data.byteLength,
+  }
 }
 
-// Next.js revalidation errors are normal when seeding the database without a server running
-// i.e. running `yarn seed` locally instead of using the admin UI within an active app
-// The app is not running to revalidate the pages and so the API routes are not available
-// These error messages can be ignored: `Error hitting revalidate route for...`
 export const seed = async ({
   payload,
   req,
 }: {
   payload: Payload
-  req: PayloadRequest
+  req?: PayloadRequest
 }): Promise<void> => {
-  payload.logger.info('Seeding database...')
+  payload.logger.info('Populando banco de dados da Fazenda Lermen...')
 
-  // we need to clear the media directory before seeding
-  // as well as the collections and globals
-  // this is because while `yarn seed` drops the database
-  // the custom `/api/seed` endpoint does not
-  payload.logger.info(`— Clearing collections and globals...`)
+  payload.logger.info('— Limpando coleções e globais...')
 
-  // clear the database
   await Promise.all(
     globals.map((global) =>
       payload.updateGlobal({
@@ -110,200 +93,272 @@ export const seed = async ({
     }
   }
 
-  payload.logger.info(`— Seeding customer and customer data...`)
+  payload.logger.info('— Criando cliente de demonstração...')
 
   await payload.delete({
     collection: 'users',
     depth: 0,
     where: {
       email: {
-        equals: 'customer@example.com',
+        equals: 'cliente@fazendalermen.com.br',
       },
     },
   })
 
-  payload.logger.info(`— Seeding media...`)
+  payload.logger.info('— Carregando imagens da Fazenda Lermen...')
 
-  const [imageHatBuffer, imageTshirtBlackBuffer, imageTshirtWhiteBuffer, heroBuffer] =
-    await Promise.all([
-      fetchFileByURL(
-        'https://raw.githubusercontent.com/payloadcms/payload/refs/heads/3.x/templates/ecommerce/src/endpoints/seed/hat-logo.png',
-      ),
-      fetchFileByURL(
-        'https://raw.githubusercontent.com/payloadcms/payload/refs/heads/3.x/templates/ecommerce/src/endpoints/seed/tshirt-black.png',
-      ),
-      fetchFileByURL(
-        'https://raw.githubusercontent.com/payloadcms/payload/refs/heads/3.x/templates/ecommerce/src/endpoints/seed/tshirt-white.png',
-      ),
-      fetchFileByURL(
-        'https://raw.githubusercontent.com/payloadcms/payload/refs/heads/3.x/templates/website/src/endpoints/seed/image-hero1.webp',
-      ),
-    ])
+  const [
+    heroFile,
+    ovinosPlaceholderFile,
+    bovinosPlaceholderFile,
+    tradicaoFamiliaFile,
+    agriculturaFile,
+  ] = await Promise.all([
+    readLocalSeedFile('hero-fazenda.jpg'),
+    readLocalSeedFile('ovinos-placeholder.jpg'),
+    readLocalSeedFile('bovinos-placeholder.jpg'),
+    readLocalSeedFile('tradicao-familia.jpg'),
+    readLocalSeedFile('agricultura-arroz-soja.jpg'),
+  ])
+
+  const auth = getBetterAuth(payload)
+  const createSeedCustomer = async () => {
+    await auth.api.signUpEmail({
+      body: {
+        name: 'Carlos Mendes',
+        email: 'cliente@fazendalermen.com.br',
+        password: 'password123',
+      },
+    })
+    const { docs } = await payload.find({
+      collection: 'users',
+      where: { email: { equals: 'cliente@fazendalermen.com.br' } },
+      limit: 1,
+      overrideAccess: true,
+    })
+    const created = docs[0]
+    if (!created) throw new Error('Failed to seed demo customer')
+    return payload.update({
+      collection: 'users',
+      id: created.id,
+      data: { roles: ['customer'] },
+      overrideAccess: true,
+    })
+  }
 
   const [
     customer,
-    imageHat,
-    imageTshirtBlack,
-    imageTshirtWhite,
-    imageHero,
-    accessoriesCategory,
-    tshirtsCategory,
-    hatsCategory,
+    heroImage,
+    ovinosPlaceholderImage,
+    bovinosPlaceholderImage,
+    tradicaoFamiliaImage,
+    agriculturaImage,
+    cordeirosTexelCategory,
+    carneirosReprodutoresCategory,
+    bovinosAngusCategory,
+    bovinosRedAngusCategory,
   ] = await Promise.all([
+    createSeedCustomer(),
     payload.create({
-      collection: 'users',
+      collection: 'media',
       data: {
-        name: 'Customer',
-        email: 'customer@example.com',
-        password: 'password',
-        roles: ['customer'],
+        alt: 'Rebanho bovino da Fazenda Lermen em pastagem florida sob céu azul',
+      },
+      file: heroFile,
+    }),
+    payload.create({
+      collection: 'media',
+      data: {
+        alt: 'Foto meramente ilustrativa — Rebanho ovino Texel de afixo REAL da Fazenda Lermen',
+      },
+      file: ovinosPlaceholderFile,
+    }),
+    payload.create({
+      collection: 'media',
+      data: {
+        alt: 'Foto meramente ilustrativa — Rebanho bovino Angus e Red Angus PO da Fazenda Lermen',
+      },
+      file: bovinosPlaceholderFile,
+    }),
+    payload.create({
+      collection: 'media',
+      data: {
+        alt: 'Cavaleiro conduzindo o rebanho de ovinos pela estrada da Fazenda Lermen ao pôr do sol',
+      },
+      file: tradicaoFamiliaFile,
+    }),
+    payload.create({
+      collection: 'media',
+      data: {
+        alt: 'Lavouras de arroz irrigado e soja da Fazenda Lermen',
+      },
+      file: agriculturaFile,
+    }),
+    payload.create({
+      collection: 'categories',
+      data: {
+        title: 'Cordeiros Texel',
+        slug: 'cordeiros-texel',
       },
     }),
     payload.create({
-      collection: 'media',
-      data: imageHatData,
-      file: imageHatBuffer,
+      collection: 'categories',
+      data: {
+        title: 'Carneiros Reprodutores',
+        slug: 'carneiros-reprodutores',
+      },
     }),
     payload.create({
-      collection: 'media',
-      data: imageTshirtBlackData,
-      file: imageTshirtBlackBuffer,
+      collection: 'categories',
+      data: {
+        title: 'Bovinos Angus',
+        slug: 'bovinos-angus',
+      },
     }),
     payload.create({
-      collection: 'media',
-      data: imageTshirtWhiteData,
-      file: imageTshirtWhiteBuffer,
+      collection: 'categories',
+      data: {
+        title: 'Bovinos Red Angus',
+        slug: 'bovinos-red-angus',
+      },
     }),
-    payload.create({
-      collection: 'media',
-      data: imageHero1Data,
-      file: heroBuffer,
-    }),
-    ...categories.map((category) =>
-      payload.create({
-        collection: 'categories',
-        data: {
-          title: category,
-          slug: category,
-        },
-      }),
-    ),
   ])
 
-  payload.logger.info(`— Seeding variant types and options...`)
+  payload.logger.info('— Criando tipos e opções de lotes...')
 
-  const sizeVariantType = await payload.create({
+  const modalidadeVariantType = await payload.create({
     collection: 'variantTypes',
     data: {
-      name: 'size',
-      label: 'Size',
+      name: 'modalidade',
+      label: 'Modalidade / Lote',
     },
   })
 
-  const sizeVariantOptionsResults: VariantOption[] = []
-
-  for (const option of sizeVariantOptions) {
-    const result = await payload.create({
+  const [individualOption, lote5Option, lote10Option] = await Promise.all([
+    payload.create({
       collection: 'variantOptions',
       data: {
-        ...option,
-        variantType: sizeVariantType.id,
+        label: 'Animal Individual',
+        value: 'animal-individual',
+        variantType: modalidadeVariantType.id,
       },
-    })
-    sizeVariantOptionsResults.push(result)
-  }
+    }),
+    payload.create({
+      collection: 'variantOptions',
+      data: {
+        label: 'Lote 5 Cabeças',
+        value: 'lote-5-cabecas',
+        variantType: modalidadeVariantType.id,
+      },
+    }),
+    payload.create({
+      collection: 'variantOptions',
+      data: {
+        label: 'Lote 10 Cabeças',
+        value: 'lote-10-cabecas',
+        variantType: modalidadeVariantType.id,
+      },
+    }),
+  ])
 
-  const [small, medium, large, xlarge] = sizeVariantOptionsResults
+  payload.logger.info('— Criando animais e lotes...')
 
-  const colorVariantType = await payload.create({
-    collection: 'variantTypes',
-    data: {
-      name: 'color',
-      label: 'Color',
+  const productsSeed = buildProductsData({
+    categories: {
+      cordeirosTexel: cordeirosTexelCategory,
+      carneirosReprodutores: carneirosReprodutoresCategory,
+      bovinosAngus: bovinosAngusCategory,
+      bovinosRedAngus: bovinosRedAngusCategory,
     },
+    images: {
+      ovinos: ovinosPlaceholderImage,
+      bovinos: bovinosPlaceholderImage,
+    },
+    modalidadeVariantType,
   })
-
-  const [black, white] = await Promise.all(
-    colorVariantOptions.map((option) => {
-      return payload.create({
-        collection: 'variantOptions',
-        data: {
-          ...option,
-          variantType: colorVariantType.id,
-        },
-      })
-    }),
-  )
-
-  payload.logger.info(`— Seeding products...`)
-
-  const productHat = await payload.create({
-    collection: 'products',
-    depth: 0,
-    data: productHatData({
-      galleryImage: imageHat,
-      metaImage: imageHat,
-      variantTypes: [colorVariantType],
-      categories: [hatsCategory],
-      relatedProducts: [],
-    }),
-  })
-
-  const productTshirt = await payload.create({
-    collection: 'products',
-    depth: 0,
-    data: productTshirtData({
-      galleryImages: [
-        { image: imageTshirtBlack, variantOption: black },
-        { image: imageTshirtWhite, variantOption: white },
-      ],
-      metaImage: imageTshirtBlack,
-      contentImage: imageHero,
-      variantTypes: [colorVariantType, sizeVariantType],
-      categories: [tshirtsCategory],
-      relatedProducts: [productHat],
-    }),
-  })
-
-  let hoodieID: number | string = productTshirt.id
-
-  if (payload.db.defaultIDType === 'text') {
-    hoodieID = `"${hoodieID}"`
-  }
 
   const [
-    smallTshirtHoodieVariant,
-    mediumTshirtHoodieVariant,
-    largeTshirtHoodieVariant,
-    xlargeTshirtHoodieVariant,
-  ] = await Promise.all(
-    [small, medium, large, xlarge].map((variantOption) =>
-      payload.create({
-        collection: 'variants',
-        depth: 0,
-        data: productTshirtVariant({
-          product: productTshirt,
-          variantOptions: [variantOption, white],
-        }),
-      }),
-    ),
-  )
+    carneiroReal412,
+    carneiroReal428,
+    cordeirosTexelReal,
+    touroAngusPO,
+    touroRedAngusPO,
+    novilhasAngusPO,
+  ] = await Promise.all([
+    payload.create({ collection: 'products', data: productsSeed.carneiroReal412 }),
+    payload.create({ collection: 'products', data: productsSeed.carneiroReal428 }),
+    payload.create({ collection: 'products', data: productsSeed.cordeirosTexelReal }),
+    payload.create({ collection: 'products', data: productsSeed.touroAngusPO }),
+    payload.create({ collection: 'products', data: productsSeed.touroRedAngusPO }),
+    payload.create({ collection: 'products', data: productsSeed.novilhasAngusPO }),
+  ])
 
-  await Promise.all(
-    [small, medium, large, xlarge].map((variantOption) =>
-      payload.create({
-        collection: 'variants',
-        depth: 0,
-        data: productTshirtVariant({
-          product: productTshirt,
-          variantOptions: [variantOption, black],
-          ...(variantOption.value === 'medium' ? { inventory: 0 } : {}),
-        }),
+  const [cordeiroIndividualVariant] = await Promise.all([
+    payload.create({
+      collection: 'variants',
+      data: buildVariant({
+        productID: cordeirosTexelReal.id,
+        option: individualOption,
+        priceInBRL: 115000,
+        inventory: 25,
+        title: 'Cordeiros Texel — Afixo REAL — Animal Individual',
       }),
-    ),
-  )
+    }),
+    payload.create({
+      collection: 'variants',
+      data: buildVariant({
+        productID: cordeirosTexelReal.id,
+        option: lote5Option,
+        priceInBRL: 540000,
+        inventory: 6,
+        title: 'Cordeiros Texel — Afixo REAL — Lote 5 Cabeças',
+      }),
+    }),
+    payload.create({
+      collection: 'variants',
+      data: buildVariant({
+        productID: cordeirosTexelReal.id,
+        option: lote10Option,
+        priceInBRL: 1020000,
+        inventory: 3,
+        title: 'Cordeiros Texel — Afixo REAL — Lote 10 Cabeças',
+      }),
+    }),
+    payload.create({
+      collection: 'variants',
+      data: buildVariant({
+        productID: novilhasAngusPO.id,
+        option: individualOption,
+        priceInBRL: 950000,
+        inventory: 8,
+        title: 'Novilhas Angus & Red Angus PO — Animal Individual',
+      }),
+    }),
+    payload.create({
+      collection: 'variants',
+      data: buildVariant({
+        productID: novilhasAngusPO.id,
+        option: lote5Option,
+        priceInBRL: 4500000,
+        inventory: 2,
+        title: 'Novilhas Angus & Red Angus PO — Lote 5 Cabeças',
+      }),
+    }),
+  ])
 
-  payload.logger.info(`— Seeding contact form...`)
+  // Link related products sequentially to avoid circular FK row lock contention
+  await payload.update({
+    collection: 'products',
+    id: carneiroReal412.id,
+    data: { relatedProducts: [carneiroReal428.id, cordeirosTexelReal.id, touroAngusPO.id] },
+  })
+  await payload.update({
+    collection: 'products',
+    id: touroAngusPO.id,
+    data: { relatedProducts: [touroRedAngusPO.id, novilhasAngusPO.id, carneiroReal412.id] },
+  })
+
+  payload.logger.info('— Criando formulário de contato e páginas...')
 
   const contactForm = await payload.create({
     collection: 'forms',
@@ -311,166 +366,88 @@ export const seed = async ({
     data: contactFormData(),
   })
 
-  payload.logger.info(`— Seeding pages...`)
-
-  const [_, contactPage] = await Promise.all([
+  const [aboutPage, contactPage] = await Promise.all([
     payload.create({
       collection: 'pages',
       depth: 0,
-      data: homePageData({
-        contentImage: imageHero,
-        metaImage: imageHat,
+      context: { disableRevalidate: true },
+      data: aboutPageData({
+        heroImage,
+        criouloImage: tradicaoFamiliaImage,
+        agriculturaImage: agriculturaImage,
       }),
     }),
     payload.create({
       collection: 'pages',
       depth: 0,
-      data: contactPageData({
-        contactForm: contactForm,
+      context: { disableRevalidate: true },
+      data: contactPageData({ contactForm }),
+    }),
+    payload.create({
+      collection: 'pages',
+      depth: 0,
+      context: { disableRevalidate: true },
+      data: homePageData({
+        heroImage,
+        criouloImage: tradicaoFamiliaImage,
+        agriculturaImage,
+        featuredProducts: [carneiroReal412, cordeirosTexelReal, touroAngusPO],
       }),
     }),
   ])
 
-  payload.logger.info(`— Seeding addresses...`)
+  payload.logger.info('— Criando endereço e pedido de exemplo em BRL...')
 
-  const customerUSAddress = await payload.create({
+  await payload.create({
     collection: 'addresses',
     depth: 0,
     data: {
       customer: customer.id,
-      ...(baseAddressUSData as Address),
-    },
-  })
-
-  const customerUKAddress = await payload.create({
-    collection: 'addresses',
-    depth: 0,
-    data: {
-      customer: customer.id,
-      ...(baseAddressUKData as Address),
-    },
-  })
-
-  payload.logger.info(`— Seeding transactions...`)
-
-  const pendingTransaction = await payload.create({
-    collection: 'transactions',
-    data: {
-      currency: 'USD',
-      customer: customer.id,
-      paymentMethod: 'stripe',
-      stripe: {
-        customerID: 'cus_123',
-        paymentIntentID: 'pi_123',
-      },
-      status: 'pending',
-      billingAddress: baseAddressUSData,
+      ...(baseAddressBRData as Address),
     },
   })
 
   const succeededTransaction = await payload.create({
     collection: 'transactions',
     data: {
-      currency: 'USD',
+      currency: 'BRL',
       customer: customer.id,
       paymentMethod: 'stripe',
       stripe: {
-        customerID: 'cus_123',
-        paymentIntentID: 'pi_123',
+        customerID: 'cus_fazenda_lermen_demo',
+        paymentIntentID: 'pi_fazenda_lermen_demo',
       },
       status: 'succeeded',
-      billingAddress: baseAddressUSData,
+      billingAddress: baseAddressBRData,
     },
   })
 
-  let succeededTransactionID: number | string = succeededTransaction.id
-
-  if (payload.db.defaultIDType === 'text') {
-    succeededTransactionID = `"${succeededTransactionID}"`
-  }
-
-  payload.logger.info(`— Seeding carts...`)
-
-  // This cart is open as it's created now
-  const openCart = await payload.create({
-    collection: 'carts',
-    data: {
-      customer: customer.id,
-      currency: 'USD',
-      items: [
-        {
-          product: productTshirt.id,
-          variant: mediumTshirtHoodieVariant.id,
-          quantity: 1,
-        },
-      ],
-    },
-  })
-
-  const oldTimestamp = new Date('2023-01-01T00:00:00Z').toISOString()
-
-  // Cart is abandoned because it was created long in the past
-  const abandonedCart = await payload.create({
-    collection: 'carts',
-    data: {
-      currency: 'USD',
-      createdAt: oldTimestamp,
-      items: [
-        {
-          product: productHat.id,
-          quantity: 1,
-        },
-      ],
-    },
-  })
-
-  // Cart is purchased because it has a purchasedAt date
   const completedCart = await payload.create({
     collection: 'carts',
     data: {
       customer: customer.id,
-      currency: 'USD',
+      currency: 'BRL',
       purchasedAt: new Date().toISOString(),
-      subtotal: 7499,
+      subtotal: 680000,
       items: [
         {
-          product: productTshirt.id,
-          variant: smallTshirtHoodieVariant.id,
-          quantity: 1,
-        },
-        {
-          product: productTshirt.id,
-          variant: mediumTshirtHoodieVariant.id,
+          product: carneiroReal412.id,
           quantity: 1,
         },
       ],
     },
   })
 
-  let completedCartID: number | string = completedCart.id
-
-  if (payload.db.defaultIDType === 'text') {
-    completedCartID = `"${completedCartID}"`
-  }
-
-  payload.logger.info(`— Seeding orders...`)
-
-  const orderInCompleted = await payload.create({
+  await payload.create({
     collection: 'orders',
     data: {
-      amount: 7499,
-      currency: 'USD',
+      amount: 680000,
+      currency: 'BRL',
       customer: customer.id,
-      shippingAddress: baseAddressUSData,
+      shippingAddress: baseAddressBRData,
       items: [
         {
-          product: productTshirt.id,
-          variant: smallTshirtHoodieVariant.id,
-          quantity: 1,
-        },
-        {
-          product: productTshirt.id,
-          variant: mediumTshirtHoodieVariant.id,
+          product: carneiroReal412.id,
           quantity: 1,
         },
       ],
@@ -479,56 +456,64 @@ export const seed = async ({
     },
   })
 
-  const orderInProcessing = await payload.create({
-    collection: 'orders',
+  await payload.create({
+    collection: 'carts',
     data: {
-      amount: 7499,
-      currency: 'USD',
       customer: customer.id,
-      shippingAddress: baseAddressUSData,
+      currency: 'BRL',
       items: [
         {
-          product: productTshirt.id,
-          variant: smallTshirtHoodieVariant.id,
-          quantity: 1,
-        },
-        {
-          product: productTshirt.id,
-          variant: mediumTshirtHoodieVariant.id,
-          quantity: 1,
+          product: cordeirosTexelReal.id,
+          variant: cordeiroIndividualVariant.id,
+          quantity: 2,
         },
       ],
-      status: 'processing',
-      transactions: [succeededTransaction.id],
     },
   })
 
-  payload.logger.info(`— Seeding globals...`)
+  // Keep reference to completedCart so TypeScript doesn't flag unused
+  void completedCart
+
+  payload.logger.info('— Atualizando cabeçalho e rodapé...')
 
   await Promise.all([
     payload.updateGlobal({
       slug: 'header',
+      context: { disableRevalidate: true },
       data: {
         navItems: [
           {
             link: {
               type: 'custom',
-              label: 'Home',
+              label: 'Início',
               url: '/',
             },
           },
           {
             link: {
               type: 'custom',
-              label: 'Shop',
+              label: 'Loja',
               url: '/shop',
             },
           },
           {
             link: {
-              type: 'custom',
-              label: 'Account',
-              url: '/account',
+              type: 'reference',
+              label: 'A Fazenda',
+              reference: {
+                relationTo: 'pages',
+                value: aboutPage.id,
+              },
+            },
+          },
+          {
+            link: {
+              type: 'reference',
+              label: 'Contato',
+              reference: {
+                relationTo: 'pages',
+                value: contactPage.id,
+              },
             },
           },
         ],
@@ -536,8 +521,36 @@ export const seed = async ({
     }),
     payload.updateGlobal({
       slug: 'footer',
+      context: { disableRevalidate: true },
       data: {
         navItems: [
+          {
+            link: {
+              type: 'custom',
+              label: 'Loja',
+              url: '/shop',
+            },
+          },
+          {
+            link: {
+              type: 'reference',
+              label: 'A Fazenda',
+              reference: {
+                relationTo: 'pages',
+                value: aboutPage.id,
+              },
+            },
+          },
+          {
+            link: {
+              type: 'reference',
+              label: 'Contato',
+              reference: {
+                relationTo: 'pages',
+                value: contactPage.id,
+              },
+            },
+          },
           {
             link: {
               type: 'custom',
@@ -545,53 +558,10 @@ export const seed = async ({
               url: '/admin',
             },
           },
-          {
-            link: {
-              type: 'custom',
-              label: 'Find my order',
-              url: '/find-order',
-            },
-          },
-          {
-            link: {
-              type: 'custom',
-              label: 'Source Code',
-              newTab: true,
-              url: 'https://github.com/payloadcms/payload/tree/3.x/templates/website',
-            },
-          },
-          {
-            link: {
-              type: 'custom',
-              label: 'Payload',
-              newTab: true,
-              url: 'https://payloadcms.com/',
-            },
-          },
         ],
       },
     }),
   ])
 
-  payload.logger.info('Seeded database successfully!')
-}
-
-async function fetchFileByURL(url: string): Promise<File> {
-  const res = await fetch(url, {
-    credentials: 'include',
-    method: 'GET',
-  })
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch file from ${url}, status: ${res.status}`)
-  }
-
-  const data = await res.arrayBuffer()
-
-  return {
-    name: url.split('/').pop() || `file-${Date.now()}`,
-    data: Buffer.from(data),
-    mimetype: `image/${url.split('.').pop()}`,
-    size: data.byteLength,
-  }
+  payload.logger.info('Banco de dados da Fazenda Lermen populado com sucesso!')
 }

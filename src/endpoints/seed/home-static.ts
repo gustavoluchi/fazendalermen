@@ -1,4 +1,5 @@
-import { RequiredDataFromCollectionSlug } from 'payload'
+import type { RequiredDataFromCollectionSlug } from 'payload'
+import { heading, paragraph, richText } from './richText'
 
 export const homeStaticData: () => RequiredDataFromCollectionSlug<'pages'> = () => {
   return {
@@ -6,84 +7,19 @@ export const homeStaticData: () => RequiredDataFromCollectionSlug<'pages'> = () 
     _status: 'published',
     hero: {
       type: 'lowImpact',
-      richText: {
-        root: {
-          type: 'root',
-          children: [
-            {
-              type: 'heading',
-              children: [
-                {
-                  type: 'text',
-                  detail: 0,
-                  format: 0,
-                  mode: 'normal',
-                  style: '',
-                  text: 'Payload Ecommerce Template',
-                  version: 1,
-                },
-              ],
-              direction: null,
-              format: '',
-              indent: 0,
-              tag: 'h1',
-              version: 1,
-            },
-            {
-              type: 'paragraph',
-              children: [
-                {
-                  type: 'link',
-                  children: [
-                    {
-                      type: 'text',
-                      detail: 0,
-                      format: 0,
-                      mode: 'normal',
-                      style: '',
-                      text: 'Visit the admin dashboard',
-                      version: 1,
-                    },
-                  ],
-                  direction: null,
-                  fields: {
-                    linkType: 'custom',
-                    newTab: false,
-                    url: '/admin',
-                  },
-                  format: '',
-                  indent: 0,
-                  version: 2,
-                },
-                {
-                  type: 'text',
-                  detail: 0,
-                  format: 0,
-                  mode: 'normal',
-                  style: '',
-                  text: ' to make your account and seed content for your website.',
-                  version: 1,
-                },
-              ],
-              direction: null,
-              format: '',
-              indent: 0,
-              textFormat: 0,
-              version: 1,
-            },
-          ],
-          direction: null,
-          format: '',
-          indent: 0,
-          version: 1,
-        },
-      },
+      richText: richText([
+        heading('h1', 'Fazenda Lermen'),
+        paragraph(
+          'Empresa familiar administrada por Renato Lermen. Criação de gado Puro de Origem Angus e Red Angus, ovinos Texel de afixo REAL, cavalo Crioulo de afixo GILAR e agricultura de arroz e soja. Acesse /admin para carregar os dados iniciais.',
+        ),
+      ]),
     },
     layout: [],
     meta: {
-      description: 'An open-source ecommerce site built with Payload and Next.js.',
-      title: 'Payload Ecommerce Template',
+      description:
+        'Fazenda Lermen — Cordeiros Texel, carneiros reprodutores afixo REAL, bovinos Angus e Red Angus PO, cavalo Crioulo afixo GILAR e agricultura de arroz e soja.',
+      title: 'Fazenda Lermen',
     },
-    title: 'Home',
+    title: 'Início',
   }
 }

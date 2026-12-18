@@ -1,18 +1,16 @@
 import type { CollectionConfig } from 'payload'
+import { betterAuthStrategy } from '@delmaredigital/payload-better-auth'
 
 import { adminOnly } from '@/access/adminOnly'
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
-import { publicAccess } from '@/access/publicAccess'
 import { adminOrSelf } from '@/access/adminOrSelf'
 import { checkRole } from '@/access/utilities'
-
-import { ensureFirstUserIsAdmin } from './hooks/ensureFirstUserIsAdmin'
 
 export const Users: CollectionConfig = {
   slug: 'users',
   access: {
     admin: ({ req: { user } }) => checkRole(['admin'], user),
-    create: publicAccess,
+    create: adminOnly,
     delete: adminOnly,
     read: adminOrSelf,
     unlock: adminOnly,
@@ -24,11 +22,27 @@ export const Users: CollectionConfig = {
     useAsTitle: 'name',
   },
   auth: {
-    tokenExpiration: 1209600,
+    disableLocalStrategy: true,
+    strategies: [betterAuthStrategy()],
   },
   fields: [
     {
+      name: 'email',
+      type: 'email',
+      required: true,
+      unique: true,
+    },
+    {
+      name: 'emailVerified',
+      type: 'checkbox',
+      defaultValue: false,
+    },
+    {
       name: 'name',
+      type: 'text',
+    },
+    {
+      name: 'image',
       type: 'text',
     },
     {
@@ -41,9 +55,6 @@ export const Users: CollectionConfig = {
       },
       defaultValue: ['customer'],
       hasMany: true,
-      hooks: {
-        beforeChange: [ensureFirstUserIsAdmin],
-      },
       options: [
         {
           label: 'admin',

@@ -1,0 +1,439 @@
+# Roteiro — Observabilidade e registros
+
+Plano de registros, rastreamento e métricas para a **Fazenda Lermen** (Next.js + Payload CMS + PostgreSQL em uma VPS com 20 GB de RAM).
+
+## 1. Organizar os registros de erros
+
+- [x] Configurar `loggingLevels` em `src/payload.config.ts` para registrar erros esperados de usuário `4xx` (`AuthenticationError`, `ValidationError`, `NotFound`, `Forbidden`) sem rastreamento de pilha.
+- [x] Reservar `error` e rastreamentos de pilha para falhas inesperadas de servidor `5xx` e erros de programação.
+
+## 2. Instrumentar a aplicação com OpenTelemetry
+
+- [x] Adicionar `src/instrumentation.ts` no Next.js usando OpenTelemetry para emitir **rastreamentos**, **métricas** e **registros** via OTLP.
+- [x] Conectar o registrador **Pino** do Payload ao OpenTelemetry para incluir `trace_id` em cada linha de registro e vinculá-la ao rastreamento da requisição.
+- [x] Como a aplicação usa OpenTelemetry (OTLP), é possível trocar os sistemas de armazenamento posteriormente sem alterar o código.
+
+## 3. Serviços próprios de observabilidade na VPS de produção
+
+Executar cada ferramenta em seu próprio contêiner no Docker Compose. Evitar `grafana/otel-lgtm` em produção, pois essa imagem se destina ao desenvolvimento local.
+
+- **Grafana** — painéis, pesquisa e alertas.
+- **OpenTelemetry Collector** — recebe dados da aplicação e os encaminha para armazenamento.
+- **Métricas** — **Prometheus** ou **VictoriaMetrics** para menor uso de disco e RAM. Coletar a cada `30s`–`60s` e manter por **30–90 dias**.
+- **Registros** — **Grafana Loki** ou **VictoriaLogs** para facilitar a pesquisa textual por ID do pedido, e-mail etc. Manter por **14–30 dias**.
+- **Rastreamentos** — **Grafana Tempo**, com retenção de **14–30 dias**.
+
+### Uso estimado de recursos com pouco tráfego, cerca de 12 visitas por dia
+
+- **RAM** — aproximadamente 2–4 GB para todo o servidor, incluindo aplicação, Postgres e observabilidade, com folga em 20 GB de RAM.
+- **Disco** — aproximadamente 200–600 MB em regime estável para dados de telemetria, mais cerca de 1,5–2 GB para as imagens Docker.
+
+## 4. Segurança e desenvolvimento local
+
+- [ ] Manter privadas as portas do OTel Collector (`4317`/`4318`), métricas, registros e rastreamentos, usando `127.0.0.1` ou somente a rede interna do Docker.
+- [ ] Colocar o Grafana atrás de um proxy reverso com autenticação ou acessá-lo apenas por Tailscale/VPN.
+- [x] Opcionalmente, usar `grafana/otel-lgtm` apenas no desenvolvimento local (`compose.observability.yaml` via `pnpm obs:up`) para testar painéis e rastreamentos.
+
+# Fazenda Lermen — Checklist para produção
+
+Antes de adicionar mais funcionalidades, priorizar uma operação de venda de animais funcional, infraestrutura confiável e informações reais dos produtos. Algumas decisões comerciais definirão o restante do processo de compra.
+
+## 1. Decisões comerciais
+
+Definir antes de implementar as etapas restantes da compra.
+
+| Decisão | Opções | Recomendação |
+|---|---|---|
+| Modelo de venda | Compra direta, reserva ou orçamento | Pedido pendente até aprovação de Renato |
+| Pagamento | Pix, cartão de crédito ou transferência | Pix e transferência inicialmente |
+| Reserva | Pagamento integral, sinal ou sem sinal | Sinal configurável |
+| Preços | Públicos, sob consulta ou negociáveis | Preços públicos com negociação pelo WhatsApp |
+| Entrega | Retirada na fazenda, entrega ou transporte terceirizado | Frete por conta do comprador, fora do total do pedido |
+| Estoque | Animais individuais, lotes ou ambos | Ambos |
+| Disponibilidade | Disponível, reservado ou vendido | Usar os três estados |
+| Cadastro de clientes | Obrigatório, opcional ou compra como visitante | Opcional |
+| Venda de cavalos | Anúncios comerciais ou conteúdo institucional | Institucional inicialmente |
+| Agricultura | Anúncios comerciais ou conteúdo institucional | Institucional inicialmente |
+| Abrangência geográfica | RS, Sul do Brasil ou todo o país | Confirmar com Renato |
+| Administração | Renato, familiares ou funcionários | Contas individuais de administrador |
+| Domínio | .com.br, .com ou ambos | Preferir fazendalermen.com.br, sujeito à disponibilidade |
+
+### Experiência de compra recomendada
+
+```text
+Consultar animais
+      ↓
+Selecionar animal ou lote
+      ↓
+Solicitar compra
+      ↓
+Informar nome e pelo menos um contato (e-mail ou celular com DDD). Frete por conta do comprador.
+      ↓
+Registrar pedido pendente e abrir o WhatsApp com a mensagem pronta
+      ↓
+Cliente envia a mensagem e Renato avalia a venda
+      ↓
+Renato aprova a venda e combina o transporte
+      ↓
+Cliente paga o sinal
+      ↓
+Reserva confirmada
+      ↓
+Documentação e transporte
+      ↓
+Venda concluída
+```
+
+O WhatsApp deve permanecer disponível durante todo o processo.
+
+## 2. Catálogo e gestão dos animais
+
+Prioridade crítica.
+
+- [ ] Substituir fotografias geradas por fotografias reais dos animais.
+- [ ] Substituir produtos de demonstração por animais reais.
+- [ ] Confirmar preços e quantidades disponíveis.
+- [ ] Validar genealogias e registros.
+- [ ] Adicionar identificação individual dos animais.
+- [ ] Adicionar data de nascimento e idade calculada automaticamente.
+- [ ] Adicionar sexo, peso e data da pesagem.
+- [ ] Adicionar informações de pai, mãe e pedigree.
+- [ ] Permitir anexar certificados de registro.
+- [ ] Adicionar vídeos dos animais.
+- [ ] Adicionar os estados disponível, reservado e vendido.
+- [ ] Permitir selecionar animais em destaque.
+- [ ] Adicionar histórico de animais vendidos.
+- [ ] Permitir preços negociados individualmente.
+- [ ] Implementar estoque compartilhado entre animais individuais e lotes.
+
+Ao vender um lote de dez cordeiros, o estoque individual deve diminuir em dez quando as ofertas usarem o mesmo rebanho.
+
+### Informações por categoria
+
+| Categoria | Informações adicionais |
+|---|---|
+| Cordeiros Texel | Peso médio, idade, quantidade, preço por cabeça e preço do lote |
+| Carneiros reprodutores | Registro ARCO, pedigree e avaliação reprodutiva |
+| Angus e Red Angus | Registro, genealogia, avaliações genéticas e peso |
+| Novilhas | Situação de prenhez, idade e genealogia |
+| Cavalos Crioulos | Registro ABCCC, genealogia, treinamento e conquistas |
+
+## 3. Finalização de compra, pagamentos e pedidos
+
+Prioridade crítica. A integração com Stripe existe no código, mas o processo de pagamento em produção ainda precisa ser definido e validado.
+
+- [ ] Confirmar o provedor de pagamento e a possibilidade de usá-lo para transações de animais.
+- [ ] Decidir se o Stripe será mantido ou se outro provedor será integrado.
+- [ ] Implementar Pix, caso seja escolhido.
+- [ ] Implementar solicitações de reserva.
+- [ ] Implementar sinais configuráveis.
+- [ ] Implementar expiração de reservas.
+- [ ] Impedir compras simultâneas do mesmo animal.
+- [ ] Validar preços e estoque no servidor.
+- [ ] Implementar confirmação de pagamento e processamento de webhooks.
+- [ ] Tratar notificações de pagamento duplicadas com segurança.
+- [ ] Implementar cancelamentos e reembolsos.
+- [ ] Implementar cotação de transporte.
+- [ ] Adicionar notificações sobre o estado do pedido.
+- [ ] Remover instruções de configuração destinadas a desenvolvedores da página de compra.
+- [ ] Testar toda a jornada de compra.
+
+### Estados sugeridos para pedidos
+
+- Pendente de aprovação
+- Aprovado
+- Aguardando pagamento
+- Pagamento parcial
+- Reservado
+- Documentação em preparação
+- Aguardando retirada
+- Em transporte
+- Concluído
+- Cancelado
+- Reembolsado
+
+## 4. Contato e comunicação
+
+Prioridade crítica. Os contatos públicos já são exibidos.
+
+| Canal | Situação |
+|---|---|
+| fazendalermen@hotmail.com | ✅ Adicionado |
+| (51) 99328-0193 | ✅ Adicionado |
+| WhatsApp | ✅ Adicionado |
+| Formulário de contato | 🟡 Parcialmente configurado |
+| Envio de e-mails em produção | ⬜ Pendente de verificação |
+| Notificações de pedidos | ⬜ Pendente |
+
+- [ ] Configurar credenciais SMTP de produção.
+- [ ] Enviar mensagens do formulário para fazendalermen@hotmail.com.
+- [ ] Verificar o domínio remetente e a autenticação de e-mail.
+- [ ] Testar e-mails de recuperação de senha.
+- [ ] Testar e-mails de confirmação aos clientes.
+- [ ] Adicionar botões de WhatsApp às páginas individuais de produtos.
+- [ ] Incluir automaticamente informações do produto nas mensagens de WhatsApp.
+- [ ] Adicionar horário de atendimento.
+- [ ] Confirmar a localização da fazenda e as orientações para visitas.
+- [ ] Adicionar Instagram e outras redes sociais oficiais.
+- [ ] Adicionar proteção contra spam ao formulário.
+
+O formulário criado pela carga inicial envia uma confirmação ao cliente, mas não possui uma notificação por e-mail configurada para a fazenda.
+
+Exemplo de mensagem para um produto:
+
+> Olá! Tenho interesse no Carneiro Reprodutor Texel PO — REAL 412, anunciado por R$ 6.800,00. Gostaria de confirmar a disponibilidade e as condições de transporte.
+
+## 5. Identidade visual e conteúdo
+
+Prioridade alta.
+
+- [ ] Aprovar o logotipo final da Fazenda Lermen.
+- [ ] Confirmar as cores e a tipografia da marca.
+- [ ] Adicionar fotografias reais da fazenda.
+- [ ] Adicionar fotografias de Renato e da família, se desejado.
+- [ ] Escrever a história real da Fazenda Lermen.
+- [ ] Confirmar o ano de fundação.
+- [ ] Confirmar município e estado.
+- [ ] Apresentar os afixos REAL e GILAR.
+- [ ] Adicionar prêmios e resultados reais de exposições.
+- [ ] Adicionar depoimentos verificados de clientes.
+- [ ] Adicionar perguntas frequentes.
+- [ ] Revisar todos os textos em português.
+- [ ] Remover referências restantes ao modelo original e textos em inglês.
+- [ ] Criar ícone do site e imagens para compartilhamento em redes sociais.
+- [ ] Verificar os layouts em computadores, tablets e celulares.
+- [ ] Revisar acessibilidade e navegação por teclado.
+
+### Estrutura sugerida para o site
+
+```text
+Início
+Animais à venda
+├── Cordeiros Texel
+├── Carneiros Reprodutores
+├── Angus
+└── Red Angus
+
+A Fazenda
+├── Nossa História
+├── Genética REAL
+├── Crioulo GILAR
+└── Agricultura
+
+Como comprar
+Perguntas frequentes
+Contato
+Minha conta
+```
+
+## 6. Documentação legal, fiscal e dos animais
+
+Prioridade crítica. Confirmar os requisitos aplicáveis com a contabilidade, o veterinário e a assessoria jurídica da fazenda.
+
+- [ ] Definir a identidade legal e a inscrição fiscal do vendedor.
+- [ ] Confirmar os procedimentos de emissão de notas fiscais.
+- [ ] Confirmar a documentação de transporte dos animais, incluindo GTA quando aplicável.
+- [ ] Confirmar a documentação sanitária.
+- [ ] Definir os procedimentos de transferência de pedigree e registro.
+- [ ] Definir a responsabilidade pelo transporte.
+- [ ] Definir políticas de cancelamento e sinal.
+- [ ] Definir procedimentos para disputas relacionadas à saúde dos animais.
+- [ ] Publicar termos e condições.
+- [ ] Publicar política de privacidade que contemple a LGPD.
+- [ ] Definir procedimentos de retenção de dados pessoais.
+- [ ] Definir procedimentos de correção e exclusão de dados dos clientes.
+- [ ] Determinar os requisitos de consentimento para cookies conforme as ferramentas de rastreamento utilizadas.
+
+Esses itens exigem revisão. Os requisitos legais aplicáveis não foram verificados independentemente durante a análise do código.
+
+## 7. Infraestrutura de produção
+
+Prioridade crítica. Considera-se a VPS planejada com 20 GB de RAM descrita neste documento.
+
+| Componente | Recomendação |
+|---|---|
+| Hospedagem | VPS já planejada |
+| Aplicação | Next.js e Payload CMS |
+| Banco de dados | PostgreSQL |
+| Proxy reverso | Caddy |
+| HTTPS | Renovação automática de certificados |
+| Implantação | Docker Compose |
+| Armazenamento de mídia | Volume persistente ou armazenamento compatível com S3 |
+| Segredos | Configuração existente com SOPS e age |
+| Backups | Backups criptografados fora do servidor |
+| Monitoramento | Integração existente com OpenTelemetry e Grafana |
+
+### Implantação
+
+- [ ] Registrar e configurar o domínio de produção.
+- [ ] Configurar DNS.
+- [ ] Criar Dockerfile de produção.
+- [ ] Criar configuração Docker Compose de produção.
+- [ ] Configurar HTTPS e proxy reverso.
+- [ ] Configurar variáveis de ambiente de produção.
+- [ ] Separar os segredos de desenvolvimento e produção.
+- [ ] Verificar o backup da chave de recuperação do age.
+- [ ] Configurar reinicialização automática da aplicação.
+- [ ] Configurar verificações de saúde da aplicação.
+- [ ] Configurar armazenamento persistente de mídia.
+- [ ] Configurar migrações do banco de dados.
+- [ ] Criar ambiente de homologação.
+- [ ] Documentar os procedimentos de implantação e reversão.
+
+### Backups
+
+- [ ] Agendar backups diários do PostgreSQL.
+- [ ] Fazer backup das fotografias e dos documentos enviados.
+- [ ] Criptografar os backups.
+- [ ] Armazenar backups fora da VPS de produção.
+- [ ] Configurar períodos de retenção.
+- [ ] Executar um teste completo de restauração.
+- [ ] Alertar administradores quando os backups falharem.
+
+A coleção de mídia atual grava arquivos em `public/media`. A implantação em produção deve preservar esse diretório ou usar armazenamento persistente de objetos.
+
+## 8. Segurança
+
+Prioridade crítica.
+
+- [ ] Desabilitar em produção a carga inicial que apaga dados.
+- [ ] Remover usuários, pedidos e transações de demonstração.
+- [ ] Criar o administrador inicial antes de abrir o cadastro público.
+- [ ] Revisar permissões de coleções e campos do Payload.
+- [ ] Verificar se clientes acessam somente suas próprias informações.
+- [ ] Verificar restrições de acesso a pedidos de visitantes.
+- [ ] Revisar autenticação de administradores e opções de autenticação multifator.
+- [ ] Limitar a frequência de requisições de autenticação e formulários públicos.
+- [ ] Revisar restrições de envio de arquivos.
+- [ ] Configurar cabeçalhos de segurança.
+- [ ] Restringir a exposição do banco de dados na rede.
+- [ ] Manter privados os serviços de monitoramento.
+- [ ] Revisar informações sensíveis nos registros.
+- [ ] Auditar dependências.
+- [ ] Testar a troca e a recuperação de segredos.
+
+### Dois problemas para resolver imediatamente
+
+O endpoint `/next/seed` exige acesso de administrador, mas a carga inicial apaga dados existentes das coleções. Ele deve ficar indisponível em produção.
+
+O hook `ensureFirstUserIsAdmin` promove automaticamente o primeiro usuário cadastrado a administrador. A inicialização em produção precisa de um processo controlado para criar essa conta.
+
+## 9. SEO e facilidade de descoberta
+
+Prioridade alta.
+
+- [ ] Configurar a URL canônica de produção.
+- [ ] Gerar um mapa do site XML dinâmico.
+- [ ] Revisar `robots.txt`.
+- [ ] Corrigir as URLs canônicas dos produtos.
+- [ ] Adicionar dados estruturados de produtos.
+- [ ] Adicionar dados estruturados da organização.
+- [ ] Configurar o Google Search Console.
+- [ ] Decidir se serão usadas ferramentas de análise de acesso.
+- [ ] Otimizar imagens e desempenho de carregamento.
+- [ ] Adicionar textos alternativos descritivos às imagens.
+- [ ] Criar metadados para cada categoria.
+- [ ] Impedir a indexação de páginas privadas de conta e compra.
+
+Termos de pesquisa sugeridos:
+
+- Carneiros Texel reprodutores à venda
+- Cordeiros Texel à venda no RS
+- Touros Angus PO à venda
+- Red Angus genética
+- Ovinos Texel REAL
+- Fazenda Lermen
+- Cavalos Crioulos GILAR
+
+## 10. Testes e garantia de qualidade
+
+Prioridade crítica. O repositório já contém testes de integração e Playwright. Alguns ainda esperam o modelo original de comércio eletrônico do Payload e produtos de demonstração.
+
+- [ ] Atualizar os testes para usar o conteúdo da Fazenda Lermen.
+- [ ] Verificar a renderização da página inicial.
+- [ ] Verificar filtros e pesquisas no catálogo.
+- [ ] Verificar formatação e cálculos em reais.
+- [ ] Verificar preços individuais e de lotes.
+- [ ] Verificar a consistência do estoque.
+- [ ] Verificar reservas e expiração.
+- [ ] Verificar pagamentos aprovados e recusados.
+- [ ] Verificar o tratamento de pagamentos duplicados.
+- [ ] Verificar cadastro e acesso dos clientes.
+- [ ] Verificar recuperação de senha.
+- [ ] Verificar entrega das mensagens do formulário.
+- [ ] Verificar a gestão de produtos pelo administrador.
+- [ ] Verificar navegação e compra em dispositivos móveis.
+- [ ] Testar Chrome, Firefox e Safari.
+- [ ] Executar auditorias de acessibilidade e desempenho.
+- [ ] Executar uma compilação de produção.
+- [ ] Implementar integração contínua.
+- [ ] Realizar uma compra e um cancelamento completos em homologação.
+
+## 11. Monitoramento e operações
+
+Prioridade alta. A integração com OpenTelemetry e a observabilidade local já foram iniciadas, conforme o roteiro existente.
+
+- [ ] Implantar monitoramento de produção.
+- [ ] Configurar monitoramento de disponibilidade.
+- [ ] Configurar alertas de erros da aplicação.
+- [ ] Configurar alertas de espaço em disco.
+- [ ] Configurar alertas de saúde do banco de dados.
+- [ ] Configurar alertas de pagamentos malsucedidos.
+- [ ] Configurar alertas de falhas no envio de e-mails.
+- [ ] Configurar alertas de falhas nos backups.
+- [ ] Definir a retenção dos registros.
+- [ ] Proteger o acesso ao Grafana.
+- [ ] Documentar a recuperação de incidentes.
+- [ ] Definir quem receberá os alertas operacionais.
+
+## 12. Funcionalidades para depois do lançamento
+
+Estas funcionalidades podem aguardar após a primeira versão.
+
+- Leilões de animais on-line.
+- Integração automatizada com a API do WhatsApp Business.
+- Árvores de pedigree interativas.
+- Ferramentas de comparação de animais.
+- Favoritos dos clientes.
+- Notificações de novos animais disponíveis.
+- Cálculo automático de frete.
+- Painéis avançados de vendas.
+- Campanhas de boletins informativos.
+- Notícias da fazenda e blog.
+- Suporte a outros idiomas.
+- Integração com ERP.
+- Integrações fiscais automatizadas.
+- Aplicativo para celular.
+
+# Fases recomendadas de implementação
+
+| Fase | Escopo | Prioridade |
+|---|---|---|
+| 1 | Decisões comerciais e regras de venda | 🔴 Crítica |
+| 2 | Catálogo real, fotografias e informações da fazenda | 🔴 Crítica |
+| 3 | Reservas, estoque e vendas pelo WhatsApp | 🔴 Crítica |
+| 4 | Envio de e-mails e comunicação com clientes | 🔴 Crítica |
+| 5 | Segurança, migrações e implantação em produção | 🔴 Crítica |
+| 6 | Documentação e políticas legais | 🔴 Crítica |
+| 7 | Testes automatizados e validação em homologação | 🔴 Crítica |
+| 8 | SEO, análise de acessos e monitoramento | 🟠 Alta |
+| 9 | Lançamento público | 🟢 Marco |
+| 10 | Pagamentos avançados e automação | 🔵 Posterior |
+
+# Recomendação para a primeira versão
+
+Lançar inicialmente a Fazenda Lermen como um catálogo de animais com reservas e vendas assistidas pelo WhatsApp. Os clientes poderão consultar animais reais, examinar sua genética, comparar preços, solicitar reservas e conversar diretamente com a fazenda.
+
+Isso permite validar a demanda e estabelecer os procedimentos de venda antes de investir em mais automação de pagamentos, logística e integrações fiscais.
+
+Renato deve aprovar cada venda. Ao finalizar a compra, o site registra o pedido como pendente e abre uma nova aba do WhatsApp com a mensagem abaixo. O cliente precisa enviá-la. A aprovação é registrada no painel e não confirma pagamento.
+
+> Bom dia! Me chamo {nome}, vim pelo site fazendalermen.com.br e gostaria de comprar os seguintes itens do pedido #{número}.
+>
+> • 2× Cordeiros Texel (Lote 5 Cabeças) — R$ 5.400,00 cada = R$ 10.800,00
+>
+> Total do pedido — R$ 10.800,00
+
+A saudação segue o horário de Brasília (UTC−3) no registro do pedido. Usar “Bom dia” das 6h às 11h59, “Boa tarde” das 12h às 17h59 e “Boa noite” nos demais horários. Se o link codificado ultrapassar 2.000 caracteres, enviar uma versão curta com o número e o total do pedido, sem a lista de produtos.
+
+Esta avaliação se baseia na análise do repositório. Uma nova compilação de produção, credenciais reais de pagamento e um servidor implantado não foram verificados durante essa análise.

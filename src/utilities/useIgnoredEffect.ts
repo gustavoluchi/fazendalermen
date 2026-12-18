@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { type DependencyList, type EffectCallback, useEffect, useRef } from 'react'
 
 /**
  * useIgnoredEffect
@@ -8,16 +8,18 @@ import { useEffect, useRef } from 'react'
  * @param ignoredDeps - Dependencies that will update their references but not trigger the effect
  */
 export function useIgnoredEffect(
-  effect: () => void | (() => void),
-  triggerDeps: any[],
-  ignoredDeps: any[],
+  effect: EffectCallback,
+  triggerDeps: DependencyList,
+  ignoredDeps: DependencyList,
 ) {
   const ignoredDepsRef = useRef(ignoredDeps)
 
   // Update ref when ignoredDeps change, but do not trigger the effect
   useEffect(() => {
     ignoredDepsRef.current = ignoredDeps
+    // biome-ignore lint/correctness/useExhaustiveDependencies: Dynamic dependency list is intentionally forwarded by this hook
   }, ignoredDeps)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Dynamic trigger dependency list is intentionally forwarded by this hook
   useEffect(effect, triggerDeps)
 }

@@ -2,13 +2,16 @@
 import { CMSLink } from '@/components/Link'
 import { Cart } from '@/components/Cart'
 import { OpenCartButton } from '@/components/Cart/OpenCart'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/providers/Auth'
 import Link from 'next/link'
-import React, { Suspense } from 'react'
+import { Suspense } from 'react'
 
 import { MobileMenu } from './MobileMenu'
 import type { Header } from 'src/payload-types'
 
 import { LogoIcon } from '@/components/icons/logo'
+import { UserRound } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/utilities/cn'
 
@@ -17,12 +20,55 @@ type Props = {
 }
 
 export function HeaderClient({ header }: Props) {
-  const menu = header.navItems || []
+  const menu: Header['navItems'] = header.navItems?.length
+    ? header.navItems
+    : [
+        ['Início', '/'],
+        ['Loja', '/shop'],
+        ['A Fazenda', '/a-fazenda'],
+        ['Contato', '/contato'],
+      ].map(([label, url]) => ({ id: url, link: { label, url } }))
   const pathname = usePathname()
+  const { user } = useAuth()
 
+  if (pathname === '/' || pathname === '/home')
+    return (
+      <nav className="farm-nav">
+        <div className="farm-toggle">
+          <Suspense>
+            <MobileMenu menu={menu} />
+          </Suspense>
+        </div>
+        <Link className="farm-brand" href="/">
+          <LogoIcon className="w-[55px]" />
+          <span>
+            <small>Fazenda</small>Lermen
+          </span>
+        </Link>
+        <div className="farm-links">
+          {menu.map((item) => (
+            <CMSLink
+              key={item.id}
+              {...item.link}
+              appearance="inline"
+              className={item.link.url === '/' ? 'current' : ''}
+            />
+          ))}
+        </div>
+        <div className="farm-tools">
+          <Link href={user ? '/account' : '/login'}>
+            <UserRound size={19} />
+            {user ? 'Minha conta' : 'Entrar'}
+          </Link>
+          <Suspense fallback={<OpenCartButton />}>
+            <Cart />
+          </Suspense>
+        </div>
+      </nav>
+    )
   return (
     <div className="relative z-20 border-b">
-      <nav className="flex items-center md:items-end justify-between container pt-2">
+      <nav className="container flex items-center justify-between pt-2 md:items-end">
         <div className="block flex-none md:hidden">
           <Suspense fallback={null}>
             <MobileMenu menu={menu} />
@@ -30,8 +76,14 @@ export function HeaderClient({ header }: Props) {
         </div>
         <div className="flex w-full items-end justify-between">
           <div className="flex w-full items-end gap-6 md:w-1/3">
-            <Link className="flex w-full items-center justify-center pt-4 pb-4 md:w-auto" href="/">
-              <LogoIcon className="w-6 h-auto" />
+            <Link
+              className="flex w-full shrink-0 items-center justify-center gap-2.5 py-4 md:w-auto"
+              href="/"
+            >
+              <LogoIcon className="size-7" />
+              <span className="text-base font-semibold tracking-tight whitespace-nowrap">
+                Fazenda Lermen
+              </span>
             </Link>
             {menu.length ? (
               <ul className="hidden gap-4 text-sm md:flex md:items-center">
@@ -40,7 +92,7 @@ export function HeaderClient({ header }: Props) {
                     <CMSLink
                       {...item.link}
                       size={'clear'}
-                      className={cn('relative navLink', {
+                      className={cn('navLink relative', {
                         active:
                           item.link.url && item.link.url !== '/'
                             ? pathname.includes(item.link.url)
@@ -54,7 +106,17 @@ export function HeaderClient({ header }: Props) {
             ) : null}
           </div>
 
-          <div className="flex justify-end md:w-1/3 gap-4">
+          <div className="flex items-end justify-end gap-4 md:w-1/3">
+            <Button
+              asChild
+              variant="nav"
+              size="clear"
+              className={cn('navLink relative hidden whitespace-nowrap md:inline-flex', {
+                active: user ? pathname.startsWith('/account') : pathname.startsWith('/login'),
+              })}
+            >
+              <Link href={user ? '/account' : '/login'}>{user ? 'Minha conta' : 'Entrar'}</Link>
+            </Button>
             <Suspense fallback={<OpenCartButton />}>
               <Cart />
             </Suspense>

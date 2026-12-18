@@ -1,74 +1,25 @@
-import { RequiredDataFromCollectionSlug } from 'payload'
+import type { RequiredDataFromCollectionSlug } from 'payload'
+import { heading, paragraph, richText } from './richText'
 
 export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = () => {
   return {
-    confirmationMessage: {
-      root: {
-        type: 'root',
-        children: [
-          {
-            type: 'heading',
-            children: [
-              {
-                type: 'text',
-                detail: 0,
-                format: 0,
-                mode: 'normal',
-                style: '',
-                text: 'The contact form has been submitted successfully.',
-                version: 1,
-              },
-            ],
-            direction: null,
-            format: '',
-            indent: 0,
-            tag: 'h2',
-            version: 1,
-          },
-        ],
-        direction: null,
-        format: '',
-        indent: 0,
-        version: 1,
-      },
-    },
+    confirmationMessage: richText([
+      heading('h2', 'Mensagem enviada com sucesso!'),
+      paragraph(
+        'Obrigado pelo contato com a Fazenda Lermen. Nossa equipe retornará em breve para atendimento.',
+      ),
+    ]),
     confirmationType: 'message',
-    createdAt: '2023-01-12T21:47:41.374Z',
     emails: [
       {
-        emailFrom: '"Payload" \u003Cdemo@payloadcms.com\u003E',
+        emailFrom: '"Fazenda Lermen" <contato@fazendalermen.com.br>',
         emailTo: '{{email}}',
-        message: {
-          root: {
-            type: 'root',
-            children: [
-              {
-                type: 'paragraph',
-                children: [
-                  {
-                    type: 'text',
-                    detail: 0,
-                    format: 0,
-                    mode: 'normal',
-                    style: '',
-                    text: 'Your contact form submission was successfully received.',
-                    version: 1,
-                  },
-                ],
-                direction: null,
-                format: '',
-                indent: 0,
-                textFormat: 0,
-                version: 1,
-              },
-            ],
-            direction: null,
-            format: '',
-            indent: 0,
-            version: 1,
-          },
-        },
-        subject: "You've received a new message.",
+        message: richText([
+          paragraph(
+            'Recebemos sua mensagem na Fazenda Lermen. Em breve entraremos em contato sobre sua solicitação.',
+          ),
+        ]),
+        subject: 'Recebemos sua mensagem — Fazenda Lermen',
       },
     ],
     fields: [
@@ -76,7 +27,7 @@ export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = ()
         name: 'full-name',
         blockName: 'full-name',
         blockType: 'text',
-        label: 'Full Name',
+        label: 'Nome completo',
         required: true,
         width: 100,
       },
@@ -84,15 +35,30 @@ export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = ()
         name: 'email',
         blockName: 'email',
         blockType: 'email',
-        label: 'Email',
+        label: 'E-mail',
         required: true,
-        width: 100,
+        width: 50,
       },
       {
         name: 'phone',
         blockName: 'phone',
-        blockType: 'number',
-        label: 'Phone',
+        blockType: 'text',
+        label: 'Telefone / WhatsApp',
+        required: false,
+        width: 50,
+      },
+      {
+        name: 'interest',
+        blockName: 'interest',
+        blockType: 'select',
+        label: 'Interesse principal',
+        options: [
+          { label: 'Carneiros Reprodutores Texel (Afixo REAL)', value: 'carneiros-texel' },
+          { label: 'Cordeiros Texel (Afixo REAL)', value: 'cordeiros-texel' },
+          { label: 'Bovinos Angus e Red Angus PO', value: 'bovinos-angus' },
+          { label: 'Cavalo Crioulo (Afixo GILAR)', value: 'cavalo-crioulo' },
+          { label: 'Visita à Fazenda / Outros Assuntos', value: 'visita' },
+        ],
         required: false,
         width: 100,
       },
@@ -100,14 +66,13 @@ export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = ()
         name: 'message',
         blockName: 'message',
         blockType: 'textarea',
-        label: 'Message',
+        label: 'Mensagem',
         required: true,
         width: 100,
       },
     ],
     redirect: undefined,
-    submitButtonLabel: 'Submit',
-    title: 'Contact Form',
-    updatedAt: '2023-01-12T21:47:41.374Z',
+    submitButtonLabel: 'Enviar mensagem',
+    title: 'Contato — Fazenda Lermen',
   }
 }

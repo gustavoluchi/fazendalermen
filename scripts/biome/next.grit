@@ -1,0 +1,35 @@
+language js
+
+or {
+  or {
+    `const $id = $_`,
+    `let $id = $_`,
+    `var $id = $_`
+  } where {
+    $id <: r"module",
+    register_diagnostic(span=$id, message="Next.js reserves the variable name module.")
+  },
+  or {
+    jsx_self_closing_element(name=$name, attributes=$attrs),
+    jsx_opening_element(name=$name, attributes=$attrs)
+  } as $tag where {
+    $name <: r"link",
+    $attrs <: contains ( jsx_attribute() as $rel where {
+      $rel <: r"rel *= *[\x22']stylesheet[\x22']"
+    }),
+    $attrs <: contains ( jsx_attribute() as $href where {
+      $href <: r"href *= *[\x22'].*[\x22']",
+      $href <: not r"href *= *.http.*"
+    }),
+    register_diagnostic(span=$tag, message="Import local stylesheets instead of linking them manually.", severity="warn")
+  },
+  `<$head>$...</$head>` as $container where {
+    $program <: contains `import $head from 'next/head'`,
+    $program <: contains `import $script from 'next/script'`,
+    $container <: contains (or {
+      jsx_self_closing_element(name=$script),
+      jsx_opening_element(name=$script)
+    } as $element),
+    register_diagnostic(span=$element, message="Move next/script outside next/head.")
+  }
+}

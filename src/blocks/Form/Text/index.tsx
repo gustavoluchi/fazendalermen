@@ -3,7 +3,7 @@ import type { FieldErrorsImpl, FieldValues, UseFormRegister } from 'react-hook-f
 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import React from 'react'
+import type React from 'react'
 
 import { Width } from '../Width'
 import { FormItem } from '@/components/forms/FormItem'
@@ -12,11 +12,7 @@ import { capitaliseFirstLetter } from '@/utilities/capitaliseFirstLetter'
 
 export const Text: React.FC<
   TextField & {
-    errors: Partial<
-      FieldErrorsImpl<{
-        [x: string]: any
-      }>
-    >
+    errors: Partial<FieldErrorsImpl<FieldValues>>
     register: UseFormRegister<FieldValues>
   }
 > = ({ name, defaultValue, errors, label, register, required: requiredFromProps, width }) => {

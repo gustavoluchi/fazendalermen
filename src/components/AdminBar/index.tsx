@@ -3,10 +3,10 @@
 import type { PayloadAdminBarProps } from '@payloadcms/admin-bar'
 
 import { cn } from '@/utilities/cn'
-import { useSelectedLayoutSegments } from 'next/navigation'
+import { usePathname, useSelectedLayoutSegments } from 'next/navigation'
 import { PayloadAdminBar } from '@payloadcms/admin-bar'
 import React, { useState } from 'react'
-import { User } from '@/payload-types'
+import type { User } from '@/payload-types'
 
 const collectionLabels = {
   pages: {
@@ -30,9 +30,11 @@ export const AdminBar: React.FC<{
 }> = (props) => {
   const { adminBarProps } = props || {}
   const segments = useSelectedLayoutSegments()
+  const pathname = usePathname()
+  const isHome = pathname === '/' || pathname === '/home'
   const [show, setShow] = useState(false)
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore - todo fix, not sure why this is erroring
+  // @ts-expect-error - todo fix, not sure why this is erroring
   const collection = collectionLabels?.[segments?.[1]] ? segments?.[1] : 'pages'
 
   const onAuthChange = React.useCallback((user: User) => {
@@ -43,12 +45,12 @@ export const AdminBar: React.FC<{
 
   return (
     <div
-      className={cn('py-2 bg-black text-white', {
+      className={cn('bg-black py-2 text-white', {
         block: show,
         hidden: !show,
       })}
     >
-      <div className="container">
+      <div className={isHome ? 'mx-[6%]' : 'container'}>
         <PayloadAdminBar
           {...adminBarProps}
           className="py-2 text-white"
@@ -60,15 +62,15 @@ export const AdminBar: React.FC<{
           cmsURL={process.env.NEXT_PUBLIC_SERVER_URL}
           collectionLabels={{
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore - todo fix, not sure why this is erroring
+            // @ts-expect-error - todo fix, not sure why this is erroring
             plural: collectionLabels[collection]?.plural || 'Pages',
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore - todo fix, not sure why this is erroring
+            // @ts-expect-error - todo fix, not sure why this is erroring
             singular: collectionLabels[collection]?.singular || 'Page',
           }}
           logo={<Title />}
           // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-ignore - todo fix, not sure why this is erroring
+          // @ts-expect-error - todo fix, not sure why this is erroring
           onAuthChange={onAuthChange}
           style={{
             backgroundColor: 'transparent',

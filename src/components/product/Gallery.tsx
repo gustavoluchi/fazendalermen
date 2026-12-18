@@ -1,14 +1,14 @@
 'use client'
 
-import type { Media as MediaType, Product } from '@/payload-types'
+import type { Product } from '@/payload-types'
 
 import { Media } from '@/components/Media'
 import { GridTileImage } from '@/components/Grid/tile'
 import { useSearchParams } from 'next/navigation'
 import React, { useEffect } from 'react'
 
-import { Carousel, CarouselApi, CarouselContent, CarouselItem } from '@/components/ui/carousel'
-import { DefaultDocumentIDType } from 'payload'
+import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from '@/components/ui/carousel'
+import type { DefaultDocumentIDType } from 'payload'
 
 type Props = {
   gallery: NonNullable<Product['gallery']>
@@ -49,7 +49,7 @@ export const Gallery: React.FC<Props> = ({ gallery }) => {
 
   return (
     <div>
-      <div className="relative w-full overflow-hidden mb-8">
+      <div className="relative mb-8 w-full overflow-hidden">
         <Media
           resource={gallery[current].image}
           className="w-full"
@@ -65,7 +65,7 @@ export const Gallery: React.FC<Props> = ({ gallery }) => {
             return (
               <CarouselItem
                 className="basis-1/5"
-                key={`${item.image.id}-${i}`}
+                key={item.id ?? item.image.id}
                 onClick={() => setCurrent(i)}
               >
                 <GridTileImage active={i === current} media={item.image} />

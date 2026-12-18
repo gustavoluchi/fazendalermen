@@ -1,11 +1,12 @@
 'use client'
-import React, { useCallback } from 'react'
+import type React from 'react'
+import { useCallback, useId } from 'react'
 import { useForm } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAddresses } from '@payloadcms/plugin-ecommerce/client/react'
 import { defaultCountries as supportedCountries } from '@payloadcms/plugin-ecommerce/client/react'
-import { Address, Config } from '@/payload-types'
+import type { Address, Config } from '@/payload-types'
 import {
   Select,
   SelectContent,
@@ -50,13 +51,17 @@ export const AddressForm: React.FC<Props> = ({
   callback,
   skipSubmission,
 }) => {
+  const fieldId = useId()
   const {
     register,
     handleSubmit,
     formState: { errors },
     setValue,
   } = useForm<AddressFormValues>({
-    defaultValues: initialData,
+    defaultValues: {
+      country: 'BR',
+      ...initialData,
+    },
   })
 
   const { createAddress, updateAddress } = useAddresses()
@@ -82,10 +87,10 @@ export const AddressForm: React.FC<Props> = ({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <div className="flex flex-col gap-4 mb-8">
-        <div className="flex flex-col md:flex-row gap-4">
+      <div className="mb-8 flex flex-col gap-4">
+        <div className="flex flex-col gap-4 md:flex-row">
           <FormItem className="shrink">
-            <Label htmlFor="title">Title</Label>
+            <Label htmlFor={`${fieldId}-title`}>Tratamento</Label>
 
             <Select
               {...register('title')}
@@ -94,8 +99,8 @@ export const AddressForm: React.FC<Props> = ({
               }}
               defaultValue={initialData?.title || ''}
             >
-              <SelectTrigger id="title">
-                <SelectValue placeholder="Title" />
+              <SelectTrigger id={`${fieldId}-title`}>
+                <SelectValue placeholder="Tratamento" />
               </SelectTrigger>
               <SelectContent>
                 {titles.map((title) => (
@@ -105,108 +110,114 @@ export const AddressForm: React.FC<Props> = ({
                 ))}
               </SelectContent>
             </Select>
-            {errors.title && <FormError message={errors.title.message} />}
+            {errors.title ? <FormError message={errors.title.message} /> : null}
           </FormItem>
 
           <FormItem>
-            <Label htmlFor="firstName">First name*</Label>
+            <Label htmlFor={`${fieldId}-firstName`}>Nome*</Label>
             <Input
-              id="firstName"
+              id={`${fieldId}-firstName`}
               autoComplete="given-name"
-              {...register('firstName', { required: 'First name is required.' })}
+              {...register('firstName', { required: 'O nome é obrigatório.' })}
             />
-            {errors.firstName && <FormError message={errors.firstName.message} />}
+            {errors.firstName ? <FormError message={errors.firstName.message} /> : null}
           </FormItem>
 
           <FormItem>
-            <Label htmlFor="lastName">Last name*</Label>
+            <Label htmlFor={`${fieldId}-lastName`}>Sobrenome*</Label>
             <Input
               autoComplete="family-name"
-              id="lastName"
-              {...register('lastName', { required: 'Last name is required.' })}
+              id={`${fieldId}-lastName`}
+              {...register('lastName', { required: 'O sobrenome é obrigatório.' })}
             />
-            {errors.lastName && <FormError message={errors.lastName.message} />}
+            {errors.lastName ? <FormError message={errors.lastName.message} /> : null}
           </FormItem>
         </div>
 
         <FormItem>
-          <Label htmlFor="phone">Phone</Label>
-          <Input type="tel" id="phone" autoComplete="mobile tel" {...register('phone')} />
-          {errors.phone && <FormError message={errors.phone.message} />}
+          <Label htmlFor={`${fieldId}-phone`}>Telefone</Label>
+          <Input type="tel" id={`${fieldId}-phone`} autoComplete="mobile tel" {...register('phone')} />
+          {errors.phone ? <FormError message={errors.phone.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="company">Company</Label>
-          <Input id="company" autoComplete="organization" {...register('company')} />
-          {errors.company && <FormError message={errors.company.message} />}
+          <Label htmlFor={`${fieldId}-company`}>Empresa</Label>
+          <Input id={`${fieldId}-company`} autoComplete="organization" {...register('company')} />
+          {errors.company ? <FormError message={errors.company.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="addressLine1">Address line 1*</Label>
+          <Label htmlFor={`${fieldId}-addressLine1`}>Endereço*</Label>
           <Input
-            id="addressLine1"
+            id={`${fieldId}-addressLine1`}
             autoComplete="address-line1"
-            {...register('addressLine1', { required: 'Address line 1 is required.' })}
+            {...register('addressLine1', { required: 'O endereço é obrigatório.' })}
           />
-          {errors.addressLine1 && <FormError message={errors.addressLine1.message} />}
+          {errors.addressLine1 ? <FormError message={errors.addressLine1.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="addressLine2">Address line 2</Label>
-          <Input id="addressLine2" autoComplete="address-line2" {...register('addressLine2')} />
-          {errors.addressLine2 && <FormError message={errors.addressLine2.message} />}
-        </FormItem>
-
-        <FormItem>
-          <Label htmlFor="city">City*</Label>
+          <Label htmlFor={`${fieldId}-addressLine2`}>Complemento / Bairro</Label>
           <Input
-            id="city"
+            id={`${fieldId}-addressLine2`}
+            autoComplete="address-line2"
+            {...register('addressLine2')}
+          />
+          {errors.addressLine2 ? <FormError message={errors.addressLine2.message} /> : null}
+        </FormItem>
+
+        <FormItem>
+          <Label htmlFor={`${fieldId}-city`}>Cidade*</Label>
+          <Input
+            id={`${fieldId}-city`}
             autoComplete="address-level2"
-            {...register('city', { required: 'City is required.' })}
+            {...register('city', { required: 'A cidade é obrigatória.' })}
           />
-          {errors.city && <FormError message={errors.city.message} />}
+          {errors.city ? <FormError message={errors.city.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="state">State</Label>
-          <Input id="state" autoComplete="address-level1" {...register('state')} />
-          {errors.state && <FormError message={errors.state.message} />}
+          <Label htmlFor={`${fieldId}-state`}>Estado</Label>
+          <Input id={`${fieldId}-state`} autoComplete="address-level1" {...register('state')} />
+          {errors.state ? <FormError message={errors.state.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="postalCode">Zip Code*</Label>
+          <Label htmlFor={`${fieldId}-postalCode`}>CEP*</Label>
           <Input
-            id="postalCode"
-            {...register('postalCode', { required: 'Postal code is required.' })}
+            id={`${fieldId}-postalCode`}
+            {...register('postalCode', { required: 'O CEP é obrigatório.' })}
           />
-          {errors.postalCode && <FormError message={errors.postalCode.message} />}
+          {errors.postalCode ? <FormError message={errors.postalCode.message} /> : null}
         </FormItem>
 
         <FormItem>
-          <Label htmlFor="country">Country*</Label>
+          <Label htmlFor={`${fieldId}-country`}>País*</Label>
 
           <Select
             {...register('country', {
-              required: 'Country is required.',
+              required: 'O país é obrigatório.',
             })}
             onValueChange={(value) => {
               setValue('country', value, { shouldValidate: true })
             }}
             required
-            defaultValue={initialData?.country || ''}
+            defaultValue={initialData?.country || 'BR'}
           >
-            <SelectTrigger id="country" className="w-full">
-              <SelectValue placeholder="Country" />
+            <SelectTrigger id={`${fieldId}-country`} className="w-full">
+              <SelectValue placeholder="País" />
             </SelectTrigger>
             <SelectContent>
               {supportedCountries.map((country) => {
                 const value = typeof country === 'string' ? country : country.value
                 const label =
-                  typeof country === 'string'
-                    ? country
-                    : typeof country.label === 'string'
-                      ? country.label
-                      : value
+                  value === 'BR'
+                    ? 'Brasil'
+                    : typeof country === 'string'
+                      ? country
+                      : typeof country.label === 'string'
+                        ? country.label
+                        : value
 
                 return (
                   <SelectItem key={value} value={value}>
@@ -216,11 +227,11 @@ export const AddressForm: React.FC<Props> = ({
               })}
             </SelectContent>
           </Select>
-          {errors.country && <FormError message={errors.country.message} />}
+          {errors.country ? <FormError message={errors.country.message} /> : null}
         </FormItem>
       </div>
 
-      <Button type="submit">Submit</Button>
+      <Button type="submit">Salvar</Button>
     </form>
   )
 }

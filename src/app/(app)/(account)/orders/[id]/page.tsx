@@ -30,6 +30,9 @@ export default async function Order({ params, searchParams }: PageProps) {
   const { id } = await params
   const { email = '', accessToken = '' } = await searchParams
 
+  if (!user && (typeof accessToken !== 'string' || !accessToken || typeof email !== 'string'))
+    notFound()
+
   let order: Order | null = null
 
   try {
@@ -38,7 +41,7 @@ export default async function Order({ params, searchParams }: PageProps) {
     } = await payload.find({
       collection: 'orders',
       user,
-      overrideAccess: !Boolean(user),
+      overrideAccess: !user,
       depth: 2,
       where: {
         and: [
@@ -78,6 +81,7 @@ export default async function Order({ params, searchParams }: PageProps) {
         currency: true,
         items: true,
         customerEmail: true,
+        buyerPhone: true,
         customer: true,
         status: true,
         createdAt: true,
@@ -88,15 +92,14 @@ export default async function Order({ params, searchParams }: PageProps) {
 
     const canAccessAsGuest =
       !user &&
-      email &&
       accessToken &&
       orderResult &&
-      orderResult.customerEmail &&
-      orderResult.customerEmail === email
+      (orderResult.customerEmail
+        ? orderResult.customerEmail === email
+        : !orderResult.customer && Boolean(orderResult.buyerPhone))
     const canAccessAsUser =
       user &&
-      orderResult &&
-      orderResult.customer &&
+      orderResult?.customer &&
       (typeof orderResult.customer === 'object'
         ? orderResult.customer.id
         : orderResult.customer) === user.id
@@ -114,13 +117,13 @@ export default async function Order({ params, searchParams }: PageProps) {
 
   return (
     <div className="">
-      <div className="flex gap-8 justify-between items-center mb-6">
+      <div className="mb-6 flex items-center justify-between gap-8">
         {user ? (
           <div className="flex gap-4">
             <Button asChild variant="ghost">
               <Link href="/orders">
                 <ChevronLeftIcon />
-                All orders
+                Todos os pedidos
               </Link>
             </Button>
           </div>
@@ -128,46 +131,46 @@ export default async function Order({ params, searchParams }: PageProps) {
           <div></div>
         )}
 
-        <h1 className="text-sm uppercase font-mono px-2 bg-primary/10 rounded tracking-[0.07em]">
-          <span className="">{`Order #${order.id}`}</span>
+        <h1 className="bg-primary/10 rounded px-2 font-mono text-sm tracking-[0.07em] uppercase">
+          <span className="">{`Pedido #${order.id}`}</span>
         </h1>
       </div>
 
-      <div className="bg-card border rounded-lg px-6 py-4 flex flex-col gap-12">
+      <div className="bg-card flex flex-col gap-12 rounded-lg border px-6 py-4">
         <div className="flex flex-col gap-6 lg:flex-row lg:justify-between">
           <div className="">
-            <p className="font-mono uppercase text-primary/50 mb-1 text-sm">Order Date</p>
+            <p className="text-primary/50 mb-1 font-mono text-sm uppercase">Data do pedido</p>
             <p className="text-lg">
               <time dateTime={order.createdAt}>
-                {formatDateTime({ date: order.createdAt, format: 'MMMM dd, yyyy' })}
+                {formatDateTime({ date: order.createdAt, format: 'dd/MM/yyyy' })}
               </time>
             </p>
           </div>
 
           <div className="">
-            <p className="font-mono uppercase text-primary/50 mb-1 text-sm">Total</p>
-            {order.amount && <Price className="text-lg" amount={order.amount} />}
+            <p className="text-primary/50 mb-1 font-mono text-sm uppercase">Total</p>
+            {order.amount != null ? <Price className="text-lg" amount={order.amount} /> : null}
           </div>
 
-          {order.status && (
-            <div className="grow max-w-1/3">
-              <p className="font-mono uppercase text-primary/50 mb-1 text-sm">Status</p>
+          {order.status ? (
+            <div className="max-w-1/3 grow">
+              <p className="text-primary/50 mb-1 font-mono text-sm uppercase">Status</p>
               <OrderStatus className="text-sm" status={order.status} />
             </div>
-          )}
+          ) : null}
         </div>
 
-        {order.items && (
+        {order.items ? (
           <div>
-            <h2 className="font-mono text-primary/50 mb-4 uppercase text-sm">Items</h2>
+            <h2 className="text-primary/50 mb-4 font-mono text-sm uppercase">Itens</h2>
             <ul className="flex flex-col gap-6">
-              {order.items?.map((item, index) => {
+              {order.items?.map((item) => {
                 if (typeof item.product === 'string') {
                   return null
                 }
 
                 if (!item.product || typeof item.product !== 'object') {
-                  return <div key={index}>This item is no longer available.</div>
+                  return <div key={item.id}>Este item não está mais disponível.</div>
                 }
 
                 const variant =
@@ -185,11 +188,13 @@ export default async function Order({ params, searchParams }: PageProps) {
               })}
             </ul>
           </div>
-        )}
+        ) : null}
 
-        {order.shippingAddress && (
+        {order.shippingAddress && Object.values(order.shippingAddress).some(Boolean) && (
           <div>
-            <h2 className="font-mono text-primary/50 mb-4 uppercase text-sm">Shipping Address</h2>
+            <h2 className="text-primary/50 mb-4 font-mono text-sm uppercase">
+              Endereço de entrega
+            </h2>
 
             {/* @ts-expect-error - some kind of type hell */}
             <AddressItem address={order.shippingAddress} hideActions />
@@ -204,11 +209,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { id } = await params
 
   return {
-    description: `Order details for order ${id}.`,
+    description: `Detalhes do pedido ${id}.`,
     openGraph: mergeOpenGraph({
-      title: `Order ${id}`,
+      title: `Pedido #${id}`,
       url: `/orders/${id}`,
     }),
-    title: `Order ${id}`,
+    title: `Pedido #${id}`,
   }
 }
