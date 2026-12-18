@@ -4,31 +4,16 @@ import { heading, paragraph, richText } from './richText'
 
 type AboutPageArgs = {
   heroImage: Media
-  criouloImage: Media
-  agriculturaImage: Media
 }
 
 export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionSlug<'pages'> = ({
   heroImage,
-  criouloImage,
-  agriculturaImage,
 }) => {
   return {
     slug: 'a-fazenda',
     _status: 'published',
     hero: {
-      type: 'mediumImpact',
-      media: heroImage.id,
-      links: [
-        {
-          link: {
-            type: 'custom',
-            appearance: 'default',
-            label: 'Ver animais disponíveis',
-            url: '/loja',
-          },
-        },
-      ],
+      type: 'lowImpact',
       richText: richText([
         heading('h1', 'A Fazenda Lermen'),
         paragraph(
@@ -86,16 +71,6 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
         ],
       },
       {
-        blockType: 'mediaBlock',
-        blockName: 'Cavalo Crioulo Afixo GILAR',
-        media: criouloImage.id,
-      },
-      {
-        blockType: 'mediaBlock',
-        blockName: 'Lavouras de Arroz e Soja',
-        media: agriculturaImage.id,
-      },
-      {
         blockType: 'cta',
         blockName: 'CTA A Fazenda',
         links: [
@@ -105,14 +80,6 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
               appearance: 'default',
               label: 'Explorar a Loja',
               url: '/loja',
-            },
-          },
-          {
-            link: {
-              type: 'custom',
-              appearance: 'outline',
-              label: 'Falar com Renato Lermen',
-              url: '/contato',
             },
           },
         ],

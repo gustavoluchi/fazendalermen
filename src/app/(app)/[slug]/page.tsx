@@ -66,14 +66,24 @@ export default async function Page({ params }: Args) {
   const { hero, layout } = page
   if (slug === 'home' && hero.type === 'highImpact') return <FarmHome hero={hero} layout={layout} />
 
+  const isFarm = slug === 'a-fazenda'
+  const blocks = layout
+    .filter((block) => !(slug === 'contato' && block.blockType === 'formBlock'))
+    .filter((block) => !(isFarm && block.blockType === 'mediaBlock'))
+    .map((block) => {
+      if (!isFarm || block.blockType !== 'cta') return block
+      return {
+        ...block,
+        links: block.links?.filter(({ link }) => link.label !== 'Falar com Renato Lermen'),
+      }
+    })
+
   return (
     <article className="pt-16 pb-24">
-      <RenderHero {...hero} />
-      {slug === 'a-fazenda' && <FarmGallery />}
+      <RenderHero {...hero} type={isFarm ? 'lowImpact' : hero.type} />
+      {isFarm && <FarmGallery />}
       {slug === 'contato' && <FarmContact />}
-      <RenderBlocks
-        blocks={slug === 'contato' ? layout.filter((block) => block.blockType !== 'formBlock') : layout}
-      />
+      <RenderBlocks blocks={blocks} />
     </article>
   )
 }

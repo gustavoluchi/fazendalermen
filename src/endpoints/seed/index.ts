@@ -371,11 +371,7 @@ export const seed = async ({
       collection: 'pages',
       depth: 0,
       context: { disableRevalidate: true },
-      data: aboutPageData({
-        heroImage,
-        criouloImage: tradicaoFamiliaImage,
-        agriculturaImage: agriculturaImage,
-      }),
+      data: aboutPageData({ heroImage }),
     }),
     payload.create({
       collection: 'pages',
