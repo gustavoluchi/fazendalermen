@@ -82,9 +82,6 @@ export function MobileMenu({ menu }: Props) {
                 <Link href="/orders">Pedidos</Link>
               </li>
               <li>
-                <Link href="/account/addresses">Endereços</Link>
-              </li>
-              <li>
                 <Link href="/account">Gerenciar conta</Link>
               </li>
               <li className="mt-6">

@@ -1,0 +1,240 @@
+diff --git a/dist/components/LoginView.js b/dist/components/LoginView.js
+index e327066b9b6d7f6783103c580f6d7e3d750672e9..e19ff28148d8742d7f26e4497c98a1089065597d 100644
+--- a/dist/components/LoginView.js
++++ b/dist/components/LoginView.js
+@@ -420,13 +420,13 @@ enableForgotPassword = 'auto', resetPasswordUrl, enablePassword = 'auto', enable
+             // be auto-bundled). If passkey isn't on the client, guide the integrator
+             // instead of throwing a cryptic "signIn.passkey is not a function".
+             if (typeof client?.signIn?.passkey !== 'function') {
+-                setError('Passkey sign-in requires a configured auth client. Pass an `authClient` built with passkeyClient() to LoginView.');
++                setError('O login com chave de acesso não está configurado.');
+                 setPasskeyLoading(false);
+                 return;
+             }
+             const result = await client.signIn.passkey();
+             if (result.error) {
+-                setError(result.error.message ?? 'Passkey authentication failed');
++                setError('Não foi possível entrar com chave de acesso.');
+                 setPasskeyLoading(false);
+                 return;
+             }
+@@ -441,9 +441,9 @@ enableForgotPassword = 'auto', resetPasswordUrl, enablePassword = 'auto', enable
+             }
+         } catch (err) {
+             if (err instanceof Error && err.name === 'NotAllowedError') {
+-                setError('Passkey authentication was cancelled or not allowed');
++                setError('O uso da chave de acesso foi cancelado ou negado.');
+             } else {
+-                setError(err instanceof Error ? err.message : 'Passkey authentication failed');
++                setError('Não foi possível entrar com chave de acesso.');
+             }
+             setPasskeyLoading(false);
+         }
+@@ -693,7 +693,7 @@ enableForgotPassword = 'auto', resetPasswordUrl, enablePassword = 'auto', enable
+         secondaryMethods.push({
+             key: 'passkey',
+             icon: '🔐',
+-            label: passkeyLoading ? 'Authenticating...' : 'Sign in with Passkey',
++            label: passkeyLoading ? 'Verificando chave de acesso...' : 'Entrar com chave de acesso',
+             onClick: handlePasskeySignIn,
+             busy: passkeyLoading
+         });
+diff --git a/dist/components/management/PasskeysManagementClient.js b/dist/components/management/PasskeysManagementClient.js
+index 3238628922dd9d6409a69188f7d0a4e3aed4f378..519c476c8f8a46a41443e91150f5c918bfe82c7c 100644
+--- a/dist/components/management/PasskeysManagementClient.js
++++ b/dist/components/management/PasskeysManagementClient.js
+@@ -54,12 +54,12 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+             const result = await client.passkey.listUserPasskeys();
+             if (!isActive()) return;
+             if (result.error) {
+-                setError(result.error.message ?? 'Failed to load passkeys');
++                setError('Não foi possível carregar as chaves de acesso.');
+             } else {
+                 setPasskeys(result.data ?? []);
+             }
+         } catch  {
+-            if (isActive()) setError('Failed to load passkeys');
++            if (isActive()) setError('Não foi possível carregar as chaves de acesso.');
+         } finally{
+             if (isActive()) setLoading(false);
+         }
+@@ -74,27 +74,27 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                 name: passkeyName || undefined
+             });
+             if (result.error) {
+-                setError(result.error.message ?? 'Failed to register passkey');
++                setError('Não foi possível cadastrar a chave de acesso.');
+             } else {
+-                setSuccess('Passkey registered successfully!');
++                setSuccess('Chave de acesso cadastrada com sucesso.');
+                 setShowRegisterForm(false);
+                 setPasskeyName('');
+                 fetchPasskeys();
+             }
+         } catch (err) {
+             if (err instanceof Error && err.name === 'NotAllowedError') {
+-                setError('Passkey registration was cancelled or not allowed');
++                setError('Cadastro da chave de acesso cancelado ou negado.');
+             } else if (err instanceof Error && err.name === 'InvalidStateError') {
+-                setError('This passkey is already registered');
++                setError('Esta chave de acesso já está cadastrada.');
+             } else {
+-                setError(err instanceof Error ? err.message : 'Failed to register passkey');
++                setError('Não foi possível cadastrar a chave de acesso.');
+             }
+         } finally{
+             setRegistering(false);
+         }
+     }
+     async function handleDelete(passkeyId) {
+-        if (!confirm('Are you sure you want to delete this passkey?')) {
++        if (!confirm('Deseja remover esta chave de acesso?')) {
+             return;
+         }
+         setDeleting(passkeyId);
+@@ -106,13 +106,13 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                 id: passkeyId
+             });
+             if (result.error) {
+-                setError(result.error.message ?? 'Failed to delete passkey');
++                setError('Não foi possível remover a chave de acesso.');
+             } else {
+                 setPasskeys((prev)=>prev.filter((p)=>p.id !== passkeyId));
+-                setSuccess('Passkey deleted successfully');
++                setSuccess('Chave de acesso removida.');
+             }
+         } catch  {
+-            setError('Failed to delete passkey');
++            setError('Não foi possível remover a chave de acesso.');
+         } finally{
+             setDeleting(null);
+         }
+@@ -146,14 +146,14 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                         style: {
+                             margin: 0
+                         },
+-                        children: "Passkeys provide secure, passwordless sign-in using your device's biometrics or security keys."
++                        children: "Use uma chave de acesso para entrar sem senha neste dispositivo."
+                     }),
+                     !showRegisterForm && /*#__PURE__*/ _jsx(Button, {
+                         buttonStyle: "secondary",
+                         size: "small",
+                         icon: /*#__PURE__*/ _jsx(PlusIcon, {}),
+                         onClick: ()=>setShowRegisterForm(true),
+-                        children: "Add Passkey"
++                        children: "Adicionar chave de acesso"
+                     })
+                 ]
+             }),
+@@ -173,7 +173,7 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                                     marginBottom: 'calc(var(--base) * 0.5)',
+                                     display: 'block'
+                                 },
+-                                children: "Name (optional)"
++                                children: "Nome (opcional)"
+                             }),
+                             /*#__PURE__*/ _jsx("input", {
+                                 type: "text",
+@@ -185,7 +185,7 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                                         handleRegister();
+                                     }
+                                 },
+-                                placeholder: "e.g., MacBook Pro, iPhone",
++                                placeholder: "Ex.: MacBook Pro, iPhone",
+                                 style: {
+                                     width: '100%',
+                                     padding: 'var(--base)',
+@@ -202,7 +202,7 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                                 style: {
+                                     marginTop: 'calc(var(--base) * 0.25)'
+                                 },
+-                                children: "Your browser will prompt you to use your device's biometrics or security key."
++                                children: "Siga as instruções do navegador para cadastrar sua chave de acesso."
+                             })
+                         ]
+                     }),
+@@ -217,13 +217,13 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                                 size: "small",
+                                 onClick: handleRegister,
+                                 disabled: registering,
+-                                children: registering ? 'Registering...' : 'Register Passkey'
++                                children: registering ? 'Cadastrando...' : 'Cadastrar chave de acesso'
+                             }),
+                             /*#__PURE__*/ _jsx(Button, {
+                                 buttonStyle: "secondary",
+                                 size: "small",
+                                 onClick: ()=>setShowRegisterForm(false),
+-                                children: "Cancel"
++                                children: "Cancelar"
+                             })
+                         ]
+                     })
+@@ -231,10 +231,10 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+             }),
+             loading ? /*#__PURE__*/ _jsx("p", {
+                 className: "field-description",
+-                children: "Loading passkeys..."
++                children: "Carregando chaves de acesso..."
+             }) : passkeys.length === 0 ? /*#__PURE__*/ _jsx("p", {
+                 className: "field-description",
+-                children: "No passkeys registered."
++                children: "Nenhuma chave de acesso cadastrada."
+             }) : /*#__PURE__*/ _jsx("div", {
+                 style: {
+                     border: '1px solid var(--theme-border-color)',
+@@ -257,7 +257,7 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                                             color: 'var(--theme-text)',
+                                             fontWeight: 500
+                                         },
+-                                        children: pk.name || 'Passkey'
++                                        children: pk.name?.replace(/^(?:Passkey|Key)(?=$| \d{2}\/\d{2}\/\d{4}$)/i, 'Chave de acesso') || 'Chave de acesso sem nome'
+                                     }),
+                                     /*#__PURE__*/ _jsxs("p", {
+                                         className: "field-description",
+@@ -265,9 +265,9 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                                             margin: 'calc(var(--base) * 0.25) 0 0 0'
+                                         },
+                                         children: [
+-                                            "Created: ",
++                                            "Criada em: ",
+                                             formatDate(pk.createdAt),
+-                                            pk.lastUsedAt && ` | Last used: ${formatDate(pk.lastUsedAt)}`
++                                            pk.lastUsedAt && ` | Último uso: ${formatDate(pk.lastUsedAt)}`
+                                         ]
+                                     })
+                                 ]
+@@ -278,7 +278,7 @@ import { useAuthClientBaseURL } from '../useAuthMountPath.js';
+                                 icon: /*#__PURE__*/ _jsx(XIcon, {}),
+                                 onClick: ()=>handleDelete(pk.id),
+                                 disabled: deleting === pk.id,
+-                                children: deleting === pk.id ? 'Deleting...' : 'Delete'
++                                children: deleting === pk.id ? 'Removendo...' : 'Remover'
+                             })
+                         ]
+                     }, pk.id))
+diff --git a/dist/components/management/fields/PasskeysField.js b/dist/components/management/fields/PasskeysField.js
+index a02f32940e134921d9aae498db4cdf1da1e11334..7e0e2d2381e53b1ba0ee4c68d90291786c32e12a 100644
+--- a/dist/components/management/fields/PasskeysField.js
++++ b/dist/components/management/fields/PasskeysField.js
+@@ -23,7 +23,7 @@ import { PasskeysManagementClient } from '../PasskeysManagementClient.js';
+             className: "field-type",
+             children: /*#__PURE__*/ _jsx("p", {
+                 className: "field-description",
+-                children: "Passkeys can only be managed by the account owner."
++                children: "Somente o titular da conta pode gerenciar as chaves de acesso."
+             })
+         });
+     }
+diff --git a/dist/plugin/index.js b/dist/plugin/index.js
+index 406871b51db7fa10113252bd49d1e6b05efaf841..572401763dbcd147e3e9fb775153f1c06211c8e3 100644
+--- a/dist/plugin/index.js
++++ b/dist/plugin/index.js
+@@ -454,7 +454,7 @@ let apiKeyPermissionsConfig = undefined;
+         securityFields.push({
+             type: 'ui',
+             name: 'passkeysManagement',
+-            label: 'Passkeys',
++            label: 'Chaves de acesso',
+             admin: {
+                 components: {
+                     Field: '@delmaredigital/payload-better-auth/components/passkey#PasskeysField'

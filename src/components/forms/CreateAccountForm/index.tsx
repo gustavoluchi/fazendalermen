@@ -1,5 +1,11 @@
 'use client'
 
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { getSafeRedirect } from 'payload/shared'
+import type React from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { FormError } from '@/components/forms/FormError'
 import { FormItem } from '@/components/forms/FormItem'
 import { Message } from '@/components/Message'
@@ -8,14 +14,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { trackSignUp } from '@/lib/analytics'
 import { useAuth } from '@/providers/Auth'
-import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { getSafeRedirect } from 'payload/shared'
-import type React from 'react'
-import { useCallback, useId, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
 
 type FormData = {
+  name: string
   email: string
   password: string
   passwordConfirm: string
@@ -55,7 +56,9 @@ export const CreateAccountForm: React.FC = () => {
         router.push(redirect)
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : 'Ocorreu um erro ao criar sua conta. Tente novamente.',
+          err instanceof Error
+            ? err.message
+            : 'Ocorreu um erro ao criar sua conta. Tente novamente.',
         )
       } finally {
         setLoading(false)
@@ -76,6 +79,22 @@ export const CreateAccountForm: React.FC = () => {
       <Message error={error} />
 
       <div className="mb-8 flex flex-col gap-8">
+        <FormItem>
+          <Label htmlFor={`${fieldId}-name`} className="mb-2">
+            Nome
+          </Label>
+          <Input
+            id={`${fieldId}-name`}
+            autoComplete="name"
+            aria-required="true"
+            {...register('name', {
+              required: 'O nome é obrigatório.',
+              setValueAs: (value: string) => value.trim(),
+            })}
+          />
+          {errors.name ? <FormError message={errors.name.message} /> : null}
+        </FormItem>
+
         <FormItem>
           <Label htmlFor={`${fieldId}-email`} className="mb-2">
             Endereço de e-mail

@@ -1,5 +1,10 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
+import type React from 'react'
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
 import { FormError } from '@/components/forms/FormError'
 import { FormItem } from '@/components/forms/FormItem'
 import { Button } from '@/components/ui/button'
@@ -8,11 +13,6 @@ import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth/client'
 import type { User } from '@/payload-types'
 import { useAuth } from '@/providers/Auth'
-import { useRouter } from 'next/navigation'
-import type React from 'react'
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { toast } from 'sonner'
 
 type FormData = {
   currentPassword: string
@@ -121,16 +121,16 @@ export const AccountForm: React.FC = () => {
     setPasskeyBusy(true)
     try {
       const res = await authClient.passkey.addPasskey({
-        name: `Passkey ${new Date().toLocaleDateString('pt-BR')}`,
+        name: `Chave de acesso ${new Date().toLocaleDateString('pt-BR')}`,
       })
       if (res?.error) {
-        toast.error(res.error.message || 'Não foi possível cadastrar a Passkey.')
+        toast.error('Não foi possível cadastrar a chave de acesso.')
       } else {
-        toast.success('Passkey cadastrada com sucesso.')
+        toast.success('Chave de acesso cadastrada com sucesso.')
         await loadPasskeys()
       }
     } catch {
-      toast.error('Cadastro de Passkey cancelado ou indisponível neste navegador.')
+      toast.error('Cadastro de chave de acesso cancelado ou indisponível neste navegador.')
     } finally {
       setPasskeyBusy(false)
     }
@@ -142,9 +142,9 @@ export const AccountForm: React.FC = () => {
       try {
         const res = await authClient.passkey.deletePasskey({ id })
         if (res?.error) {
-          toast.error(res.error.message || 'Não foi possível remover a Passkey.')
+          toast.error('Não foi possível remover a chave de acesso.')
         } else {
-          toast.success('Passkey removida.')
+          toast.success('Chave de acesso removida.')
           await loadPasskeys()
         }
       } finally {
@@ -305,18 +305,13 @@ export const AccountForm: React.FC = () => {
       <div className="space-y-4 border-t pt-8">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg font-medium">Chaves de acesso (Passkeys)</h3>
+            <h3 className="text-lg font-medium">Chaves de acesso</h3>
             <p className="text-muted-foreground text-sm">
-              Entre sem senha usando biometria ou chave de segurança deste dispositivo.
+              Use uma chave de acesso para entrar sem senha neste dispositivo.
             </p>
           </div>
-          <Button
-            disabled={passkeyBusy}
-            onClick={handleAddPasskey}
-            type="button"
-            variant="outline"
-          >
-            {passkeyBusy ? 'Aguarde...' : 'Adicionar Passkey'}
+          <Button disabled={passkeyBusy} onClick={handleAddPasskey} type="button" variant="outline">
+            {passkeyBusy ? 'Aguarde...' : 'Adicionar chave de acesso'}
           </Button>
         </div>
 
@@ -324,7 +319,12 @@ export const AccountForm: React.FC = () => {
           <ul className="divide-y rounded-md border">
             {passkeys.map((item) => (
               <li key={item.id} className="flex items-center justify-between px-4 py-3 text-sm">
-                <span>{item.name || 'Passkey sem nome'}</span>
+                <span>
+                  {item.name?.replace(
+                    /^(?:Passkey|Key)(?=$| \d{2}\/\d{2}\/\d{4}$)/i,
+                    'Chave de acesso',
+                  ) || 'Chave de acesso sem nome'}
+                </span>
                 <Button
                   disabled={passkeyBusy}
                   onClick={() => handleDeletePasskey(item.id)}

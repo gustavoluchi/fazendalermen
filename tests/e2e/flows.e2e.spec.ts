@@ -81,14 +81,29 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await page.locator('input[name="email"]').fill(email)
     await page.locator('input[name="password"]').fill(password)
     await page.locator('input[name="passwordConfirm"]').fill(password)
-    await page.getByRole('button', { name: 'Criar conta' }).click()
+    const submit = page.getByRole('button', { name: 'Criar conta' })
+    const nameInput = page.getByLabel('Nome', { exact: true })
+    await submit.click()
+    await expect(page.getByText('O nome é obrigatório.')).toBeVisible()
+    await nameInput.fill('   ')
+    await submit.click()
+    await expect(nameInput).toBeFocused()
+    await nameInput.fill('  Ana Lermen  ')
+    await submit.click()
 
     await page.waitForURL(/\/account/)
-    await expect(page.getByText('Chaves de acesso (Passkeys)')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Chaves de acesso' })).toBeVisible()
+
+    await expect(nameInput).toHaveValue('Ana Lermen')
+    await page.getByRole('link', { name: 'Pedidos', exact: true }).click()
+    await expect(page).toHaveURL(/\/orders$/)
+    await page.reload()
+    await page.getByRole('link', { name: 'Configurações da conta' }).click()
+    await expect(nameInput).toHaveValue('Ana Lermen')
 
     // Update profile name
-    const nameInput = page.locator('input[name="name"]')
     await nameInput.fill('Cliente E2E Fazenda')
+    await expect(nameInput).toHaveValue('Cliente E2E Fazenda')
     await page.getByRole('button', { name: 'Atualizar conta' }).click()
     await expect(page.getByText('Conta atualizada com sucesso.')).toBeVisible()
 
@@ -98,7 +113,7 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
 
     // Login again and verify Passkey option is present
     await page.goto('/login')
-    await expect(page.getByRole('button', { name: 'Entrar com Passkey' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Entrar com chave de acesso' })).toBeVisible()
 
     await page.locator('input[name="email"]').fill(email)
     await page.locator('input[name="password"]').fill(password)
@@ -106,6 +121,18 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
 
     await page.waitForURL(/\/account/)
     await expect(page.locator('input[name="name"]')).toHaveValue('Cliente E2E Fazenda')
+
+    await expect(page.getByRole('link', { name: 'Configurações da conta' })).toBeVisible()
+    const addresses = page.getByRole('link', { name: 'Endereços' })
+    await expect(addresses).toHaveCount(0)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Abrir menu' }).click()
+    await expect(page.getByRole('link', { name: 'Gerenciar conta' })).toBeVisible()
+    await expect(addresses).toHaveCount(0)
+
+    await page.goto('/account/addresses')
+    await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
   })
 
   test('add product to cart, persist across reload, and remove item', async ({ page }) => {
@@ -137,7 +164,9 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await expect(persistedDialog.getByText('Seu carrinho está vazio.')).toBeVisible()
   })
 
-  test('MCP OAuth consent redirects unauthenticated user and blocks non-admin', async ({ page }) => {
+  test('MCP OAuth consent redirects unauthenticated user and blocks non-admin', async ({
+    page,
+  }) => {
     const email = `e2e-nonadmin-${Date.now()}@fazendalermen.test`
     const password = 'TestPassword123!'
     createdUserEmails.push(email)
@@ -148,6 +177,7 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
 
     // Create a standard customer account and revisit /consent with admin MCP scope
     await page.goto('/create-account')
+    await page.getByLabel('Nome', { exact: true }).fill('Cliente OAuth')
     await page.locator('input[name="email"]').fill(email)
     await page.locator('input[name="password"]').fill(password)
     await page.locator('input[name="passwordConfirm"]').fill(password)

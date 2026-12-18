@@ -1,5 +1,10 @@
 'use client'
 
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { getSafeRedirect } from 'payload/shared'
+import React, { useCallback, useId } from 'react'
+import { useForm } from 'react-hook-form'
 import { FormError } from '@/components/forms/FormError'
 import { FormItem } from '@/components/forms/FormItem'
 import { Message } from '@/components/Message'
@@ -8,11 +13,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { trackLogin } from '@/lib/analytics'
 import { useAuth } from '@/providers/Auth'
-import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { getSafeRedirect } from 'payload/shared'
-import React, { useCallback, useId } from 'react'
-import { useForm } from 'react-hook-form'
 
 type FormData = {
   email: string
@@ -60,7 +60,9 @@ export const LoginForm: React.FC = () => {
       trackLogin('passkey')
       router.push(redirectTo)
     } catch (_) {
-      setError('Não foi possível autenticar com Passkey. Tente novamente ou use e-mail e senha.')
+      setError(
+        'Não foi possível entrar com chave de acesso. Tente novamente ou use e-mail e senha.',
+      )
     } finally {
       setPasskeyLoading(false)
     }
@@ -123,7 +125,7 @@ export const LoginForm: React.FC = () => {
           type="button"
           variant="secondary"
         >
-          {passkeyLoading ? 'Verificando Passkey...' : 'Entrar com Passkey'}
+          {passkeyLoading ? 'Verificando chave de acesso...' : 'Entrar com chave de acesso'}
         </Button>
       </div>
     </form>

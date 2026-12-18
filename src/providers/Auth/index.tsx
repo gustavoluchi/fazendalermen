@@ -1,10 +1,9 @@
 'use client'
 
-import { authClient } from '@/lib/auth/client'
-import type { User } from '@/payload-types'
-
 import type React from 'react'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { authClient } from '@/lib/auth/client'
+import type { User } from '@/payload-types'
 
 type ResetPassword = (args: {
   password: string
@@ -16,7 +15,7 @@ type ForgotPassword = (args: { email: string }) => Promise<void>
 
 type Create = (args: {
   email: string
-  name?: string
+  name: string
   password: string
   passwordConfirm: string
 }) => Promise<User>
@@ -70,7 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (args) => {
       const { error } = await authClient.signUp.email({
         email: args.email,
-        name: args.name?.trim() || args.email.split('@')[0] || 'Cliente',
+        name: args.name.trim(),
         password: args.password,
       })
 
@@ -110,7 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loginWithPasskey = useCallback<LoginWithPasskey>(async () => {
     const result = await authClient.signIn.passkey()
     if (result?.error) {
-      throw new Error(result.error.message || 'Não foi possível entrar com Passkey.')
+      throw new Error('Não foi possível entrar com chave de acesso.')
     }
 
     const meUser = await syncUser()

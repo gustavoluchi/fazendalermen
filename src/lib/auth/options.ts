@@ -1,4 +1,5 @@
 import type { BetterAuthOptions } from 'better-auth'
+import { APIError } from 'better-auth/api'
 import { jwt } from 'better-auth/plugins'
 import { passkey } from '@better-auth/passkey'
 import { mcp } from '@better-auth/mcp'
@@ -39,6 +40,17 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
           type: 'string[]',
           defaultValue: ['customer'],
           input: false,
+        },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            const name = user.name?.trim()
+            if (!name) throw new APIError('BAD_REQUEST', { message: 'O nome é obrigatório.' })
+            return { data: { ...user, name } }
+          },
         },
       },
     },
