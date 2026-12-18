@@ -1,17 +1,15 @@
+import { GoogleAnalytics } from '@next/third-parties/google'
+import { GeistMono } from 'geist/font/mono'
+import { GeistSans } from 'geist/font/sans'
 import type { ReactNode } from 'react'
-
+import { AdminBar } from '@/components/AdminBar'
 import { CookieConsentBanner } from '@/components/analytics/CookieConsentBanner'
 import { InitConsent } from '@/components/analytics/InitConsent'
-import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { GA_MEASUREMENT_ID } from '@/lib/analytics'
-import { GoogleAnalytics } from '@next/third-parties/google'
 import { Providers } from '@/providers'
-import { InitTheme } from '@/providers/Theme/InitTheme'
-import { GeistSans } from 'geist/font/sans'
-import { GeistMono } from 'geist/font/mono'
 import './globals.css'
 
 // Storefront requests depend on current Payload data and checkout query parameters.
@@ -57,11 +55,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html
       className={[GeistSans.variable, GeistMono.variable].filter(Boolean).join(' ')}
+      data-theme="light"
       lang="pt-BR"
       suppressHydrationWarning
     >
       <head>
-        <InitTheme />
         <InitConsent />
         <link href="/favicon.ico" rel="icon" sizes="32x32" />
       </head>

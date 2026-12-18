@@ -1,12 +1,10 @@
-import { FarmContact } from '@/components/FarmContact'
-import type { Footer } from '@/payload-types'
-
-import { FooterMenu } from '@/components/Footer/menu'
-import { ThemeSelector } from '@/providers/Theme/ThemeSelector'
-import { getCachedGlobal } from '@/utilities/getGlobals'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { FarmContact } from '@/components/FarmContact'
+import { FooterMenu } from '@/components/Footer/menu'
 import { LogoIcon } from '@/components/icons/logo'
+import type { Footer } from '@/payload-types'
+import { getCachedGlobal } from '@/utilities/getGlobals'
 
 const { COMPANY_NAME, SITE_NAME } = process.env
 
@@ -48,9 +46,6 @@ export async function Footer() {
           >
             <FooterMenu menu={menu} />
           </Suspense>
-          <div className="flex flex-col items-end gap-4 md:ml-auto">
-            <ThemeSelector />
-          </div>
         </div>
       </div>
       <div className="border-border border-t py-6 text-sm">
