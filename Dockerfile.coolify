@@ -4,6 +4,7 @@ WORKDIR /app
 SHELL ["/usr/bin/taskset", "-c", "0", "/usr/bin/nice", "-n", "15", "/bin/sh", "-c"]
 RUN npm install -g pnpm@10.34.10 --no-audit --no-fund
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches/ ./patches/
 RUN pnpm install --frozen-lockfile
 COPY --chown=node:node . .
 RUN mkdir -p public/media && chown node:node /app public/media
