@@ -15,7 +15,7 @@ import { notFound } from 'next/navigation'
 
 export async function generateStaticParams() {
   // Dev runs this in separate workers, each initializing another Payload pool and schema sync.
-  if (process.env.NODE_ENV === 'development') return []
+  if (process.env.NODE_ENV === 'development' || process.env.SKIP_STATIC_PAGES === '1') return []
 
   const payload = await getPayload({ config: configPromise })
   const pages = await payload.find({
