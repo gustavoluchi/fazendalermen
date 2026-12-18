@@ -23,7 +23,7 @@ describe('Mensagem de compra pelo WhatsApp', () => {
   it('mostra preços por lote, subtotais e total em reais', () => {
     const lines = [lot, { title: 'Angus', quantity: 1, unitPrice: 1850050 }]
     const message = orderMessage(123, 'José', lines, 2930050, at('10:00'))
-    expect(message).toContain('Frete por conta do comprador.')
+    expect(message).not.toContain('Frete por conta do comprador.')
     expect(message).toContain('pedido #123')
     expect(message).toContain('2× Texel (Lote 5 Cabeças) — R$ 5.400,00 cada = R$ 10.800,00')
     expect(message).toContain('1× Angus — R$ 18.500,50')
@@ -39,7 +39,7 @@ describe('Mensagem de compra pelo WhatsApp', () => {
       at('15:00'),
     )
     expect(text).toContain('Boa tarde! Me chamo José')
-    expect(text).toContain('Frete por conta do comprador.')
+    expect(text).not.toContain('Frete por conta do comprador.')
     expect(text).toContain('pedido #123')
     expect(text).toContain('R$ 10.800,00')
     expect((`${whatsappUrl}?text=${encodeURIComponent(text)}`).length).toBeLessThanOrEqual(2000)

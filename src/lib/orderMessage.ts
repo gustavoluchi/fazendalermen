@@ -15,7 +15,7 @@ export function orderMessage(
   const hour = (createdAt.getUTCHours() + 24 - 3) % 24
   const greeting = hour < 6 || hour >= 18 ? 'Boa noite' : hour < 12 ? 'Bom dia' : 'Boa tarde'
   const intro = `${greeting}! Me chamo ${name}, vim pelo site fazendalermen.com.br`
-  const total = `Total do pedido — ${money(amount)}\nFrete por conta do comprador.`
+  const total = `Total do pedido — ${money(amount)}`
   const lines = products.map(({ title, quantity, unitPrice }) => {
     const price = money(unitPrice)
     const subtotal = quantity > 1 ? ` cada = ${money(quantity * unitPrice)}` : ''
