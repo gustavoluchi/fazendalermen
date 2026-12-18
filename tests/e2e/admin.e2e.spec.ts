@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { login } from '../helpers/login'
-import { seedTestUser, cleanupTestUser, testUser } from '../helpers/seedUser'
+import { cleanupTestUser, seedTestUser, testUser } from '../helpers/seedUser'
 
 test.describe('Admin Panel', () => {
   test.beforeAll(async () => {
@@ -11,7 +11,61 @@ test.describe('Admin Panel', () => {
     await cleanupTestUser()
   })
 
-  test('can login and navigate dashboard, list view, and edit view', async ({ page }) => {
+  test('renders /admin/login in Portuguese and toggles forgot password', async ({ page }) => {
+    await page.goto('http://localhost:3000/admin/login')
+
+    await expect(
+      page.getByRole('heading', { name: 'Fazenda Lermen — Administração' }),
+    ).toBeVisible()
+    await expect(page.getByLabel('E-mail')).toBeVisible()
+    await expect(page.getByLabel('Senha')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Esqueci minha senha' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Entrar com chave de acesso/i })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Esqueci minha senha' }).click()
+    await expect(page.getByRole('heading', { name: 'Redefinir senha' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Enviar link de redefinição' })).toBeVisible()
+
+    await page.getByRole('button', { name: /Voltar para o login/i }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Fazenda Lermen — Administração' }),
+    ).toBeVisible()
+  })
+
+  test('passkey button calls generate-authenticate-options and never hits /api/auth/sign-in/passkey', async ({
+    page,
+  }) => {
+    const requestedUrls: string[] = []
+    page.on('request', (req) => {
+      requestedUrls.push(req.url())
+    })
+
+    await page.addInitScript(() => {
+      if (navigator.credentials) {
+        navigator.credentials.get = () =>
+          Promise.reject(new DOMException('Cancelled', 'NotAllowedError'))
+      }
+    })
+
+    await page.goto('http://localhost:3000/admin/login')
+
+    const optionsResponsePromise = page.waitForResponse((res) =>
+      res.url().includes('/api/auth/passkey/generate-authenticate-options'),
+    )
+    await page.getByRole('button', { name: /Entrar com chave de acesso/i }).click()
+    const optionsResponse = await optionsResponsePromise
+
+    expect(optionsResponse.status()).toBe(200)
+    expect(requestedUrls.some((url) => url.includes('/api/auth/sign-in/passkey'))).toBe(false)
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'O uso da chave de acesso foi cancelado ou negado.' }),
+    ).toBeVisible()
+  })
+
+  test('can login and navigate translated dashboard, list view, and edit view', async ({
+    page,
+  }) => {
     await login({ page, user: testUser })
 
     await expect(page).toHaveURL('http://localhost:3000/admin')
@@ -20,9 +74,17 @@ test.describe('Admin Panel', () => {
     })
     await expect(dashboardArtifact).toBeVisible()
 
+    await expect(page.getByText('Conteúdo').first()).toBeVisible()
+    await expect(page.getByText('Loja').first()).toBeVisible()
+    await expect(page.getByText('Usuários').first()).toBeVisible()
+    await expect(page.getByText('Autenticação').first()).toBeVisible()
+    await expect(page.getByText('Cabeçalho').first()).toBeVisible()
+    await expect(page.getByText('Rodapé').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible()
+
     await page.goto('http://localhost:3000/admin/collections/users')
     await expect(page).toHaveURL('http://localhost:3000/admin/collections/users')
-    const listViewArtifact = page.getByRole('heading', { level: 1, name: 'Users' })
+    const listViewArtifact = page.getByRole('heading', { level: 1, name: 'Usuários' })
     await expect(listViewArtifact).toBeVisible()
 
     await page.goto('http://localhost:3000/admin/collections/users/create')

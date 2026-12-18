@@ -453,7 +453,7 @@ export interface CallToActionBlock {
           url?: string | null;
           label: string;
           /**
-           * Choose how the link should be rendered.
+           * Escolha como o link deve ser exibido.
            */
           appearance?: ('default' | 'outline') | null;
         };
@@ -501,7 +501,7 @@ export interface Page {
             url?: string | null;
             label: string;
             /**
-             * Choose how the link should be rendered.
+             * Escolha como o link deve ser exibido.
              */
             appearance?: ('default' | 'outline') | null;
           };
@@ -571,7 +571,7 @@ export interface ContentBlock {
           url?: string | null;
           label: string;
           /**
-           * Choose how the link should be rendered.
+           * Escolha como o link deve ser exibido.
            */
           appearance?: ('default' | 'outline') | null;
         };
@@ -1046,7 +1046,7 @@ export interface Address {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (session)
+ * Gerado automaticamente pelo esquema de autenticação (session)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sessions".
@@ -1062,7 +1062,7 @@ export interface Session {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (account)
+ * Gerado automaticamente pelo esquema de autenticação (account)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "accounts".
@@ -1083,7 +1083,7 @@ export interface Account {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (verification)
+ * Gerado automaticamente pelo esquema de autenticação (verification)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "verifications".
@@ -1097,7 +1097,7 @@ export interface Verification {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (passkey)
+ * Gerado automaticamente pelo esquema de autenticação (passkey)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "passkeys".
@@ -1117,7 +1117,7 @@ export interface Passkey {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (jwks)
+ * Gerado automaticamente pelo esquema de autenticação (jwks)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "jwks".
@@ -1133,7 +1133,7 @@ export interface Jwk {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (oauthClient)
+ * Gerado automaticamente pelo esquema de autenticação (oauthClient)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "oauthClients".
@@ -1241,7 +1241,7 @@ export interface OauthClient {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (oauthResource)
+ * Gerado automaticamente pelo esquema de autenticação (oauthResource)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "oauthResources".
@@ -1288,7 +1288,7 @@ export interface OauthResource {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (oauthClientResource)
+ * Gerado automaticamente pelo esquema de autenticação (oauthClientResource)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "oauthClientResources".
@@ -1310,7 +1310,7 @@ export interface OauthClientResource {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (oauthRefreshToken)
+ * Gerado automaticamente pelo esquema de autenticação (oauthRefreshToken)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "oauthRefreshTokens".
@@ -1369,7 +1369,7 @@ export interface OauthRefreshToken {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (oauthAccessToken)
+ * Gerado automaticamente pelo esquema de autenticação (oauthAccessToken)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "oauthAccessTokens".
@@ -1425,7 +1425,7 @@ export interface OauthAccessToken {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (oauthConsent)
+ * Gerado automaticamente pelo esquema de autenticação (oauthConsent)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "oauthConsents".
@@ -1466,7 +1466,7 @@ export interface OauthConsent {
   createdAt: string;
 }
 /**
- * Auto-generated from Better Auth schema (oauthClientAssertion)
+ * Gerado automaticamente pelo esquema de autenticação (oauthClientAssertion)
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "oauthClientAssertions".

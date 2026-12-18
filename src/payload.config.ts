@@ -36,6 +36,30 @@ import { plugins } from './plugins'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const betterAuthCollectionLabels: Record<string, { singular: string; plural: string }> = {
+  session: { singular: 'Sessão', plural: 'Sessões' },
+  account: { singular: 'Conta vinculada', plural: 'Contas vinculadas' },
+  verification: { singular: 'Verificação', plural: 'Verificações' },
+  passkey: { singular: 'Chave de acesso', plural: 'Chaves de acesso' },
+  jwks: { singular: 'Chave JWKS', plural: 'Chaves JWKS' },
+  oauthClient: { singular: 'Cliente OAuth', plural: 'Clientes OAuth' },
+  oauthResource: { singular: 'Recurso OAuth', plural: 'Recursos OAuth' },
+  oauthClientResource: {
+    singular: 'Recurso de cliente OAuth',
+    plural: 'Recursos de cliente OAuth',
+  },
+  oauthRefreshToken: {
+    singular: 'Token de atualização OAuth',
+    plural: 'Tokens de atualização OAuth',
+  },
+  oauthAccessToken: { singular: 'Token de acesso OAuth', plural: 'Tokens de acesso OAuth' },
+  oauthConsent: { singular: 'Consentimento OAuth', plural: 'Consentimentos OAuth' },
+  oauthClientAssertion: {
+    singular: 'Asserção de cliente OAuth',
+    plural: 'Asserções de cliente OAuth',
+  },
+}
+
 export default buildConfig({
   admin: {
     components: {
@@ -107,10 +131,22 @@ export default buildConfig({
     betterAuthCollections({
       betterAuthOptions,
       skipCollections: ['user'],
+      adminGroup: 'Autenticação',
       roleField: 'roles',
       firstUserAdmin: {
         adminRole: 'admin',
         defaultRole: 'customer',
+      },
+      customizeCollection: (modelKey, collection) => {
+        const labels = betterAuthCollectionLabels[modelKey]
+        return {
+          ...collection,
+          ...(labels ? { labels } : {}),
+          admin: {
+            ...collection.admin,
+            description: `Gerado automaticamente pelo esquema de autenticação (${modelKey})`,
+          },
+        }
       },
     }),
     createBetterAuthPlugin({
@@ -128,6 +164,8 @@ export default buildConfig({
       admin: {
         betterAuthOptions,
         enableManagementUI: true,
+        loginViewComponent: '@/components/admin/AdminLoginView#AdminLoginView',
+        logoutButtonComponent: '@/components/admin/AdminLogoutButton#AdminLogoutButton',
         login: {
           title: 'Fazenda Lermen — Administração',
           requiredRole: 'admin',

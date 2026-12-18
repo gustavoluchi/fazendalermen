@@ -1,12 +1,11 @@
-import type { CollectionConfig } from 'payload'
-
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   FixedToolbarFeature,
   InlineToolbarFeature,
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import type { CollectionConfig } from 'payload'
 
 import { adminOnly } from '@/access/adminOnly'
 
@@ -15,7 +14,11 @@ const dirname = path.dirname(filename)
 
 export const Media: CollectionConfig = {
   admin: {
-    group: 'Content',
+    group: 'Conteúdo',
+  },
+  labels: {
+    singular: 'Mídia',
+    plural: 'Mídias',
   },
   slug: 'media',
   access: {
@@ -28,11 +31,13 @@ export const Media: CollectionConfig = {
     {
       name: 'alt',
       type: 'text',
+      label: 'Texto alternativo',
       required: true,
     },
     {
       name: 'caption',
       type: 'richText',
+      label: 'Legenda',
       editor: lexicalEditor({
         features: ({ rootFeatures }) => {
           return [...rootFeatures, FixedToolbarFeature(), InlineToolbarFeature()]

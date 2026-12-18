@@ -1,5 +1,5 @@
-import type { CollectionConfig } from 'payload'
 import { betterAuthStrategy } from '@delmaredigital/payload-better-auth'
+import type { CollectionConfig } from 'payload'
 
 import { adminOnly } from '@/access/adminOnly'
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
@@ -17,9 +17,13 @@ export const Users: CollectionConfig = {
     update: adminOrSelf,
   },
   admin: {
-    group: 'Users',
+    group: 'Usuários',
     defaultColumns: ['name', 'email', 'roles'],
     useAsTitle: 'name',
+  },
+  labels: {
+    singular: 'Usuário',
+    plural: 'Usuários',
   },
   auth: {
     disableLocalStrategy: true,
@@ -29,25 +33,30 @@ export const Users: CollectionConfig = {
     {
       name: 'email',
       type: 'email',
+      label: 'E-mail',
       required: true,
       unique: true,
     },
     {
       name: 'emailVerified',
       type: 'checkbox',
+      label: 'E-mail verificado',
       defaultValue: false,
     },
     {
       name: 'name',
       type: 'text',
+      label: 'Nome',
     },
     {
       name: 'image',
       type: 'text',
+      label: 'Foto',
     },
     {
       name: 'roles',
       type: 'select',
+      label: 'Perfis',
       access: {
         create: adminOnlyFieldAccess,
         read: adminOnlyFieldAccess,
@@ -57,11 +66,11 @@ export const Users: CollectionConfig = {
       hasMany: true,
       options: [
         {
-          label: 'admin',
+          label: 'Administrador',
           value: 'admin',
         },
         {
-          label: 'customer',
+          label: 'Cliente',
           value: 'customer',
         },
       ],
@@ -69,6 +78,7 @@ export const Users: CollectionConfig = {
     {
       name: 'orders',
       type: 'join',
+      label: 'Pedidos',
       collection: 'orders',
       on: 'customer',
       admin: {
@@ -79,6 +89,7 @@ export const Users: CollectionConfig = {
     {
       name: 'cart',
       type: 'join',
+      label: 'Carrinho',
       collection: 'carts',
       on: 'customer',
       admin: {
@@ -89,6 +100,7 @@ export const Users: CollectionConfig = {
     {
       name: 'addresses',
       type: 'join',
+      label: 'Endereços',
       collection: 'addresses',
       on: 'customer',
       admin: {
