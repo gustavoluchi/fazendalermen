@@ -1,0 +1,9 @@
+.git
+.env*
+node_modules
+.next
+secrets*
+public/media
+test-results
+test.env
+.pnpm-store

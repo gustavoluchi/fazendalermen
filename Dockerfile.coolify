@@ -1,0 +1,11 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+RUN npm install -g pnpm@10.34.10 --no-audit --no-fund
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm install --frozen-lockfile
+COPY --chown=node:node . .
+RUN mkdir -p public/media && chown node:node /app public/media
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+USER node
+EXPOSE 3000
+CMD ["sh","-ec","pnpm payload migrate && if [ ! -s .next/BUILD_ID ]; then pnpm build; fi; exec pnpm start"]

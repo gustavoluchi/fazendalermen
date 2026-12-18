@@ -57,12 +57,12 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
             </CMSLink>
           </div>
         </div>
-        <a href="#plantel" className="farm-scroll">
+        <a href={products.length ? "#plantel" : "#historia"} className="farm-scroll">
           Explorar <ArrowDown size={17} />
         </a>
       </section>
       {/* biome-ignore lint/correctness/useUniqueElementIds: Page-level anchor target for #plantel navigation and home.css */}
-      <section id="plantel">
+      <section id="plantel" hidden={!products.length}>
         <div className="farm-heading">
           <div>
             <p className="farm-kicker">Nosso plantel</p>
@@ -108,8 +108,9 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
           })}
         </div>
       </section>
+
       {photos[1] ? (
-        <section className="farm-story">
+        <section id="historia" className="farm-story">
           <Media resource={photos[1]} fill size="(max-width: 720px) 100vw, 50vw" />
           <div>
             <p className="farm-kicker">A fazenda</p>
