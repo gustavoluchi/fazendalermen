@@ -35,7 +35,7 @@ export const CarouselClient: React.FC<{ products: Product[] }> = ({ products }) 
             className="relative aspect-square h-[30vh] max-h-[275px] w-2/3 max-w-[475px] flex-none md:w-1/3"
             key={`${product.slug}-${copy}`}
           >
-            <Link className="relative size-full" href={`/products/${product.slug}`}>
+            <Link className="relative size-full" href={`/produtos/${product.slug}`}>
               <GridTileImage
                 label={{
                   amount: getOffers(product).low ?? 0,

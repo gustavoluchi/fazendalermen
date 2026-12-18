@@ -493,7 +493,7 @@ export const seed = async ({
             link: {
               type: 'custom',
               label: 'Loja',
-              url: '/shop',
+              url: '/loja',
             },
           },
           {
@@ -528,7 +528,7 @@ export const seed = async ({
             link: {
               type: 'custom',
               label: 'Loja',
-              url: '/shop',
+              url: '/loja',
             },
           },
           {

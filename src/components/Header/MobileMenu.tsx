@@ -79,14 +79,14 @@ export function MobileMenu({ menu }: Props) {
             <hr className="my-2" />
             <ul className="flex flex-col gap-2">
               <li>
-                <Link href="/orders">Pedidos</Link>
+                <Link href="/pedidos">Pedidos</Link>
               </li>
               <li>
-                <Link href="/account">Gerenciar conta</Link>
+                <Link href="/minha-conta">Gerenciar conta</Link>
               </li>
               <li className="mt-6">
                 <Button asChild variant="outline">
-                  <Link href="/logout">Sair</Link>
+                  <Link href="/sair">Sair</Link>
                 </Button>
               </li>
             </ul>
@@ -96,11 +96,11 @@ export function MobileMenu({ menu }: Props) {
             <h2 className="mb-4 text-xl">Minha conta</h2>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
               <Button asChild className="w-full sm:flex-1" variant="outline">
-                <Link href="/login">Entrar</Link>
+                <Link href="/entrar">Entrar</Link>
               </Button>
               <span className="text-muted-foreground text-center text-sm sm:text-base">ou</span>
               <Button asChild className="w-full sm:flex-1">
-                <Link href="/create-account">Criar conta</Link>
+                <Link href="/criar-conta">Criar conta</Link>
               </Button>
             </div>
           </div>

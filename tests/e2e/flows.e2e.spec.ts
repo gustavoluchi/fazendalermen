@@ -57,14 +57,18 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await page.goto('/')
     await expect(page).toHaveTitle(/Fazenda Lermen/i)
 
-    await page.goto('/shop')
-    await expect(page).toHaveURL(/\/shop/)
+    await expect(page.getByRole('heading', { name: 'Alguma dúvida?' })).toBeVisible()
+    await page.locator('.farm-nav').getByRole('link', { name: 'Loja' }).click()
+    await expect(page).toHaveURL(/\/loja/)
 
-    const productLink = page.locator(`a[href="/products/${TEST_PRODUCT_SLUG}"]`)
+    await page.goto('/shop?q=Texel')
+    await expect(page).toHaveURL(/\/loja\?q=Texel$/)
+
+    const productLink = page.locator(`a[href="/produtos/${TEST_PRODUCT_SLUG}"]`)
     await expect(productLink).toBeVisible()
     await productLink.click()
 
-    await expect(page).toHaveURL(new RegExp(`/products/${TEST_PRODUCT_SLUG}`))
+    await expect(page).toHaveURL(new RegExp(`/produtos/${TEST_PRODUCT_SLUG}`))
     await expect(page.getByRole('heading', { name: TEST_PRODUCT_TITLE })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Adicionar ao carrinho' })).toBeEnabled()
   })
@@ -75,7 +79,7 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     createdUserEmails.push(email)
 
     // Sign up
-    await page.goto('/create-account')
+    await page.goto('/criar-conta')
     await expect(page.getByRole('heading', { name: 'Criar conta' })).toBeVisible()
 
     await page.locator('input[name="email"]').fill(email)
@@ -91,12 +95,12 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await nameInput.fill('  Ana Lermen  ')
     await submit.click()
 
-    await page.waitForURL(/\/account/)
+    await page.waitForURL(/\/minha-conta/)
     await expect(page.getByRole('heading', { name: 'Chaves de acesso' })).toBeVisible()
 
     await expect(nameInput).toHaveValue('Ana Lermen')
     await page.getByRole('link', { name: 'Pedidos', exact: true }).click()
-    await expect(page).toHaveURL(/\/orders$/)
+    await expect(page).toHaveURL(/\/pedidos$/)
     await page.reload()
     await page.getByRole('link', { name: 'Configurações da conta' }).click()
     await expect(nameInput).toHaveValue('Ana Lermen')
@@ -108,18 +112,18 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await expect(page.getByText('Conta atualizada com sucesso.')).toBeVisible()
 
     // Logout
-    await page.goto('/logout')
+    await page.goto('/sair')
     await expect(page.getByRole('heading', { name: /saiu da sua conta/i })).toBeVisible()
 
     // Login again and verify Passkey option is present
-    await page.goto('/login')
+    await page.goto('/entrar')
     await expect(page.getByRole('button', { name: 'Entrar com chave de acesso' })).toBeVisible()
 
     await page.locator('input[name="email"]').fill(email)
     await page.locator('input[name="password"]').fill(password)
     await page.getByRole('button', { name: 'Continuar' }).click()
 
-    await page.waitForURL(/\/account/)
+    await page.waitForURL(/\/minha-conta/)
     await expect(page.locator('input[name="name"]')).toHaveValue('Cliente E2E Fazenda')
 
     await expect(page.getByRole('link', { name: 'Configurações da conta' })).toBeVisible()
@@ -131,12 +135,12 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await expect(page.getByRole('link', { name: 'Gerenciar conta' })).toBeVisible()
     await expect(addresses).toHaveCount(0)
 
-    await page.goto('/account/addresses')
+    await page.goto('/minha-conta/enderecos')
     await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
   })
 
   test('add product to cart, persist across reload, and remove item', async ({ page }) => {
-    await page.goto(`/products/${TEST_PRODUCT_SLUG}`)
+    await page.goto(`/produtos/${TEST_PRODUCT_SLUG}`)
 
     const addToCartButton = page.getByRole('button', { name: 'Adicionar ao carrinho' })
     await expect(addToCartButton).toBeEnabled()
@@ -171,20 +175,20 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     const password = 'TestPassword123!'
     createdUserEmails.push(email)
 
-    // Unauthenticated visit to /consent redirects to /login
-    await page.goto('/consent?client_id=muse-ai&scope=mcp:read')
-    await expect(page).toHaveURL(/\/login\?redirect=/)
+    // Unauthenticated visit to /consentimento redirects to /entrar
+    await page.goto('/consentimento?client_id=muse-ai&scope=mcp:read')
+    await expect(page).toHaveURL(/\/entrar\?redirect=/)
 
-    // Create a standard customer account and revisit /consent with admin MCP scope
-    await page.goto('/create-account')
+    // Create a standard customer account and revisit /consentimento with admin MCP scope
+    await page.goto('/criar-conta')
     await page.getByLabel('Nome', { exact: true }).fill('Cliente OAuth')
     await page.locator('input[name="email"]').fill(email)
     await page.locator('input[name="password"]').fill(password)
     await page.locator('input[name="passwordConfirm"]').fill(password)
     await page.getByRole('button', { name: 'Criar conta' }).click()
-    await page.waitForURL(/\/account/)
+    await page.waitForURL(/\/minha-conta/)
 
-    await page.goto('/consent?client_id=muse-ai&scope=mcp:read%20products:write')
+    await page.goto('/consentimento?client_id=muse-ai&scope=mcp:read%20products:write')
     await expect(page.getByRole('heading', { name: 'Autorizar conexão' })).toBeVisible()
     await expect(page.getByText(/Apenas contas com permissão de/i)).toBeVisible()
   })

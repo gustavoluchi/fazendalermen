@@ -2,7 +2,7 @@ import type { PreviewSearchParams } from '@/app/(app)/next/preview/route'
 import type { PayloadRequest, CollectionSlug } from 'payload'
 
 const collectionPrefixMap: Partial<Record<CollectionSlug, string>> = {
-  products: '/products',
+  products: '/produtos',
   pages: '',
 }
 

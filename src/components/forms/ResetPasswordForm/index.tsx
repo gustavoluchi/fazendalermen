@@ -69,7 +69,7 @@ export const ResetPasswordForm: React.FC = () => {
           Sua senha foi atualizada com sucesso. Agora você já pode entrar na sua conta.
         </p>
         <Button asChild>
-          <Link href="/login">Ir para o login</Link>
+          <Link href="/entrar">Ir para o login</Link>
         </Button>
       </div>
     )

@@ -157,9 +157,9 @@ export const AccountForm: React.FC = () => {
   useEffect(() => {
     if (user === null) {
       router.push(
-        `/login?error=${encodeURIComponent(
+        `/entrar?error=${encodeURIComponent(
           'Você precisa estar conectado para visualizar esta página.',
-        )}&redirect=${encodeURIComponent('/account')}`,
+        )}&redirect=${encodeURIComponent('/minha-conta')}`,
       )
     }
 

@@ -74,8 +74,8 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
       }),
       jwt(),
       mcp({
-        loginPage: '/login',
-        consentPage: '/consent',
+        loginPage: '/entrar',
+        consentPage: '/consentimento',
         resource,
         scopes: ['openid', 'profile', 'email', 'offline_access', ...MCP_SCOPES],
         allowDynamicClientRegistration: true,

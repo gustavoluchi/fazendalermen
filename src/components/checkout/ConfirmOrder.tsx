@@ -45,7 +45,7 @@ export const ConfirmOrder: React.FC = () => {
               }
 
               const queryString = queryParams.toString()
-              router.push(`/orders/${result.orderID}${queryString ? `?${queryString}` : ''}`)
+              router.push(`/pedidos/${result.orderID}${queryString ? `?${queryString}` : ''}`)
             } else {
               setFailed(true)
             }

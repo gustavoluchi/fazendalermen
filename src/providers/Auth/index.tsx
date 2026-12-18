@@ -141,7 +141,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [syncUser])
 
   const forgotPassword = useCallback<ForgotPassword>(async (args) => {
-    const redirectTo = `${window.location.origin}/reset-password`
+    const redirectTo = `${window.location.origin}/redefinir-senha`
     const { error } = await authClient.requestPasswordReset({
       email: args.email,
       redirectTo,

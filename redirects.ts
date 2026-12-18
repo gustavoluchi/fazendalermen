@@ -1,3 +1,4 @@
+import { legacyPaths } from './src/utilities/storefrontPaths'
 import type { NextConfig } from 'next'
 
 export const redirects: NextConfig['redirects'] = async () => {
@@ -14,5 +15,14 @@ export const redirects: NextConfig['redirects'] = async () => {
     source: '/:path((?!ie-incompatible.html$).*)', // all pages except the incompatibility page
   }
 
-  return [internetExplorerRedirect]
+  return [
+    internetExplorerRedirect,
+    ...Object.entries(legacyPaths).map(([source, destination]) => ({
+      source,
+      destination,
+      permanent: true,
+    })),
+    { source: '/products/:slug', destination: '/produtos/:slug', permanent: true },
+    { source: '/orders/:id', destination: '/pedidos/:id', permanent: true },
+  ]
 }

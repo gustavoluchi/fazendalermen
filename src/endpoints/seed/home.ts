@@ -27,7 +27,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
             type: 'custom',
             appearance: 'default',
             label: 'Ver animais e lotes',
-            url: '/shop',
+            url: '/loja',
           },
         },
         {
@@ -84,7 +84,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
               type: 'custom',
               appearance: 'outline',
               label: 'Ver bovinos Angus',
-              url: '/shop',
+              url: '/loja',
             },
           },
           {
@@ -100,7 +100,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
               type: 'custom',
               appearance: 'outline',
               label: 'Ver ovinos Texel',
-              url: '/shop',
+              url: '/loja',
             },
           },
           {
@@ -149,7 +149,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
               type: 'custom',
               appearance: 'default',
               label: 'Ir para a Loja',
-              url: '/shop',
+              url: '/loja',
             },
           },
           {

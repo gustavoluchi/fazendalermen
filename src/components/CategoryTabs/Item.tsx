@@ -2,7 +2,7 @@
 import { trackFilterCatalog } from '@/lib/analytics'
 import clsx from 'clsx'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 
 type Props = {
   href: string
@@ -11,7 +11,8 @@ type Props = {
 
 export function Item({ href, title }: Props) {
   const pathname = usePathname()
-  const active = pathname === href
+  const category = useSearchParams().get('category')
+  const active = (category ? `${pathname}?category=${category}` : pathname) === href
   const DynamicTag = active ? 'p' : Link
 
   return (

@@ -18,9 +18,9 @@ export const AccountNav: React.FC<Props> = ({ className }) => {
         <li>
           <Button asChild variant="link">
             <Link
-              href="/account"
+              href="/minha-conta"
               className={clsx('text-primary/50 hover:text-primary hover:no-underline', {
-                'text-primary': pathname === '/account',
+                'text-primary': pathname === '/minha-conta',
               })}
             >
               Configurações da conta
@@ -33,10 +33,10 @@ export const AccountNav: React.FC<Props> = ({ className }) => {
             asChild
             variant="link"
             className={clsx('text-primary/50 hover:text-primary hover:no-underline', {
-              'text-primary': pathname === '/orders' || pathname.includes('/orders'),
+              'text-primary': pathname === '/pedidos' || pathname.includes('/pedidos'),
             })}
           >
-            <Link href="/orders">Pedidos</Link>
+            <Link href="/pedidos">Pedidos</Link>
           </Button>
         </li>
       </ul>
@@ -47,10 +47,10 @@ export const AccountNav: React.FC<Props> = ({ className }) => {
         asChild
         variant="link"
         className={clsx('text-primary/50 hover:text-primary hover:no-underline', {
-          'text-primary': pathname === '/logout',
+          'text-primary': pathname === '/sair',
         })}
       >
-        <Link href="/logout">Sair</Link>
+        <Link href="/sair">Sair</Link>
       </Button>
     </div>
   )

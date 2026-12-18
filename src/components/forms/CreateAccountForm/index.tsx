@@ -45,7 +45,7 @@ export const CreateAccountForm: React.FC = () => {
     async (data: FormData) => {
       setError(null)
       const redirect = getSafeRedirect({
-        fallbackTo: `/account?success=${encodeURIComponent('Conta criada com sucesso')}`,
+        fallbackTo: `/minha-conta?success=${encodeURIComponent('Conta criada com sucesso')}`,
         redirectTo: searchParams.get('redirect') ?? '',
       })
 
@@ -141,7 +141,7 @@ export const CreateAccountForm: React.FC = () => {
       <div className="prose dark:prose-invert mt-8">
         <p>
           {'Já tem uma conta? '}
-          <Link href={`/login${allParams}`}>Entrar</Link>
+          <Link href={`/entrar${allParams}`}>Entrar</Link>
         </p>
       </div>
     </form>

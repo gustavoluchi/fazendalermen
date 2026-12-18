@@ -18,7 +18,7 @@ async function List() {
 
   const categories = categoriesData.docs?.map((category) => {
     return {
-      href: `/shop/${category.slug}`,
+      href: `/loja?category=${category.id}`,
       title: category.title,
     }
   })
@@ -26,7 +26,7 @@ async function List() {
   return (
     <nav>
         <ul className="flex gap-3">
-          <Item title="Todos" href="/shop" />
+          <Item title="Todos" href="/loja" />
           <Suspense fallback={null}>
             {categories.map((category) => {
               return <Item {...category} key={category.href} />

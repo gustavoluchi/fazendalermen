@@ -22,7 +22,7 @@ export const ProductGridItem: React.FC<Props> = ({ product }) => {
   return (
     <TrackedProductLink
       className="group relative inline-block size-full"
-      href={`/products/${product.slug}`}
+      href={`/produtos/${product.slug}`}
       listName="Loja"
       product={product}
     >

@@ -24,7 +24,7 @@ export const LoginForm: React.FC = () => {
   const searchParams = useSearchParams()
   const allParams = searchParams.toString() ? `?${searchParams.toString()}` : ''
   const redirectTo = getSafeRedirect({
-    fallbackTo: '/account',
+    fallbackTo: '/minha-conta',
     redirectTo: searchParams.get('redirect') ?? '',
   })
   const { login, loginWithPasskey } = useAuth()
@@ -95,7 +95,7 @@ export const LoginForm: React.FC = () => {
         <div className="text-primary/70 prose prose-a:hover:text-primary dark:prose-invert mb-6">
           <p>
             Esqueceu sua senha?{' '}
-            <Link href={`/forgot-password${allParams}`}>Clique aqui para redefinir</Link>
+            <Link href={`/esqueci-minha-senha${allParams}`}>Clique aqui para redefinir</Link>
           </p>
         </div>
       </div>
@@ -103,7 +103,7 @@ export const LoginForm: React.FC = () => {
       <div className="flex flex-col gap-4">
         <div className="flex justify-between gap-4">
           <Button asChild variant="outline" size="lg">
-            <Link href={`/create-account${allParams}`} className="max-w-[50%] grow">
+            <Link href={`/criar-conta${allParams}`} className="max-w-[50%] grow">
               Criar uma conta
             </Link>
           </Button>

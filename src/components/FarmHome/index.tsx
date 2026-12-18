@@ -44,7 +44,7 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
           <p>Seleção de bovinos Angus e Red&nbsp;Angus PO e ovinos Texel de afixo REAL.</p>
           <div className="farm-actions">
             <CMSLink
-              {...(shop?.link ?? { url: '/shop', label: 'Ver animais e lotes' })}
+              {...(shop?.link ?? { url: '/loja', label: 'Ver animais e lotes' })}
               appearance="inline"
             >
               <ArrowRight />
@@ -68,7 +68,7 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
             <p className="farm-kicker">Nosso plantel</p>
             <h2>Animais em destaque</h2>
           </div>
-          <Link href="/shop">
+          <Link href="/loja">
             Ver todos <ArrowRight size={19} />
           </Link>
         </div>
@@ -79,7 +79,7 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
             return (
               <TrackedProductLink
                 key={product.id}
-                href={`/products/${product.slug}`}
+                href={`/produtos/${product.slug}`}
                 listName="Destaques da Home"
                 product={product}
               >
@@ -136,7 +136,7 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
       ) : null}
       <RenderBlocks blocks={remaining} />
       <section className="farm-contact">
-        <h2>Quer conhecer o plantel?</h2>
+        <h2>Alguma dúvida?</h2>
         <TrackedContactAnchor channel="whatsapp" placement="home_cta" href={whatsappUrl}>
           Falar pelo WhatsApp <ArrowUpRight />
         </TrackedContactAnchor>

@@ -25,7 +25,7 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
             type: 'custom',
             appearance: 'default',
             label: 'Ver animais disponíveis',
-            url: '/shop',
+            url: '/loja',
           },
         },
         {
@@ -112,7 +112,7 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
               type: 'custom',
               appearance: 'default',
               label: 'Explorar a Loja',
-              url: '/shop',
+              url: '/loja',
             },
           },
           {

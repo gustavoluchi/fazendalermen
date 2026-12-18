@@ -1,3 +1,4 @@
+import { storefrontPath } from '@/utilities/storefrontPaths'
 import type { Page, Product } from '@/payload-types'
 
 import { Button, type ButtonProps } from '@/components/ui/button'
@@ -38,7 +39,7 @@ export const CMSLink: React.FC<CMSLinkType> = (props) => {
       ? `${reference?.relationTo !== 'pages' ? `/${reference?.relationTo}` : ''}/${
           reference.value.slug
         }`
-      : url
+      : url && storefrontPath(url)
 
   if (!href) return null
 

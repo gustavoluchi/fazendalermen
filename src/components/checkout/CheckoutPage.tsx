@@ -92,7 +92,7 @@ export const CheckoutPage: React.FC = () => {
         params.set('accessToken', data.accessToken)
         if (email.trim()) params.set('email', email.trim().toLowerCase())
       }
-      const link = `/orders/${data.id}${data.accessToken ? `?${params}` : ''}`
+      const link = `/pedidos/${data.id}${data.accessToken ? `?${params}` : ''}`
       trackOrderRequested({
         orderId: data.id,
         items: cart.items,
@@ -151,7 +151,7 @@ export const CheckoutPage: React.FC = () => {
     return (
       <div className="prose dark:prose-invert w-full items-center py-12">
         <p>Seu carrinho está vazio.</p>
-        <Link href="/shop">Continuar comprando?</Link>
+        <Link href="/loja">Continuar comprando?</Link>
       </div>
     )
   }
@@ -169,14 +169,14 @@ export const CheckoutPage: React.FC = () => {
         {user ? (
           <p>
             {user.email} ·{' '}
-            <Link className="underline" href="/logout">
+            <Link className="underline" href="/sair">
               Sair
             </Link>
           </p>
         ) : (
           <p>
             Continue como visitante ou{' '}
-            <Link className="underline" href="/login">
+            <Link className="underline" href="/entrar">
               entre na sua conta
             </Link>
             .

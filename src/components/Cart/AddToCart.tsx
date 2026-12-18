@@ -41,7 +41,7 @@ export function AddToCart({ product }: Props) {
           toast.success('Item adicionado ao carrinho.', {
             action: {
               label: 'Ir ao carrinho',
-              onClick: () => router.push('/checkout'),
+              onClick: () => router.push('/finalizar-compra'),
             },
           })
         })

@@ -37,7 +37,7 @@ export async function sendOrderAccessEmail({
     }
 
     const serverURL = getServerSideURL()
-    const orderURL = `${serverURL}/orders/${order.id}?email=${encodeURIComponent(email)}&accessToken=${order.accessToken}`
+    const orderURL = `${serverURL}/pedidos/${order.id}?email=${encodeURIComponent(email)}&accessToken=${order.accessToken}`
 
     const emailBody = `
         <h1>Acompanhe seu pedido</h1>

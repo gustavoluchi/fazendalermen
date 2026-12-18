@@ -23,10 +23,12 @@ const generateTitle: GenerateTitle<Product | Page> = ({ doc }) => {
     : 'Fazenda Lermen — Genética Angus, Texel REAL & Crioulo GILAR'
 }
 
-const generateURL: GenerateURL<Product | Page> = ({ doc }) => {
+const generateURL: GenerateURL<Product | Page> = ({ doc, collectionConfig }) => {
   const url = getServerSideURL()
 
-  return doc?.slug ? `${url}/${doc.slug}` : url
+  if (!doc?.slug) return url
+  if (collectionConfig?.slug === 'products') return `${url}/produtos/${doc.slug}`
+  return doc.slug === 'home' ? url : `${url}/${doc.slug}`
 }
 
 export const plugins: Plugin[] = [

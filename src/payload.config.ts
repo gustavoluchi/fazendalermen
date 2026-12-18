@@ -156,7 +156,7 @@ export default buildConfig({
           enablePasskey: true,
           enableForgotPassword: true,
           enableSignUp: false,
-          resetPasswordUrl: '/reset-password',
+          resetPasswordUrl: '/redefinir-senha',
         },
       },
     }),

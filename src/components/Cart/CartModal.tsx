@@ -121,7 +121,7 @@ export function CartModal() {
                         </div>
                         <Link
                           className="z-30 flex flex-row space-x-4"
-                          href={`/products/${(item.product as Product)?.slug}`}
+                          href={`/produtos/${(item.product as Product)?.slug}`}
                         >
                           <div className="border-border bg-muted relative size-16 cursor-pointer overflow-hidden rounded-md border">
                             {image?.url ? (
@@ -184,7 +184,7 @@ export function CartModal() {
 
                   <p className="mb-3">Frete por conta do comprador.</p>
                   <Button asChild>
-                    <Link className="w-full" href="/checkout">
+                    <Link className="w-full" href="/finalizar-compra">
                       Finalizar compra
                     </Link>
                   </Button>

@@ -4,6 +4,7 @@ import { Cart } from '@/components/Cart'
 import { OpenCartButton } from '@/components/Cart/OpenCart'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/providers/Auth'
+import { storefrontPath } from '@/utilities/storefrontPaths'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
@@ -24,7 +25,7 @@ export function HeaderClient({ header }: Props) {
     ? header.navItems
     : [
         ['Início', '/'],
-        ['Loja', '/shop'],
+        ['Loja', '/loja'],
         ['A Fazenda', '/a-fazenda'],
         ['Contato', '/contato'],
       ].map(([label, url]) => ({ id: url, link: { label, url } }))
@@ -56,7 +57,7 @@ export function HeaderClient({ header }: Props) {
           ))}
         </div>
         <div className="farm-tools">
-          <Link href={user ? '/account' : '/login'}>
+          <Link href={user ? '/minha-conta' : '/entrar'}>
             <UserRound size={19} />
             {user ? 'Minha conta' : 'Entrar'}
           </Link>
@@ -95,7 +96,7 @@ export function HeaderClient({ header }: Props) {
                       className={cn('navLink relative', {
                         active:
                           item.link.url && item.link.url !== '/'
-                            ? pathname.includes(item.link.url)
+                            ? pathname.includes(storefrontPath(item.link.url))
                             : false,
                       })}
                       appearance="nav"
@@ -112,10 +113,10 @@ export function HeaderClient({ header }: Props) {
               variant="nav"
               size="clear"
               className={cn('navLink relative hidden whitespace-nowrap md:inline-flex', {
-                active: user ? pathname.startsWith('/account') : pathname.startsWith('/login'),
+                active: user ? pathname.startsWith('/minha-conta') : pathname.startsWith('/entrar'),
               })}
             >
-              <Link href={user ? '/account' : '/login'}>{user ? 'Minha conta' : 'Entrar'}</Link>
+              <Link href={user ? '/minha-conta' : '/entrar'}>{user ? 'Minha conta' : 'Entrar'}</Link>
             </Button>
             <Suspense fallback={<OpenCartButton />}>
               <Cart />
