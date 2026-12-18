@@ -27,7 +27,7 @@ export const Checkbox: React.FC<
 > = ({ name, defaultValue, errors, label, register, required: requiredFromProps, width }) => {
   const props = register(name, {
     required: requiredFromProps
-      ? `${capitaliseFirstLetter(label || name)} is required.`
+      ? `O campo “${capitaliseFirstLetter(label || name)}” é obrigatório.`
       : undefined,
   })
   const { setValue } = useFormContext()

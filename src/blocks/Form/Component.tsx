@@ -96,7 +96,7 @@ export const FormBlock: React.FC<
             setIsLoading(false)
 
             setError({
-              message: res.errors?.[0]?.message || 'Internal Server Error',
+              message: res.errors?.[0]?.message || 'Erro interno do servidor.',
               status: res.status,
             })
 
@@ -118,10 +118,11 @@ export const FormBlock: React.FC<
             if (redirectUrl) router.push(redirectUrl)
           }
         } catch (err) {
+          clearTimeout(loadingTimerID)
           console.warn(err)
           setIsLoading(false)
           setError({
-            message: 'Something went wrong.',
+            message: 'Não foi possível enviar o formulário. Tente novamente.',
           })
         }
       }
@@ -141,7 +142,7 @@ export const FormBlock: React.FC<
           {!isLoading && hasSubmitted && confirmationType === 'message' && (
             <RichText data={confirmationMessage} />
           )}
-          {isLoading && !hasSubmitted && <p>Loading, please wait...</p>}
+          {isLoading && !hasSubmitted && <p>Enviando, aguarde...</p>}
           {error ? <div>{`${error.status || '500'}: ${error.message || ''}`}</div> : null}
           {!hasSubmitted && (
             <form id={formID} onSubmit={handleSubmit(onSubmit)}>
@@ -175,7 +176,7 @@ export const FormBlock: React.FC<
               </div>
 
               <Button form={formID} type="submit" variant="default">
-                {submitButtonLabel}
+                {submitButtonLabel || 'Enviar'}
               </Button>
             </form>
           )}

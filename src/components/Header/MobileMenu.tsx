@@ -16,7 +16,7 @@ import { useAuth } from '@/providers/Auth'
 import { MenuIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface Props {
   menu: Header['navItems']
@@ -25,13 +25,14 @@ interface Props {
 export function MobileMenu({ menu }: Props) {
   const { user } = useAuth()
 
+  const trigger = useRef<HTMLButtonElement>(null)
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [isOpen, setIsOpen] = useState(false)
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth > 768) {
+      if (!trigger.current?.getClientRects().length) {
         setIsOpen(false)
       }
     }
@@ -48,6 +49,7 @@ export function MobileMenu({ menu }: Props) {
   return (
     <Sheet onOpenChange={setIsOpen} open={isOpen}>
       <SheetTrigger
+        ref={trigger}
         aria-label="Abrir menu"
         className="border-border bg-card text-foreground relative flex size-11 items-center justify-center rounded-md border transition-colors"
       >

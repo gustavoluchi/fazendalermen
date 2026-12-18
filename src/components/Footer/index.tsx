@@ -10,7 +10,8 @@ const { COMPANY_NAME, SITE_NAME } = process.env
 
 export async function Footer() {
   const footer: Footer = await getCachedGlobal('footer', 1)()
-  const menu = footer.navItems || []
+  // Older seeds placed the admin link in the public footer.
+  const menu = footer.navItems?.filter(({ link }) => link.url !== '/admin')
   const currentYear = new Date().getFullYear()
   const copyrightDate = 2023 + (currentYear > 2023 ? `-${currentYear}` : '')
   const skeleton = 'w-full h-6 animate-pulse rounded bg-muted'

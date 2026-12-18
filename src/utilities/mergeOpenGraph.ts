@@ -2,14 +2,10 @@ import type { Metadata } from 'next'
 
 const defaultOpenGraph: Metadata['openGraph'] = {
   type: 'website',
-  description: 'An open-source website built with Payload and Next.js.',
-  images: [
-    {
-      url: 'https://payloadcms.com/images/og-image.jpg',
-    },
-  ],
-  siteName: 'Payload Website Template',
-  title: 'Payload Website Template',
+  description: 'Conheça a Fazenda Lermen e nosso plantel de bovinos Angus, ovinos Texel e cavalos Crioulos.',
+  locale: 'pt_BR',
+  siteName: 'Fazenda Lermen',
+  title: 'Fazenda Lermen',
 }
 
 export const mergeOpenGraph = (og?: Partial<Metadata['openGraph']>): Metadata['openGraph'] => {

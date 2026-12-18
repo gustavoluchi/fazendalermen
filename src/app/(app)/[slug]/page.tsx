@@ -69,7 +69,9 @@ export default async function Page({ params }: Args) {
     <article className="pt-16 pb-24">
       <RenderHero {...hero} />
       {slug === 'contato' && <FarmContact />}
-      <RenderBlocks blocks={layout} />
+      <RenderBlocks
+        blocks={slug === 'contato' ? layout.filter((block) => block.blockType !== 'formBlock') : layout}
+      />
     </article>
   )
 }

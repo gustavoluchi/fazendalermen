@@ -2,7 +2,6 @@ import { GoogleAnalytics } from '@next/third-parties/google'
 import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
 import type { ReactNode } from 'react'
-import { AdminBar } from '@/components/AdminBar'
 import { CookieConsentBanner } from '@/components/analytics/CookieConsentBanner'
 import { InitConsent } from '@/components/analytics/InitConsent'
 import { Footer } from '@/components/Footer'
@@ -65,7 +64,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body>
         <Providers>
-          <AdminBar />
           <LivePreviewListener />
 
           <Header />

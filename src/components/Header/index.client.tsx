@@ -21,8 +21,9 @@ type Props = {
 }
 
 export function HeaderClient({ header }: Props) {
-  const menu: Header['navItems'] = header.navItems?.length
-    ? header.navItems
+  const publicLinks = header.navItems?.filter(({ link }) => link.url !== '/admin')
+  const links: Header['navItems'] = publicLinks?.length
+    ? publicLinks
     : [
         ['Início', '/'],
         ['Loja', '/loja'],
@@ -31,6 +32,10 @@ export function HeaderClient({ header }: Props) {
       ].map(([label, url]) => ({ id: url, link: { label, url } }))
   const pathname = usePathname()
   const { user } = useAuth()
+  const isAdmin = user?.roles?.includes('admin')
+  const menu = isAdmin
+    ? [...links, { id: 'admin', link: { label: 'Painel administrativo', url: '/admin' } }]
+    : links
 
   if (pathname === '/' || pathname === '/home')
     return (
@@ -46,7 +51,7 @@ export function HeaderClient({ header }: Props) {
             <small>Fazenda</small>Lermen
           </span>
         </Link>
-        <div className="farm-links">
+        <div className={cn('farm-links', isAdmin && 'farm-links-admin')}>
           {menu.map((item) => (
             <CMSLink
               key={item.id}
@@ -70,13 +75,13 @@ export function HeaderClient({ header }: Props) {
   return (
     <div className="relative z-20 border-b">
       <nav className="container flex items-center justify-between pt-2 md:items-end">
-        <div className="block flex-none md:hidden">
+        <div className={cn('flex-none', isAdmin ? 'xl:hidden' : 'lg:hidden')}>
           <Suspense fallback={null}>
             <MobileMenu menu={menu} />
           </Suspense>
         </div>
-        <div className="flex w-full items-end justify-between">
-          <div className="flex w-full items-end gap-6 md:w-1/3">
+        <div className="flex min-w-0 flex-1 items-center justify-between md:items-end">
+          <div className="flex flex-1 items-end gap-6">
             <Link
               className="flex w-full shrink-0 items-center justify-center gap-2.5 py-4 md:w-auto"
               href="/"
@@ -87,7 +92,9 @@ export function HeaderClient({ header }: Props) {
               </span>
             </Link>
             {menu.length ? (
-              <ul className="hidden gap-4 text-sm md:flex md:items-center">
+              <ul
+                className={cn('hidden items-center gap-4 text-sm', isAdmin ? 'xl:flex' : 'lg:flex')}
+              >
                 {menu.map((item) => (
                   <li key={item.id}>
                     <CMSLink
@@ -107,16 +114,24 @@ export function HeaderClient({ header }: Props) {
             ) : null}
           </div>
 
-          <div className="flex items-end justify-end gap-4 md:w-1/3">
+          <div className="flex items-end justify-end gap-4">
             <Button
               asChild
               variant="nav"
               size="clear"
-              className={cn('navLink relative hidden whitespace-nowrap md:inline-flex', {
-                active: user ? pathname.startsWith('/minha-conta') : pathname.startsWith('/entrar'),
-              })}
+              className={cn(
+                'navLink relative hidden whitespace-nowrap',
+                isAdmin ? 'xl:inline-flex' : 'lg:inline-flex',
+                {
+                  active: user
+                    ? pathname.startsWith('/minha-conta')
+                    : pathname.startsWith('/entrar'),
+                },
+              )}
             >
-              <Link href={user ? '/minha-conta' : '/entrar'}>{user ? 'Minha conta' : 'Entrar'}</Link>
+              <Link href={user ? '/minha-conta' : '/entrar'}>
+                {user ? 'Minha conta' : 'Entrar'}
+              </Link>
             </Button>
             <Suspense fallback={<OpenCartButton />}>
               <Cart />

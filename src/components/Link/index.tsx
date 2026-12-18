@@ -43,6 +43,11 @@ export const CMSLink: React.FC<CMSLinkType> = (props) => {
 
   if (!href) return null
 
+  const linkLabel =
+    href === '/contato' && (label === 'Consultar disponibilidade' || label === 'Fale Conosco')
+      ? 'Fale conosco'
+      : label
+
   const size = appearance === 'link' ? 'clear' : sizeFromProps
   const newTabProps = newTab ? { rel: 'noopener noreferrer', target: '_blank' } : {}
 
@@ -50,7 +55,7 @@ export const CMSLink: React.FC<CMSLinkType> = (props) => {
   if (appearance === 'inline') {
     return (
       <Link className={cn(className)} href={href} {...newTabProps}>
-        {label || null}
+        {linkLabel}
         {children || null}
       </Link>
     )
@@ -59,7 +64,7 @@ export const CMSLink: React.FC<CMSLinkType> = (props) => {
   return (
     <Button asChild className={className} size={size} variant={appearance}>
       <Link className={cn(className)} href={href} {...newTabProps}>
-        {label || null}
+        {linkLabel}
         {children || null}
       </Link>
     </Button>

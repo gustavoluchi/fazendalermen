@@ -22,17 +22,17 @@ export async function GET(req: NextRequest): Promise<Response> {
   const previewSecret = searchParams.get('previewSecret')
 
   if (previewSecret !== process.env.PREVIEW_SECRET) {
-    return new Response('You are not allowed to preview this page', { status: 403 })
+    return new Response('Você não tem permissão para visualizar esta página.', { status: 403 })
   }
 
   if (!path) {
-    return new Response('Insufficient search params', { status: 404 })
+    return new Response('Faltam parâmetros para a pré-visualização.', { status: 404 })
   }
 
   const safePath = getSafeRedirect({ fallbackTo: '', redirectTo: path })
 
   if (!safePath) {
-    return new Response('This endpoint can only be used for relative previews', { status: 500 })
+    return new Response('A pré-visualização só aceita caminhos relativos.', { status: 500 })
   }
 
   let user: Awaited<ReturnType<typeof payload.auth>>
@@ -44,14 +44,14 @@ export async function GET(req: NextRequest): Promise<Response> {
     })
   } catch (error) {
     payload.logger.error({ err: error }, 'Error verifying token for live preview')
-    return new Response('You are not allowed to preview this page', { status: 403 })
+    return new Response('Você não tem permissão para visualizar esta página.', { status: 403 })
   }
 
   const draft = await draftMode()
 
   if (!user) {
     draft.disable()
-    return new Response('You are not allowed to preview this page', { status: 403 })
+    return new Response('Você não tem permissão para visualizar esta página.', { status: 403 })
   }
 
   // You can add additional checks here to see if the user is allowed to preview this page

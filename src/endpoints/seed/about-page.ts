@@ -28,14 +28,6 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
             url: '/loja',
           },
         },
-        {
-          link: {
-            type: 'custom',
-            appearance: 'outline',
-            label: 'Agendar visita',
-            url: '/contato',
-          },
-        },
       ],
       richText: richText([
         heading('h1', 'A Fazenda Lermen'),

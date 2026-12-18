@@ -7,14 +7,18 @@ import { Media } from '@/components/Media'
 import { RichText } from '@/components/RichText'
 
 export const MediumImpactHero: React.FC<Page['hero']> = ({ links, media, richText }) => {
+  const actions = links?.filter(
+    ({ link }) => !(link.url === '/contato' && link.label === 'Agendar visita'),
+  )
+
   return (
     <div className="">
       <div className="container mb-8">
         {richText ? <RichText className="mb-6" data={richText} enableGutter={false} /> : null}
 
-        {Array.isArray(links) && links.length > 0 && (
+        {actions && actions.length > 0 && (
           <ul className="flex gap-4">
-            {links.map(({ id, link }) => {
+            {actions.map(({ id, link }) => {
               return (
                 <li key={id ?? link.label ?? link.url}>
                   <CMSLink {...link} />

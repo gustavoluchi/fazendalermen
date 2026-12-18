@@ -119,6 +119,7 @@ export default buildConfig({
   i18n: {
     fallbackLanguage: 'pt',
     supportedLanguages: { pt },
+    translations: { pt: { general: { dashboard: 'Painel administrativo' } } },
   },
   logger: createPayloadLogger(),
   loggingLevels: {

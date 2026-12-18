@@ -26,7 +26,7 @@ export const Text: React.FC<
           type="text"
           {...register(name, {
             required: requiredFromProps
-              ? `${capitaliseFirstLetter(label || name)} is required.`
+              ? `O campo “${capitaliseFirstLetter(label || name)}” é obrigatório.`
               : undefined,
           })}
         />

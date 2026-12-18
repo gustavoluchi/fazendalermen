@@ -34,6 +34,7 @@ export const link: LinkType = ({ appearances, disableLabel = false, overrides = 
         fields: [
           {
             name: 'type',
+            label: 'Tipo',
             type: 'radio',
             admin: {
               layout: 'horizontal',
@@ -127,6 +128,7 @@ export const link: LinkType = ({ appearances, disableLabel = false, overrides = 
 
     linkResult.fields.push({
       name: 'appearance',
+      label: 'Aparência',
       type: 'select',
       admin: {
         description: 'Escolha como o link deve ser exibido.',

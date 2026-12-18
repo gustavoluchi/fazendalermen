@@ -12,23 +12,24 @@ import { link } from '@/fields/link'
 const columnFields: Field[] = [
   {
     name: 'size',
+    label: 'Largura',
     type: 'select',
     defaultValue: 'oneThird',
     options: [
       {
-        label: 'One Third',
+        label: 'Um terço',
         value: 'oneThird',
       },
       {
-        label: 'Half',
+        label: 'Metade',
         value: 'half',
       },
       {
-        label: 'Two Thirds',
+        label: 'Dois terços',
         value: 'twoThirds',
       },
       {
-        label: 'Full',
+        label: 'Largura total',
         value: 'full',
       },
     ],
@@ -50,6 +51,7 @@ const columnFields: Field[] = [
   },
   {
     name: 'enableLink',
+    label: 'Ativar link',
     type: 'checkbox',
   },
   link({
@@ -63,10 +65,12 @@ const columnFields: Field[] = [
 
 export const Content: Block = {
   slug: 'content',
+  labels: { singular: 'Conteúdo', plural: 'Conteúdos' },
   interfaceName: 'ContentBlock',
   fields: [
     {
       name: 'columns',
+      label: 'Colunas',
       type: 'array',
       admin: {
         initCollapsed: true,

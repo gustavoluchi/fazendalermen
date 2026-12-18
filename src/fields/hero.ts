@@ -59,6 +59,7 @@ export const hero: Field = {
     }),
     {
       name: 'media',
+      label: 'Mídia',
       type: 'upload',
       admin: {
         condition: (_, { type } = {}) => ['highImpact', 'mediumImpact'].includes(type),

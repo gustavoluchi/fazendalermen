@@ -74,7 +74,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
 
       if (error) {
-        throw new Error(error.message || 'Ocorreu um erro ao criar sua conta.')
+        throw new Error(
+          error.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL'
+            ? 'Este e-mail já está cadastrado.'
+            : 'Ocorreu um erro ao criar sua conta.',
+        )
       }
 
       const meUser = await syncUser()
@@ -94,7 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
 
       if (error) {
-        throw new Error(error.message || 'E-mail ou senha inválidos.')
+        throw new Error('E-mail ou senha inválidos.')
       }
 
       const meUser = await syncUser()
@@ -122,7 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = useCallback<Logout>(async () => {
     const { error } = await authClient.signOut()
     if (error) {
-      throw new Error(error.message || 'Ocorreu um erro ao sair da conta.')
+      throw new Error('Ocorreu um erro ao sair da conta.')
     }
     setUser(null)
     setStatus('loggedOut')
@@ -148,7 +152,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })
 
     if (error) {
-      throw new Error(error.message || 'Não foi possível solicitar a redefinição de senha.')
+      throw new Error('Não foi possível solicitar a redefinição de senha.')
     }
   }, [])
 
@@ -159,7 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })
 
     if (error) {
-      throw new Error(error.message || 'Não foi possível redefinir a senha.')
+      throw new Error('Não foi possível redefinir a senha.')
     }
   }, [])
 

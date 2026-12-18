@@ -32,7 +32,7 @@ export const LogoutPage: React.FC = () => {
             O que você gostaria de fazer agora?
             
               {' '}
-              <Link href="/search">Clique aqui</Link>
+              <Link href="/loja">Clique aqui</Link>
               {` para continuar comprando.`}
             
             {` Para entrar novamente, `}

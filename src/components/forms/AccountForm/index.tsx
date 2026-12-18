@@ -71,7 +71,9 @@ export const AccountForm: React.FC = () => {
         })
 
         if (error) {
-          toast.error(error.message || 'Não foi possível alterar sua senha.')
+          toast.error(
+            'Não foi possível alterar sua senha. Confira a senha atual e tente novamente.',
+          )
           return
         }
 

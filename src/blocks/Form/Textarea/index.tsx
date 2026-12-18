@@ -37,7 +37,7 @@ export const Textarea: React.FC<
           rows={rows}
           {...register(name, {
             required: requiredFromProps
-              ? `${capitaliseFirstLetter(label || name)} is required.`
+              ? `O campo “${capitaliseFirstLetter(label || name)}” é obrigatório.`
               : undefined,
           })}
         />

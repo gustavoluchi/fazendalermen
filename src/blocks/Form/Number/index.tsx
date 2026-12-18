@@ -25,7 +25,7 @@ export const NumberField: React.FC<
           type="number"
           {...register(name, {
             required: requiredFromProps
-              ? `${capitaliseFirstLetter(label || name)} is required.`
+              ? `O campo “${capitaliseFirstLetter(label || name)}” é obrigatório.`
               : undefined,
           })}
         />

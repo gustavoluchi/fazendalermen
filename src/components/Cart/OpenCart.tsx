@@ -19,7 +19,7 @@ export function OpenCartButton({
       {...rest}
     >
       <ShoppingBag size={19} aria-hidden="true" />
-      <span>Carrinho</span>
+      <span className="hidden sm:inline">Carrinho</span>
 
       {quantity ? (
         <>

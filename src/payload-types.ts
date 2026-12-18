@@ -657,7 +657,7 @@ export interface CarouselBlock {
       }[]
     | null;
   /**
-   * This field is auto-populated after-read
+   * Este campo é preenchido automaticamente após a leitura.
    */
   populatedDocs?:
     | {
@@ -666,7 +666,7 @@ export interface CarouselBlock {
       }[]
     | null;
   /**
-   * This field is auto-populated after-read
+   * Este campo é preenchido automaticamente após a leitura.
    */
   populatedDocsTotal?: number | null;
   id?: string | null;

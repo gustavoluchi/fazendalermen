@@ -113,7 +113,10 @@ export const CreateAccountForm: React.FC = () => {
           </Label>
           <Input
             id={`${fieldId}-password`}
-            {...register('password', { required: 'A senha é obrigatória.' })}
+            {...register('password', {
+              required: 'A senha é obrigatória.',
+              minLength: { value: 8, message: 'A senha deve ter pelo menos 8 caracteres.' },
+            })}
             type="password"
           />
           {errors.password ? <FormError message={errors.password.message} /> : null}

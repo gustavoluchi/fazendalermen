@@ -156,7 +156,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
             link: {
               type: 'custom',
               appearance: 'outline',
-              label: 'Fale Conosco',
+              label: 'Fale conosco',
               url: '/contato',
             },
           },

@@ -25,9 +25,9 @@ export const Email: React.FC<
           id={name}
           type="text"
           {...register(name, {
-            pattern: /^\S[^\s@]*@\S+$/,
+            pattern: { value: /^\S[^\s@]*@\S+$/, message: 'Informe um e-mail válido.' },
             required: requiredFromProps
-              ? `${capitaliseFirstLetter(label || name)} is required.`
+              ? `O campo “${capitaliseFirstLetter(label || name)}” é obrigatório.`
               : undefined,
           })}
         />

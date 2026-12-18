@@ -5,15 +5,16 @@ export const Carousel: Block = {
   fields: [
     {
       name: 'populateBy',
+      label: 'Origem dos itens',
       type: 'select',
       defaultValue: 'collection',
       options: [
         {
-          label: 'Collection',
+          label: 'Coleção',
           value: 'collection',
         },
         {
-          label: 'Individual Selection',
+          label: 'Seleção manual',
           value: 'selection',
         },
       ],
@@ -25,10 +26,10 @@ export const Carousel: Block = {
         condition: (_, siblingData) => siblingData.populateBy === 'collection',
       },
       defaultValue: 'products',
-      label: 'Collections To Show',
+      label: 'Coleções a exibir',
       options: [
         {
-          label: 'Products',
+          label: 'Produtos',
           value: 'products',
         },
       ],
@@ -40,7 +41,7 @@ export const Carousel: Block = {
         condition: (_, siblingData) => siblingData.populateBy === 'collection',
       },
       hasMany: true,
-      label: 'Categories To Show',
+      label: 'Categorias a exibir',
       relationTo: 'categories',
     },
     {
@@ -51,7 +52,7 @@ export const Carousel: Block = {
         step: 1,
       },
       defaultValue: 10,
-      label: 'Limit',
+      label: 'Limite',
     },
     {
       name: 'selectedDocs',
@@ -60,7 +61,7 @@ export const Carousel: Block = {
         condition: (_, siblingData) => siblingData.populateBy === 'selection',
       },
       hasMany: true,
-      label: 'Selection',
+      label: 'Seleção',
       relationTo: ['products'],
     },
     {
@@ -68,11 +69,11 @@ export const Carousel: Block = {
       type: 'relationship',
       admin: {
         condition: (_, siblingData) => siblingData.populateBy === 'collection',
-        description: 'This field is auto-populated after-read',
+        description: 'Este campo é preenchido automaticamente após a leitura.',
         disabled: true,
       },
       hasMany: true,
-      label: 'Populated Docs',
+      label: 'Documentos carregados',
       relationTo: ['products'],
     },
     {
@@ -80,16 +81,16 @@ export const Carousel: Block = {
       type: 'number',
       admin: {
         condition: (_, siblingData) => siblingData.populateBy === 'collection',
-        description: 'This field is auto-populated after-read',
+        description: 'Este campo é preenchido automaticamente após a leitura.',
         disabled: true,
         step: 1,
       },
-      label: 'Populated Docs Total',
+      label: 'Total de documentos carregados',
     },
   ],
   interfaceName: 'CarouselBlock',
   labels: {
-    plural: 'Carousels',
-    singular: 'Carousel',
+    plural: 'Carrosséis',
+    singular: 'Carrossel',
   },
 }

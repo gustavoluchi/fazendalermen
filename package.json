@@ -47,7 +47,6 @@
     "@opentelemetry/sdk-metrics": "^3.2.0",
     "@opentelemetry/sdk-node": "^0.303.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "@payloadcms/admin-bar": "3.97.0",
     "@payloadcms/db-postgres": "3.97.0",
     "@payloadcms/email-nodemailer": "3.97.0",
     "@payloadcms/email-resend": "3.97.0",

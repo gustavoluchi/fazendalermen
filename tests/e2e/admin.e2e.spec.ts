@@ -63,6 +63,22 @@ test.describe('Admin Panel', () => {
     ).toBeVisible()
   })
 
+  test('admin navigation in desktop and mobile headers', async ({ page }) => {
+    await login({ page, user: testUser })
+    await page.goto('/')
+    const panel = page.getByRole('link', { name: 'Painel administrativo' })
+    await expect(panel).toBeVisible()
+    expect((await page.locator('header').boundingBox())?.y).toBe(0)
+    await page.locator('header').getByRole('link', { name: 'Loja' }).click()
+    await expect(page).toHaveURL(/\/loja$/)
+    await expect(panel).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Abrir menu' }).click()
+    await expect(page.getByRole('button', { name: 'Fechar' })).toBeVisible()
+    await panel.click()
+    await expect(page).toHaveURL(/\/admin$/)
+  })
+
   test('can login and navigate translated dashboard, list view, and edit view', async ({
     page,
   }) => {

@@ -64,13 +64,53 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await page.goto('/shop?q=Texel')
     await expect(page).toHaveURL(/\/loja\?q=Texel$/)
 
-    const productLink = page.locator(`a[href="/produtos/${TEST_PRODUCT_SLUG}"]`)
+    const productLink = page.getByRole('link', { name: new RegExp(TEST_PRODUCT_TITLE) })
     await expect(productLink).toBeVisible()
     await productLink.click()
 
     await expect(page).toHaveURL(new RegExp(`/produtos/${TEST_PRODUCT_SLUG}`))
     await expect(page.getByRole('heading', { name: TEST_PRODUCT_TITLE })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Adicionar ao carrinho' })).toBeEnabled()
+  })
+
+  test('contact buttons on an existing farm page', async ({ page }) => {
+    const payload = await getPayload({ config })
+    const { docs } = await payload.find({ collection: 'media', limit: 1 })
+    const image = docs[0]
+    const context = { disableRevalidate: true }
+    const fixture = await payload.create({
+      collection: 'pages',
+      context,
+      data: {
+        title: 'A Fazenda',
+        slug: `e2e-contato-${Date.now()}`,
+        _status: 'published',
+        hero: {
+          type: 'mediumImpact',
+          media: image.id,
+          links: ['Consultar disponibilidade', 'Agendar visita'].map((label) => ({
+            link: { type: 'custom' as const, label, url: '/contato' },
+          })),
+        },
+        layout: [{ blockType: 'mediaBlock', media: image.id }],
+      },
+    })
+    try {
+      await page.goto(`/${fixture.slug}`)
+      const contact = page.getByRole('link', { name: 'Fale conosco', exact: true })
+      await expect(contact).toBeVisible()
+      await expect(page.getByText(/Agendar visita|Consultar disponibilidade/i)).toHaveCount(0)
+      await contact.click()
+      await expect(page).toHaveURL(/\/contato$/)
+      const main = page.getByRole('main')
+      for (const channel of [/E-mail/, /Telefone/, /WhatsApp/]) {
+        await expect(main.getByRole('link', { name: channel })).toBeVisible()
+      }
+      await expect(main.getByText('Envie sua mensagem')).toHaveCount(0)
+      await expect(main.locator('form')).toHaveCount(0)
+    } finally {
+      await payload.delete({ collection: 'pages', id: fixture.id, context })
+    }
   })
 
   test('customer signup, account update, logout, and login with Better Auth', async ({ page }) => {
@@ -99,6 +139,7 @@ test.describe('Fazenda Lermen — Main User Flows', () => {
     await expect(page.getByRole('heading', { name: 'Chaves de acesso' })).toBeVisible()
 
     await expect(nameInput).toHaveValue('Ana Lermen')
+    await expect(page.locator('header a[href="/admin"]')).toHaveCount(0)
     await page.getByRole('link', { name: 'Pedidos', exact: true }).click()
     await expect(page).toHaveURL(/\/pedidos$/)
     await page.reload()

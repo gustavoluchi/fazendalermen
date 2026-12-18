@@ -70,6 +70,22 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
+.farm-links-admin {
+  position: static;
+  transform: none;
+  gap: clamp(16px, 2vw, 36px);
+}
+@media (min-width: 931px) and (max-width: 1120px) {
+  .farm-nav:has(.farm-links-admin) {
+    .farm-links,
+    .farm-tools > a {
+      display: none;
+    }
+    .farm-toggle {
+      display: block;
+    }
+  }
+}
 .farm-links a {
   padding: 9px 0;
   border-bottom: 1px solid transparent;
