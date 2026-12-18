@@ -32,7 +32,7 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
       richText: richText([
         heading('h1', 'A Fazenda Lermen'),
         paragraph(
-          'Empresa familiar administrada por Renato Lermen, dedicada à seleção genética de excelência e à integração sustentável entre pecuária e agricultura.',
+          'Administrada por Renato Lermen, a Fazenda Lermen é uma empresa familiar dedicada à seleção genética de animais e ao cultivo de arroz e soja.',
         ),
       ]),
     },

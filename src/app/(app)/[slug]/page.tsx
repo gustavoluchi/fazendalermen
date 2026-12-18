@@ -1,3 +1,4 @@
+import { FarmGallery } from '@/components/FarmGallery'
 import { FarmContact } from '@/components/FarmContact'
 import { FarmHome } from '@/components/FarmHome'
 import type { Metadata } from 'next'
@@ -68,6 +69,7 @@ export default async function Page({ params }: Args) {
   return (
     <article className="pt-16 pb-24">
       <RenderHero {...hero} />
+      {slug === 'a-fazenda' && <FarmGallery />}
       {slug === 'contato' && <FarmContact />}
       <RenderBlocks
         blocks={slug === 'contato' ? layout.filter((block) => block.blockType !== 'formBlock') : layout}
