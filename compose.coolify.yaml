@@ -12,6 +12,7 @@ services:
       PREVIEW_SECRET: ${PREVIEW_SECRET}
       SITE_NAME: Fazenda Lermen
       COMPANY_NAME: Fazenda Lermen
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
     expose: ["3000"]
     depends_on:
       postgres:

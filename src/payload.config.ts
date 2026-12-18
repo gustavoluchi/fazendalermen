@@ -1,41 +1,36 @@
-import { requestOrder } from './endpoints/requestOrder'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  betterAuthCollections,
+  createBetterAuthPlugin,
+  payloadAdapter,
+} from '@delmaredigital/payload-better-auth'
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
-import { pt } from '@payloadcms/translations/languages/pt'
 import {
   BoldFeature,
   EXPERIMENTAL_TableFeature,
   IndentFeature,
   ItalicFeature,
   LinkFeature,
+  lexicalEditor,
   OrderedListFeature,
   UnderlineFeature,
   UnorderedListFeature,
-  lexicalEditor,
 } from '@payloadcms/richtext-lexical'
-import path from 'node:path'
+import { pt } from '@payloadcms/translations/languages/pt'
+import { betterAuth } from 'better-auth'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
-import { fileURLToPath } from 'node:url'
-import { betterAuth } from 'better-auth'
-import {
-  betterAuthCollections,
-  createBetterAuthPlugin,
-  payloadAdapter,
-} from '@delmaredigital/payload-better-auth'
-
 import { Categories } from '@/collections/Categories'
 import { Media } from '@/collections/Media'
 import { Pages } from '@/collections/Pages'
 import { Users } from '@/collections/Users'
 import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
-import {
-  betterAuthOptions,
-  buildBetterAuthOptions,
-  getAuthBaseURL,
-} from '@/lib/auth/options'
+import { betterAuthOptions, buildBetterAuthOptions, getAuthBaseURL } from '@/lib/auth/options'
+import { createEmailAdapter } from '@/lib/emailAdapter'
 import { createPayloadLogger } from '@/utilities/logger'
+import { requestOrder } from './endpoints/requestOrder'
 import { plugins } from './plugins'
 
 const filename = fileURLToPath(import.meta.url)
@@ -94,24 +89,7 @@ export default buildConfig({
       ]
     },
   }),
-  email: nodemailerAdapter({
-    defaultFromAddress: 'contato@fazendalermen.com.br',
-    defaultFromName: 'Fazenda Lermen',
-    skipVerify: !process.env.SMTP_HOST,
-    transportOptions: process.env.SMTP_HOST
-      ? {
-          host: process.env.SMTP_HOST,
-          port: Number(process.env.SMTP_PORT) || 587,
-          auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS,
-          },
-        }
-      : {
-          host: '127.0.0.1',
-          port: 1025,
-        },
-  }),
+  email: createEmailAdapter(),
   endpoints: [requestOrder],
   globals: [Header, Footer],
   i18n: {
