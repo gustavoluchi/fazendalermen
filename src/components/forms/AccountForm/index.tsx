@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth/client'
 import type { User } from '@/payload-types'
 import { useAuth } from '@/providers/Auth'
+import { EmailVerification } from './EmailVerification'
 
 type FormData = {
   currentPassword: string
@@ -180,6 +181,9 @@ export const AccountForm: React.FC = () => {
 
   return (
     <div className="max-w-xl space-y-12">
+      {user && (
+        <EmailVerification key={user.email} email={user.email} verified={!!user.emailVerified} />
+      )}
       <form onSubmit={handleSubmit(onSubmit)}>
         {!changePassword ? (
           <Fragment>

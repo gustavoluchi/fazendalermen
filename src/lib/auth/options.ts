@@ -1,11 +1,12 @@
+import { cimd } from '@better-auth/cimd'
+import { fetchClientMetadataResource } from '@better-auth/cimd/node'
+import { mcp } from '@better-auth/mcp'
+import { passkey } from '@better-auth/passkey'
 import type { BetterAuthOptions } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { jwt } from 'better-auth/plugins'
-import { passkey } from '@better-auth/passkey'
-import { mcp } from '@better-auth/mcp'
-import { cimd } from '@better-auth/cimd'
-import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import type { BasePayload } from 'payload'
+import { verificationEmail } from './verificationEmail'
 
 export const MCP_SCOPES = ['mcp:read', 'products:write', 'orders:approve'] as const
 export type McpScope = (typeof MCP_SCOPES)[number]
@@ -109,6 +110,9 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/send-verification-email' && !(await getSessionFromCtx(ctx))) {
+          throw new APIError('UNAUTHORIZED')
+        }
         if (ctx.path !== '/oauth2/consent') return
 
         const body = ctx.body as Record<string, unknown> | undefined
@@ -167,6 +171,15 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
         },
       },
     },
+    emailVerification: {
+      sendOnSignUp: true,
+      expiresIn: 3600,
+      async sendVerificationEmail({ user, token }) {
+        if (!payload) throw new Error('Email transport unavailable')
+        await payload.sendEmail({ to: user.email, ...verificationEmail(baseURL, token) })
+      },
+    },
+    rateLimit: { customRules: { '/send-verification-email': { window: 60, max: 3 } } },
     emailAndPassword: {
       enabled: true,
       async sendResetPassword({ user, url }) {

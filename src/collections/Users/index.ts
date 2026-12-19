@@ -29,6 +29,15 @@ export const Users: CollectionConfig = {
     disableLocalStrategy: true,
     strategies: [betterAuthStrategy()],
   },
+  hooks: {
+    beforeChange: [
+      ({ data, originalDoc }) => {
+        if (originalDoc && data.email && data.email !== originalDoc.email)
+          data.emailVerified = false
+        return data
+      },
+    ],
+  },
   fields: [
     {
       name: 'email',
@@ -39,6 +48,8 @@ export const Users: CollectionConfig = {
     },
     {
       name: 'emailVerified',
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true },
       type: 'checkbox',
       label: 'E-mail verificado',
       defaultValue: false,
