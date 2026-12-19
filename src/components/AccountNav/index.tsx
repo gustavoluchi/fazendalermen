@@ -6,10 +6,11 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 type Props = {
+  canManageMcp?: boolean
   className?: string
 }
 
-export const AccountNav: React.FC<Props> = ({ className }) => {
+export const AccountNav: React.FC<Props> = ({ canManageMcp = false, className }) => {
   const pathname = usePathname()
 
   return (
@@ -39,6 +40,22 @@ export const AccountNav: React.FC<Props> = ({ className }) => {
             <Link href="/pedidos">Pedidos</Link>
           </Button>
         </li>
+
+        {canManageMcp ? (
+          <li>
+            <Button
+              asChild
+              variant="link"
+              className={clsx('text-primary/50 hover:text-primary hover:no-underline', {
+                'text-primary':
+                  pathname === '/minha-conta/muse-ai' ||
+                  pathname.startsWith('/minha-conta/muse-ai/'),
+              })}
+            >
+              <Link href="/minha-conta/muse-ai">Integração Muse AI</Link>
+            </Button>
+          </li>
+        ) : null}
       </ul>
 
       <hr className="w-full border-white/5" />

@@ -5,11 +5,13 @@ import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { RenderParams } from '@/components/RenderParams'
 import { AccountNav } from '@/components/AccountNav'
+import { isAllowedMcpAdmin } from '@/lib/auth/options'
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const headers = await getHeaders()
   const payload = await getPayload({ config: configPromise })
   const { user } = await payload.auth({ headers })
+  const canManageMcp = isAllowedMcpAdmin(user)
 
   return (
     <div>
@@ -19,7 +21,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
       <div className="container mt-16 flex gap-8 pb-8">
         {user ? (
-          <AccountNav className="hidden max-w-62 grow flex-col items-start gap-4 md:flex" />
+          <AccountNav
+            canManageMcp={canManageMcp}
+            className="hidden max-w-62 grow flex-col items-start gap-4 md:flex"
+          />
         ) : null}
 
         <div className="flex grow flex-col gap-12">{children}</div>

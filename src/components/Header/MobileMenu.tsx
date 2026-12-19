@@ -86,6 +86,11 @@ export function MobileMenu({ menu }: Props) {
               <li>
                 <Link href="/minha-conta">Gerenciar conta</Link>
               </li>
+              {Array.isArray(user.roles) && user.roles.includes('admin') ? (
+                <li>
+                  <Link href="/minha-conta/muse-ai">Integração Muse AI</Link>
+                </li>
+              ) : null}
               <li className="mt-6">
                 <Button asChild variant="outline">
                   <Link href="/sair">Sair</Link>

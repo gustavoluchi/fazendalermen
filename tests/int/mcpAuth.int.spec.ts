@@ -51,6 +51,26 @@ async function cleanupTestUsers() {
     overrideAccess: true,
   })
   for (const user of docs) {
+    const ownedClients = await payload.find({
+      collection: 'oauthClients',
+      where: { user: { equals: user.id } },
+      limit: 100,
+      depth: 0,
+      overrideAccess: true,
+    })
+    for (const client of ownedClients.docs) {
+      await payload.delete({
+        collection: 'oauthClientResources',
+        where: { clientId: { equals: client.clientId } },
+        overrideAccess: true,
+      })
+      await payload.delete({
+        collection: 'oauthClients',
+        id: client.id,
+        overrideAccess: true,
+      })
+    }
+
     for (const collection of [
       'sessions',
       'accounts',
@@ -549,6 +569,210 @@ describe('MCP OAuth 2.1 security checklist', () => {
         process.env.MCP_RATE_LIMIT_MAX = prevMax
       }
       resetMcpRateLimit()
+    }
+  })
+
+  it('rejects non-admin customer requests to manage OAuth clients with 403', async () => {
+    const auth = getBetterAuth(payload)
+    const origin = getAuthBaseURL()
+    const signInResponse = await auth.handler(
+      new Request(`${origin}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: origin,
+        },
+        body: JSON.stringify({
+          email: CUSTOMER_EMAIL,
+          password: CUSTOMER_PASSWORD,
+        }),
+      }),
+    )
+    expect(signInResponse.status).toBe(200)
+    const cookieHeader = (signInResponse.headers.getSetCookie?.() ?? [])
+      .map((c) => c.split(';')[0])
+      .join('; ')
+
+    const createRes = await auth.handler(
+      new Request(`${origin}/api/auth/oauth2/create-client`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: origin,
+          Cookie: cookieHeader,
+        },
+        body: JSON.stringify({
+          client_name: 'Cliente Unauthorized',
+          redirect_uris: ['https://agent.meta.ai/api/hatch/oauth/callback'],
+          grant_types: ['authorization_code', 'refresh_token'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'client_secret_basic',
+          scope: 'mcp:read offline_access',
+        }),
+      }),
+    )
+    expect(createRes.status).toBe(403)
+
+    const listRes = await auth.handler(
+      new Request(`${origin}/api/auth/oauth2/get-clients`, {
+        method: 'GET',
+        headers: {
+          Origin: origin,
+          Cookie: cookieHeader,
+        },
+      }),
+    )
+    expect(listRes.status).toBe(403)
+  })
+
+  it('allows an admin to create, list, rotate secret, and delete an OAuth client', async () => {
+    const auth = getBetterAuth(payload)
+    const origin = getAuthBaseURL()
+    const signInResponse = await auth.handler(
+      new Request(`${origin}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: origin,
+        },
+        body: JSON.stringify({
+          email: ADMIN_EMAIL,
+          password: ADMIN_PASSWORD,
+        }),
+      }),
+    )
+    expect(signInResponse.status).toBe(200)
+    const cookieHeader = (signInResponse.headers.getSetCookie?.() ?? [])
+      .map((c) => c.split(';')[0])
+      .join('; ')
+
+    let createdClientId: string | null = null
+
+    try {
+      const createRes = await auth.handler(
+        new Request(`${origin}/api/auth/oauth2/create-client`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: origin,
+            Cookie: cookieHeader,
+          },
+          body: JSON.stringify({
+            client_name: 'Muse Integration Test',
+            redirect_uris: ['https://agent.meta.ai/api/hatch/oauth/callback'],
+            grant_types: ['authorization_code', 'refresh_token'],
+            response_types: ['code'],
+            token_endpoint_auth_method: 'client_secret_basic',
+            scope: 'openid profile email offline_access mcp:read',
+          }),
+        }),
+      )
+      expect(createRes.status).toBe(201)
+
+      const created = (await createRes.json()) as {
+        client_id: string
+        client_secret: string
+        client_name?: string
+      }
+      expect(created.client_id).toBeTruthy()
+      expect(created.client_secret).toBeTruthy()
+      createdClientId = created.client_id
+
+      // Verify stored secret is hashed (never plaintext) and linked to the canonical MCP resource
+      const storedClients = await payload.find({
+        collection: 'oauthClients',
+        where: { clientId: { equals: created.client_id } },
+        limit: 1,
+        overrideAccess: true,
+      })
+      expect(storedClients.docs).toHaveLength(1)
+      expect(storedClients.docs[0].clientSecret).toBeTruthy()
+      expect(storedClients.docs[0].clientSecret).not.toBe(created.client_secret)
+
+      const linkedResources = await payload.find({
+        collection: 'oauthClientResources',
+        where: { clientId: { equals: created.client_id } },
+        limit: 10,
+        overrideAccess: true,
+      })
+      expect(linkedResources.docs.map((item) => item.resourceId)).toContain(resource)
+
+      // List returns the client without exposing client_secret
+      const listRes = await auth.handler(
+        new Request(`${origin}/api/auth/oauth2/get-clients`, {
+          method: 'GET',
+          headers: {
+            Origin: origin,
+            Cookie: cookieHeader,
+          },
+        }),
+      )
+      expect(listRes.status).toBe(200)
+      const listBody = (await listRes.json()) as Array<{
+        client_id: string
+        client_secret?: string
+      }>
+      const listed = listBody.find((item) => item.client_id === created.client_id)
+      expect(listed).toBeTruthy()
+      expect(listed?.client_secret).toBeUndefined()
+
+      // Rotate secret returns a new, different secret
+      const rotateRes = await auth.handler(
+        new Request(`${origin}/api/auth/oauth2/client/rotate-secret`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: origin,
+            Cookie: cookieHeader,
+          },
+          body: JSON.stringify({ client_id: created.client_id }),
+        }),
+      )
+      expect(rotateRes.status).toBe(200)
+      const rotated = (await rotateRes.json()) as { client_secret: string }
+      expect(rotated.client_secret).toBeTruthy()
+      expect(rotated.client_secret).not.toBe(created.client_secret)
+
+      // Delete removes the client
+      const deleteRes = await auth.handler(
+        new Request(`${origin}/api/auth/oauth2/delete-client`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: origin,
+            Cookie: cookieHeader,
+          },
+          body: JSON.stringify({ client_id: created.client_id }),
+        }),
+      )
+      expect(deleteRes.status).toBe(200)
+      createdClientId = null
+
+      const afterDeleteListRes = await auth.handler(
+        new Request(`${origin}/api/auth/oauth2/get-clients`, {
+          method: 'GET',
+          headers: {
+            Origin: origin,
+            Cookie: cookieHeader,
+          },
+        }),
+      )
+      expect(afterDeleteListRes.status).toBe(200)
+      const afterDeleteList = (await afterDeleteListRes.json()) as Array<{ client_id: string }>
+      expect(afterDeleteList.find((item) => item.client_id === created.client_id)).toBeUndefined()
+    } finally {
+      if (createdClientId) {
+        await payload.delete({
+          collection: 'oauthClientResources',
+          where: { clientId: { equals: createdClientId } },
+          overrideAccess: true,
+        })
+        await payload.delete({
+          collection: 'oauthClients',
+          where: { clientId: { equals: createdClientId } },
+          overrideAccess: true,
+        })
+      }
     }
   })
 })

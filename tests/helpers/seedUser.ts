@@ -39,6 +39,27 @@ export async function deleteUserByEmail(payload: Payload, email: string): Promis
       })
     }
 
+    const ownedClients = await payload.find({
+      collection: 'oauthClients',
+      where: { user: { equals: user.id } },
+      limit: 100,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    for (const client of ownedClients.docs) {
+      await payload.delete({
+        collection: 'oauthClientResources',
+        where: { clientId: { equals: client.clientId } },
+        overrideAccess: true,
+      })
+      await payload.delete({
+        collection: 'oauthClients',
+        id: client.id,
+        overrideAccess: true,
+      })
+    }
+
     await payload.delete({
       collection: 'users',
       id: user.id,

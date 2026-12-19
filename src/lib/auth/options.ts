@@ -91,6 +91,35 @@ export function isAllowedMcpAdmin(
   return allowedIds.has(String(user.id))
 }
 
+async function verifyAllowedMcpAdmin(
+  payload: BasePayload | undefined,
+  user: (Record<string, unknown> & { id?: number | string | null; roles?: unknown }) | undefined,
+): Promise<boolean> {
+  if (!user) return false
+
+  if (payload && user.id !== undefined && user.id !== null) {
+    const rawId = String(user.id)
+    const numericId = Number(rawId)
+    const lookupId = Number.isInteger(numericId) && String(numericId) === rawId ? numericId : rawId
+
+    try {
+      const dbUser = (await payload.findByID({
+        collection: 'users',
+        disableErrors: true,
+        id: lookupId,
+        depth: 0,
+        overrideAccess: true,
+      })) as { id?: number | string | null; roles?: unknown } | null
+      return isAllowedMcpAdmin(dbUser)
+    } catch (err) {
+      payload.logger.error({ event: 'auth.mcp_admin_lookup_failed', err })
+      return false
+    }
+  }
+
+  return isAllowedMcpAdmin(user)
+}
+
 export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions {
   const baseURL = getAuthBaseURL()
   const resource = getMcpResourceURL()
@@ -130,28 +159,7 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
           })
         }
 
-        let isAdminUser = isAllowedMcpAdmin(sessionUser)
-
-        if (payload && sessionUser.id !== undefined && sessionUser.id !== null) {
-          const rawId = String(sessionUser.id)
-          const numericId = Number(rawId)
-          const lookupId =
-            Number.isInteger(numericId) && String(numericId) === rawId ? numericId : rawId
-
-          try {
-            const dbUser = (await payload.findByID({
-              collection: 'users',
-              disableErrors: true,
-              id: lookupId,
-              depth: 0,
-              overrideAccess: true,
-            })) as { id?: number | string | null; roles?: unknown } | null
-            isAdminUser = isAllowedMcpAdmin(dbUser)
-          } catch (err) {
-            payload.logger.error({ event: 'auth.consent_lookup_failed', err })
-            isAdminUser = false
-          }
-        }
+        const isAdminUser = await verifyAllowedMcpAdmin(payload, sessionUser)
 
         if (!isAdminUser) {
           throw new APIError('FORBIDDEN', {
@@ -211,6 +219,24 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
         scopes: ['openid', 'profile', 'email', 'offline_access', ...MCP_SCOPES],
         allowDynamicClientRegistration: process.env.MCP_ALLOW_DCR === 'true',
         allowUnauthenticatedClientRegistration: false,
+        clientPrivileges: async ({ user }) => {
+          const allowed = await verifyAllowedMcpAdmin(payload, user)
+          if (!allowed) {
+            throw new APIError('FORBIDDEN', {
+              message: 'Apenas administradores autorizados podem gerenciar credenciais OAuth/MCP.',
+            })
+          }
+          return true
+        },
+        resourcePrivileges: async ({ user }) => {
+          const allowed = await verifyAllowedMcpAdmin(payload, user)
+          if (!allowed) {
+            throw new APIError('FORBIDDEN', {
+              message: 'Apenas administradores autorizados podem gerenciar credenciais OAuth/MCP.',
+            })
+          }
+          return true
+        },
       }),
       cimd({
         fetchClientMetadataResource,
