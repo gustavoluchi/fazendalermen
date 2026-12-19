@@ -4,7 +4,7 @@ import type { Page, Product } from '../payload-types'
 
 import { mergeOpenGraph } from './mergeOpenGraph'
 
-export const generateMeta = async (args: { doc: Page | Product }): Promise<Metadata> => {
+export const generateMeta = async (args: { doc: Page | Product | null }): Promise<Metadata> => {
   const { doc } = args || {}
 
   const ogImage =
@@ -13,7 +13,12 @@ export const generateMeta = async (args: { doc: Page | Product }): Promise<Metad
     'url' in doc.meta.image &&
     `${process.env.NEXT_PUBLIC_SERVER_URL}${doc.meta.image.url}`
 
+  const slug = typeof doc?.slug === 'string' ? doc.slug : undefined
+  const canonical = slug ? (slug === 'home' ? '/' : `/${slug}`) : undefined
+  const title = doc?.meta?.title || doc?.title || 'Fazenda Lermen'
+
   return {
+    ...(canonical ? { alternates: { canonical } } : {}),
     description: doc?.meta?.description,
     openGraph: mergeOpenGraph({
       ...(doc?.meta?.description
@@ -28,9 +33,9 @@ export const generateMeta = async (args: { doc: Page | Product }): Promise<Metad
             },
           ]
         : undefined,
-      title: doc?.meta?.title || doc?.title || 'Payload Ecommerce Template',
-      url: Array.isArray(doc?.slug) ? doc?.slug.join('/') : '/',
+      title,
+      url: canonical ?? '/',
     }),
-    title: doc?.meta?.title || doc?.title || 'Payload Ecommerce Template',
+    title,
   }
 }

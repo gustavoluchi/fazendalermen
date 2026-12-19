@@ -3,7 +3,9 @@ import { APIError, type RequiredDataFromCollectionSlug, type Where } from 'paylo
 import { z } from 'zod'
 
 import type { McpScope } from '@/lib/auth/options'
+import { AVAILABILITY_VALUES, PREGNANCY_VALUES, SEX_VALUES } from '@/lib/livestock'
 import type { McpAuthenticatedContext } from '@/lib/mcp/auth'
+import { ORDER_STATUS_VALUES } from '@/lib/orderStatus'
 import type { Category, Order, Product, Variant } from '@/payload-types'
 
 export const MCP_SERVER_INFO = {
@@ -22,17 +24,26 @@ const ANIMAL_CATEGORY_VALUES = [
   'terneiro-lote',
 ] as const
 const PRODUCT_STATUS_VALUES = ['draft', 'published'] as const
-const ORDER_STATUS_VALUES = ['pending', 'processing', 'completed', 'cancelled', 'refunded'] as const
 
 const livestockInputSchema = z.object({
   breed: z.enum(BREED_VALUES).optional().describe('Raça do animal'),
   affix: z.enum(AFFIX_VALUES).optional().describe('Afixo / Cabanha'),
   animalCategory: z.enum(ANIMAL_CATEGORY_VALUES).optional().describe('Categoria do animal'),
+  sex: z.enum(SEX_VALUES).optional().describe('Sexo do animal ou lote'),
   registration: z.string().optional().describe('Registro genealógico (ex: ARCO PO, ABA PO)'),
   tattoo: z.string().optional().describe('Tatuagem ou identificação (ex: REAL 412)'),
+  birthDate: z.string().optional().describe('Data de nascimento (ISO 8601)'),
   averageWeightKg: z.number().nonnegative().optional().describe('Peso médio em kg'),
+  weighedAt: z.string().optional().describe('Data da pesagem (ISO 8601)'),
   ageMonths: z.number().int().nonnegative().optional().describe('Idade em meses'),
   lineage: z.string().optional().describe('Linhagem ou genealogia'),
+  sire: z.string().optional().describe('Pai'),
+  dam: z.string().optional().describe('Mãe'),
+  pedigree: z.string().optional().describe('Pedigree / Observações genealógicas'),
+  pregnancyStatus: z.enum(PREGNANCY_VALUES).optional().describe('Situação de prenhez'),
+  reproductiveEvaluation: z.string().optional().describe('Avaliação reprodutiva'),
+  geneticEvaluation: z.string().optional().describe('Avaliações genéticas / DEPs'),
+  trainingAchievements: z.string().optional().describe('Treinamento e conquistas'),
 })
 
 type ToolContent = {
@@ -121,6 +132,10 @@ function serializeProductSummary(doc: Product) {
     priceInBRLFormatted: formatBRLFromCents(doc.priceInBRL),
     priceInBRLEnabled: doc.priceInBRLEnabled ?? false,
     inventory: doc.inventory ?? null,
+    availability: doc.availability ?? 'available',
+    featured: doc.featured ?? false,
+    negotiablePrice: doc.negotiablePrice ?? false,
+    soldAt: doc.soldAt ?? null,
     enableVariants: doc.enableVariants ?? false,
     livestock: doc.livestock ?? null,
     categories: (doc.categories ?? []).map(serializeCategoryRef),
@@ -172,6 +187,11 @@ function serializeOrderDetail(order: Order) {
     buyerName: order.buyerName ?? null,
     buyerPhone: order.buyerPhone ?? null,
     customerEmail: order.customerEmail ?? null,
+    depositAmount: order.depositAmount ?? null,
+    depositPaid: order.depositPaid ?? false,
+    reservationExpiresAt: order.reservationExpiresAt ?? null,
+    negotiatedAmount: order.negotiatedAmount ?? null,
+    freightQuoteAmount: order.freightQuoteAmount ?? null,
     shippingAddress: order.shippingAddress ?? null,
     items: (order.items ?? []).map((item) => ({
       product:
@@ -665,6 +685,12 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
           .optional()
           .describe('Whether BRL price is enabled (defaults to true when priceInBRL is provided)'),
         inventory: z.number().int().nonnegative().optional().describe('Available stock quantity'),
+        availability: z
+          .enum(AVAILABILITY_VALUES)
+          .optional()
+          .describe('Availability status: available, reserved, or sold'),
+        featured: z.boolean().optional().describe('Whether the animal is featured'),
+        negotiablePrice: z.boolean().optional().describe('Whether the price is negotiable'),
         categories: z.array(z.number().int().positive()).optional().describe('Category IDs'),
         livestock: livestockInputSchema.optional().describe('Livestock / zootechnical details'),
         status: z
@@ -681,6 +707,9 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         priceInBRL,
         priceInBRLEnabled,
         inventory,
+        availability,
+        featured,
+        negotiablePrice,
         categories,
         livestock,
         status = 'draft',
@@ -702,6 +731,9 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
             data.priceInBRLEnabled = priceInBRLEnabled
           }
           if (inventory !== undefined) data.inventory = inventory
+          if (availability !== undefined) data.availability = availability
+          if (featured !== undefined) data.featured = featured
+          if (negotiablePrice !== undefined) data.negotiablePrice = negotiablePrice
           if (categories !== undefined) data.categories = categories
           if (livestock !== undefined) data.livestock = livestock
 
@@ -744,6 +776,12 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
           .describe('Updated price in BRL centavos (integer, e.g. 680000 = R$ 6.800,00)'),
         priceInBRLEnabled: z.boolean().optional().describe('Enable or disable BRL price'),
         inventory: z.number().int().nonnegative().optional().describe('Updated stock quantity'),
+        availability: z
+          .enum(AVAILABILITY_VALUES)
+          .optional()
+          .describe('Availability status: available, reserved, or sold'),
+        featured: z.boolean().optional().describe('Whether the animal is featured'),
+        negotiablePrice: z.boolean().optional().describe('Whether the price is negotiable'),
         categories: z.array(z.number().int().positive()).optional().describe('Category IDs'),
         livestock: livestockInputSchema
           .optional()
@@ -760,6 +798,9 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         priceInBRL,
         priceInBRLEnabled,
         inventory,
+        availability,
+        featured,
+        negotiablePrice,
         categories,
         livestock,
         status,
@@ -775,6 +816,9 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
           if (priceInBRL !== undefined) data.priceInBRL = priceInBRL
           if (priceInBRLEnabled !== undefined) data.priceInBRLEnabled = priceInBRLEnabled
           if (inventory !== undefined) data.inventory = inventory
+          if (availability !== undefined) data.availability = availability
+          if (featured !== undefined) data.featured = featured
+          if (negotiablePrice !== undefined) data.negotiablePrice = negotiablePrice
           if (categories !== undefined) data.categories = categories
           if (status !== undefined) data._status = status
 

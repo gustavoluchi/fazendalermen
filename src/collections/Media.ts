@@ -5,12 +5,26 @@ import {
   InlineToolbarFeature,
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 
 import { adminOnly } from '@/access/adminOnly'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+export const ALLOWED_MEDIA_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+  'video/mp4',
+  'video/webm',
+  'application/pdf',
+] as const
+
+const MAX_DEFAULT_FILE_BYTES = 15 * 1024 * 1024 // 15 MiB
+const MAX_VIDEO_FILE_BYTES = 50 * 1024 * 1024 // 50 MiB
 
 export const Media: CollectionConfig = {
   admin: {
@@ -26,6 +40,26 @@ export const Media: CollectionConfig = {
     delete: adminOnly,
     read: () => true,
     update: adminOnly,
+  },
+  hooks: {
+    beforeValidate: [
+      ({ req }) => {
+        const file = req.file
+        if (!file) return
+
+        const maxBytes = file.mimetype?.startsWith('video/')
+          ? MAX_VIDEO_FILE_BYTES
+          : MAX_DEFAULT_FILE_BYTES
+
+        if (typeof file.size === 'number' && file.size > maxBytes) {
+          const maxMb = Math.round(maxBytes / (1024 * 1024))
+          throw new APIError(
+            `Arquivo excede o limite máximo permitido de ${maxMb} MB.`,
+            400,
+          )
+        }
+      },
+    ],
   },
   fields: [
     {
@@ -47,5 +81,6 @@ export const Media: CollectionConfig = {
   ],
   upload: {
     staticDir: path.resolve(dirname, '../../public/media'),
+    mimeTypes: [...ALLOWED_MEDIA_MIME_TYPES],
   },
 }

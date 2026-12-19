@@ -1,6 +1,7 @@
 'use client'
 
 import { trackAddToCart } from '@/lib/analytics'
+import { effectiveInventory } from '@/lib/livestock'
 import { pricedVariants } from '@/lib/offers'
 import { Button } from '@/components/ui/button'
 import type { Product } from '@/payload-types'
@@ -53,6 +54,27 @@ export function AddToCart({ product }: Props) {
   )
 
   const disabled = useMemo<boolean>(() => {
+    if (product.availability === 'sold' || product.availability === 'reserved') {
+      return true
+    }
+
+    const herdTotalHeads =
+      product.herdGroup && typeof product.herdGroup === 'object'
+        ? product.herdGroup.totalHeads
+        : null
+
+    const maxStock = product.enableVariants
+      ? selectedVariant
+        ? effectiveInventory(
+            { inventory: selectedVariant.inventory, headCount: selectedVariant.headCount },
+            herdTotalHeads,
+          )
+        : 0
+      : effectiveInventory(
+          { inventory: product.inventory, headCount: product.headCount },
+          herdTotalHeads,
+        )
+
     const existingItem = cart?.items?.find((item) => {
       const productID = typeof item.product === 'object' ? item.product?.id : item.product
       const variantID = item.variant
@@ -71,29 +93,14 @@ export function AddToCart({ product }: Props) {
     })
 
     if (existingItem) {
-      const existingQuantity = existingItem.quantity
-
-      if (product.enableVariants) {
-        return existingQuantity >= (selectedVariant?.inventory || 0)
-      }
-      return existingQuantity >= (product.inventory || 0)
+      return existingItem.quantity >= maxStock
     }
 
-    if (product.enableVariants) {
-      if (!selectedVariant) {
-        return true
-      }
-
-      if ((selectedVariant.inventory ?? 0) <= 0) {
-        return true
-      }
-    } else {
-      if ((product.inventory ?? 0) <= 0) {
-        return true
-      }
+    if (product.enableVariants && !selectedVariant) {
+      return true
     }
 
-    return false
+    return maxStock <= 0
   }, [selectedVariant, cart?.items, product])
 
   return (

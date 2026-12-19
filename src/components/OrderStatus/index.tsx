@@ -1,17 +1,10 @@
+import { ORDER_STATUS_LABELS, type OrderStatusValue } from '@/lib/orderStatus'
 import type { OrderStatus as StatusOptions } from '@/payload-types'
 import { cn } from '@/utilities/cn'
 
 type Props = {
   status: StatusOptions
   className?: string
-}
-
-const statusLabels: Record<NonNullable<StatusOptions>, string> = {
-  pending: 'Pendente de aprovação',
-  processing: 'Aprovado',
-  completed: 'Concluído',
-  cancelled: 'Cancelado',
-  refunded: 'Reembolsado',
 }
 
 export const OrderStatus: React.FC<Props> = ({ status, className }) => {
@@ -21,12 +14,18 @@ export const OrderStatus: React.FC<Props> = ({ status, className }) => {
         'w-fit rounded px-2 py-0 font-mono text-xs tracking-widest uppercase',
         className,
         {
-          'bg-primary/10': status === 'processing',
+          'bg-primary/10':
+            status === 'processing' ||
+            status === 'reserved' ||
+            status === 'documentation' ||
+            status === 'awaiting_pickup' ||
+            status === 'in_transit',
           'bg-success': status === 'completed',
+          'bg-destructive/15 text-destructive': status === 'cancelled' || status === 'refunded',
         },
       )}
     >
-      {status ? (statusLabels[status] ?? status) : null}
+      {status ? (ORDER_STATUS_LABELS[status as OrderStatusValue] ?? status) : null}
     </div>
   )
 }

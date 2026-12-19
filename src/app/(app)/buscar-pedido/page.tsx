@@ -24,5 +24,9 @@ export const metadata: Metadata = {
     title: 'Localizar pedido',
     url: '/buscar-pedido',
   }),
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Localizar pedido',
 }

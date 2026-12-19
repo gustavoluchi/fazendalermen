@@ -18,5 +18,9 @@ export const metadata: Metadata = {
     title: 'Esqueci minha senha',
     url: '/esqueci-minha-senha',
   }),
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Esqueci minha senha',
 }

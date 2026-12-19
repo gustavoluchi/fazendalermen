@@ -47,6 +47,21 @@ export async function Footer() {
           >
             <FooterMenu menu={menu} />
           </Suspense>
+          <nav aria-label="Informações e políticas" className="flex flex-col gap-2 text-sm">
+            <p className="text-foreground font-medium">Informações</p>
+            <Link className="underline-offset-4 hover:underline" href="/como-comprar">
+              Como comprar
+            </Link>
+            <Link className="underline-offset-4 hover:underline" href="/perguntas-frequentes">
+              Perguntas frequentes
+            </Link>
+            <Link className="underline-offset-4 hover:underline" href="/termos-e-condicoes">
+              Termos e condições
+            </Link>
+            <Link className="underline-offset-4 hover:underline" href="/politica-de-privacidade">
+              Política de privacidade
+            </Link>
+          </nav>
         </div>
       </div>
       <div className="border-border border-t py-6 text-sm">

@@ -2,13 +2,8 @@ import { ViewItemListTracker } from '@/components/analytics/ViewItemListTracker'
 import { Grid } from '@/components/Grid'
 import { ProductGridItem } from '@/components/ProductGridItem'
 import configPromise from '@payload-config'
+import type { Metadata } from 'next'
 import { getPayload } from 'payload'
-
-export const metadata = {
-  description:
-    'Animais e lotes disponíveis na Fazenda Lermen: cordeiros Texel, carneiros reprodutores afixo REAL e bovinos Angus e Red Angus PO.',
-  title: 'Loja | Fazenda Lermen',
-}
 
 type SearchParams = { [key: string]: string | string[] | undefined }
 
@@ -16,9 +11,46 @@ type Props = {
   searchParams: Promise<SearchParams>
 }
 
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { category } = await searchParams
+  const categoryValue = Array.isArray(category) ? category[0] : category
+
+  if (categoryValue) {
+    try {
+      const payload = await getPayload({ config: configPromise })
+      const cat = await payload.findByID({
+        collection: 'categories',
+        id: categoryValue,
+        depth: 0,
+        disableErrors: true,
+        overrideAccess: false,
+      })
+      if (cat?.title) {
+        return {
+          alternates: { canonical: `/loja?category=${cat.id}` },
+          description: `Confira ${cat.title} disponíveis na Fazenda Lermen. Consulte genealogia, preços e solicite reserva pelo WhatsApp.`,
+          title: `${cat.title} | Loja`,
+        }
+      }
+    } catch {
+      // Fallback to default shop metadata
+    }
+  }
+
+  return {
+    alternates: { canonical: '/loja' },
+    description:
+      'Animais e lotes disponíveis na Fazenda Lermen: cordeiros Texel, carneiros reprodutores afixo REAL e bovinos Angus e Red Angus PO.',
+    title: 'Loja',
+  }
+}
+
 export default async function ShopPage({ searchParams }: Props) {
-  const { q: searchValue, sort, category } = await searchParams
+  const { q: searchValue, sort, category, availability, featured } = await searchParams
   const payload = await getPayload({ config: configPromise })
+
+  const availabilityValue = Array.isArray(availability) ? availability[0] : availability
+  const featuredValue = Array.isArray(featured) ? featured[0] : featured
 
   const products = await payload.find({
     collection: 'products',
@@ -32,49 +64,53 @@ export default async function ShopPage({ searchParams }: Props) {
       priceInBRL: true,
       enableVariants: true,
       variants: true,
+      availability: true,
+      featured: true,
+      negotiablePrice: true,
+      soldAt: true,
       livestock: true,
     },
     ...(sort ? { sort } : { sort: 'title' }),
-    ...(searchValue || category
-      ? {
-          where: {
-            and: [
+    where: {
+      and: [
+        {
+          _status: {
+            equals: 'published',
+          },
+        },
+        ...(availabilityValue && ['available', 'reserved', 'sold'].includes(availabilityValue)
+          ? [{ availability: { equals: availabilityValue } }]
+          : []),
+        ...(featuredValue === 'true' ? [{ featured: { equals: true } }] : []),
+        ...(searchValue
+          ? [
               {
-                _status: {
-                  equals: 'published',
+                or: [
+                  {
+                    title: {
+                      like: searchValue,
+                    },
+                  },
+                  {
+                    'meta.description': {
+                      like: searchValue,
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+        ...(category
+          ? [
+              {
+                categories: {
+                  contains: category,
                 },
               },
-              ...(searchValue
-                ? [
-                    {
-                      or: [
-                        {
-                          title: {
-                            like: searchValue,
-                          },
-                        },
-                        {
-                          'meta.description': {
-                            like: searchValue,
-                          },
-                        },
-                      ],
-                    },
-                  ]
-                : []),
-              ...(category
-                ? [
-                    {
-                      categories: {
-                        contains: category,
-                      },
-                    },
-                  ]
-                : []),
-            ],
-          },
-        }
-      : {}),
+            ]
+          : []),
+      ],
+    },
   })
 
   const resultsText = products.docs.length > 1 ? 'resultados' : 'resultado'

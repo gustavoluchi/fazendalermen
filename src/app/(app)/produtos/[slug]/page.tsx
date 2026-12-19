@@ -1,4 +1,5 @@
 import { getOffers, structuredOffer } from '@/lib/offers'
+import { getServerSideURL } from '@/utilities/getURL'
 import type { Media, Product } from '@/payload-types'
 
 import { TrackedProductLink } from '@/components/analytics/TrackedLink'
@@ -36,6 +37,9 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
   const seoImage = metaImage || (gallery.length ? (gallery[0]?.image as Media) : undefined)
 
   return {
+    alternates: {
+      canonical: `/produtos/${slug}`,
+    },
     description: product.meta?.description || '',
     openGraph: seoImage?.url
       ? {
@@ -75,13 +79,16 @@ export default async function ProductPage({ params }: Args) {
         image: item.image as Media,
       })) || []
 
+  const baseUrl = getServerSideURL().replace(/\/+$/, '')
   const metaImage = typeof product.meta?.image === 'object' ? product.meta?.image : undefined
+  const seoImage = metaImage || (gallery.length ? gallery[0]?.image : undefined)
   const productJsonLd = {
     name: product.title,
     '@context': 'https://schema.org',
     '@type': 'Product',
+    url: `${baseUrl}/produtos/${slug}`,
     description: product.meta?.description ?? product.title,
-    image: metaImage?.url,
+    image: seoImage?.url ? new URL(seoImage.url, baseUrl).toString() : undefined,
     offers: structuredOffer(product),
   }
 

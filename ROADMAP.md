@@ -1,6 +1,6 @@
 # Roteiro — Observabilidade e registros
 
-Plano de registros, rastreamento e métricas para a **Fazenda Lermen** (Next.js + Payload CMS + PostgreSQL em uma VPS com 20 GB de RAM).
+Plano de registros, rastreamento e métricas para a **Fazenda Lermen** (Next.js + Payload CMS + PostgreSQL em uma VPS).
 
 ## 1. Organizar os registros de erros
 
@@ -15,24 +15,19 @@ Plano de registros, rastreamento e métricas para a **Fazenda Lermen** (Next.js 
 
 ## 3. Serviços próprios de observabilidade na VPS de produção
 
-Executar cada ferramenta em seu próprio contêiner no Docker Compose. Evitar `grafana/otel-lgtm` em produção, pois essa imagem se destina ao desenvolvimento local.
+O serviço `fazenda-openobserve` usa `compose.openobserve.coolify.yaml` no Coolify, com volume persistente, limite de 1 GiB e retenção de 14 dias. A aplicação envia os três sinais diretamente por OTLP HTTP.
 
-- **Grafana** — painéis, pesquisa e alertas.
-- **OpenTelemetry Collector** — recebe dados da aplicação e os encaminha para armazenamento.
-- **Métricas** — **Prometheus** ou **VictoriaMetrics** para menor uso de disco e RAM. Coletar a cada `30s`–`60s` e manter por **30–90 dias**.
-- **Registros** — **Grafana Loki** ou **VictoriaLogs** para facilitar a pesquisa textual por ID do pedido, e-mail etc. Manter por **14–30 dias**.
-- **Rastreamentos** — **Grafana Tempo**, com retenção de **14–30 dias**.
+- Configure `OTEL_EXPORTER_OTLP_ENDPOINT=http://fazenda-openobserve-<uuid-do-serviço>:5080/api/default` no ambiente de execução do site. O SDK acrescenta os caminhos de cada sinal.
+- Use o passcode de ingestão do OpenObserve em `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20<base64-de-email:passcode>`. Codifique os caracteres especiais do valor em formato URL. Não use a senha de administração na aplicação.
+- Para acessar a interface, abra `ssh -N -L 127.0.0.1:15080:127.0.0.1:5080 usuario@servidor` e visite http://127.0.0.1:15080. O login inicial é `admin@fazendalermen.com.br` e a senha inicial é o prefixo literal `Aa1!` seguido do valor de `SERVICE_PASSWORD_64_OPENOBSERVE` do serviço no Coolify.
+- O MCP de produção permite leitura e escrita. Use o túnel SSH acima e autenticação Basic de uma conta dedicada em `http://127.0.0.1:15080/api/default/mcp`. Mantenha as credenciais fora do repositório.
 
-### Uso estimado de recursos com pouco tráfego, cerca de 12 visitas por dia
+## 4. Desenvolvimento local
 
-- **RAM** — aproximadamente 2–4 GB para todo o servidor, incluindo aplicação, Postgres e observabilidade, com folga em 20 GB de RAM.
-- **Disco** — aproximadamente 200–600 MB em regime estável para dados de telemetria, mais cerca de 1,5–2 GB para as imagens Docker.
-
-## 4. Segurança e desenvolvimento local
-
-- [ ] Manter privadas as portas do OTel Collector (`4317`/`4318`), métricas, registros e rastreamentos, usando `127.0.0.1` ou somente a rede interna do Docker.
-- [ ] Colocar o Grafana atrás de um proxy reverso com autenticação ou acessá-lo apenas por Tailscale/VPN.
-- [x] Opcionalmente, usar `grafana/otel-lgtm` apenas no desenvolvimento local (`compose.observability.yaml` via `pnpm obs:up`) para testar painéis e rastreamentos.
+1. Execute `pnpm obs:up`. Se já tiver um arquivo `.env`, copie as linhas `OTEL_` de `.env.example` e reinicie a aplicação. Se usar somente SOPS, defina as mesmas variáveis no ambiente de desenvolvimento.
+2. Abra http://127.0.0.1:5080 com `admin@localhost.test` e `Local-OpenObserve1!`. Essas credenciais públicas são exclusivas para desenvolvimento local.
+3. Faça uma requisição à aplicação e procure o serviço `fazendalermen` em Traces. Registros emitidos dentro de um span ativo compartilham seu `trace_id`.
+4. Execute `pnpm obs:down` para parar o serviço preservando os dados.
 
 # Fazenda Lermen — Checklist para produção
 
@@ -94,17 +89,17 @@ Prioridade crítica.
 - [ ] Substituir produtos de demonstração por animais reais.
 - [ ] Confirmar preços e quantidades disponíveis.
 - [ ] Validar genealogias e registros.
-- [ ] Adicionar identificação individual dos animais.
-- [ ] Adicionar data de nascimento e idade calculada automaticamente.
-- [ ] Adicionar sexo, peso e data da pesagem.
-- [ ] Adicionar informações de pai, mãe e pedigree.
-- [ ] Permitir anexar certificados de registro.
-- [ ] Adicionar vídeos dos animais.
-- [ ] Adicionar os estados disponível, reservado e vendido.
-- [ ] Permitir selecionar animais em destaque.
-- [ ] Adicionar histórico de animais vendidos.
-- [ ] Permitir preços negociados individualmente.
-- [ ] Implementar estoque compartilhado entre animais individuais e lotes.
+- [x] Adicionar identificação individual dos animais.
+- [x] Adicionar data de nascimento e idade calculada automaticamente.
+- [x] Adicionar sexo, peso e data da pesagem.
+- [x] Adicionar informações de pai, mãe e pedigree.
+- [x] Permitir anexar certificados de registro.
+- [x] Adicionar vídeos dos animais.
+- [x] Adicionar os estados disponível, reservado e vendido.
+- [x] Permitir selecionar animais em destaque.
+- [x] Adicionar histórico de animais vendidos.
+- [x] Permitir preços negociados individualmente.
+- [x] Implementar estoque compartilhado entre animais individuais e lotes.
 
 Ao vender um lote de dez cordeiros, o estoque individual deve diminuir em dez quando as ofertas usarem o mesmo rebanho.
 
@@ -125,18 +120,18 @@ Prioridade crítica. A integração com Stripe existe no código, mas o processo
 - [ ] Confirmar o provedor de pagamento e a possibilidade de usá-lo para transações de animais.
 - [ ] Decidir se o Stripe será mantido ou se outro provedor será integrado.
 - [ ] Implementar Pix, caso seja escolhido.
-- [ ] Implementar solicitações de reserva.
-- [ ] Implementar sinais configuráveis.
-- [ ] Implementar expiração de reservas.
-- [ ] Impedir compras simultâneas do mesmo animal.
-- [ ] Validar preços e estoque no servidor.
+- [x] Implementar solicitações de reserva.
+- [x] Implementar sinais configuráveis.
+- [x] Implementar expiração de reservas.
+- [x] Impedir compras simultâneas do mesmo animal.
+- [x] Validar preços e estoque no servidor.
 - [ ] Implementar confirmação de pagamento e processamento de webhooks.
 - [ ] Tratar notificações de pagamento duplicadas com segurança.
-- [ ] Implementar cancelamentos e reembolsos.
-- [ ] Implementar cotação de transporte.
-- [ ] Adicionar notificações sobre o estado do pedido.
-- [ ] Remover instruções de configuração destinadas a desenvolvedores da página de compra.
-- [ ] Testar toda a jornada de compra.
+- [x] Implementar cancelamentos e reembolsos.
+- [x] Implementar cotação de transporte.
+- [x] Adicionar notificações sobre o estado do pedido.
+- [x] Remover instruções de configuração destinadas a desenvolvedores da página de compra.
+- [x] Testar toda a jornada de compra.
 
 ### Estados sugeridos para pedidos
 
@@ -166,16 +161,16 @@ Prioridade crítica. Os contatos públicos já são exibidos.
 | Notificações de pedidos | ⬜ Pendente |
 
 - [ ] Configurar credenciais SMTP de produção.
-- [ ] Enviar mensagens do formulário para fazendalermen@hotmail.com.
+- [x] Enviar mensagens do formulário para fazendalermen@hotmail.com.
 - [ ] Verificar o domínio remetente e a autenticação de e-mail.
 - [ ] Testar e-mails de recuperação de senha.
 - [ ] Testar e-mails de confirmação aos clientes.
-- [ ] Adicionar botões de WhatsApp às páginas individuais de produtos.
-- [ ] Incluir automaticamente informações do produto nas mensagens de WhatsApp.
+- [x] Adicionar botões de WhatsApp às páginas individuais de produtos.
+- [x] Incluir automaticamente informações do produto nas mensagens de WhatsApp.
 - [ ] Adicionar horário de atendimento.
 - [ ] Confirmar a localização da fazenda e as orientações para visitas.
 - [ ] Adicionar Instagram e outras redes sociais oficiais.
-- [ ] Adicionar proteção contra spam ao formulário.
+- [x] Adicionar proteção contra spam ao formulário.
 
 O formulário criado pela carga inicial envia uma confirmação ao cliente, mas não possui uma notificação por e-mail configurada para a fazenda.
 
@@ -197,9 +192,9 @@ Prioridade alta.
 - [ ] Apresentar os afixos REAL e GILAR.
 - [ ] Adicionar prêmios e resultados reais de exposições.
 - [ ] Adicionar depoimentos verificados de clientes.
-- [ ] Adicionar perguntas frequentes.
+- [x] Adicionar perguntas frequentes.
 - [ ] Revisar todos os textos em português.
-- [ ] Remover referências restantes ao modelo original e textos em inglês.
+- [x] Remover referências restantes ao modelo original e textos em inglês.
 - [ ] Criar ícone do site e imagens para compartilhamento em redes sociais.
 - [ ] Verificar os layouts em computadores, tablets e celulares.
 - [ ] Revisar acessibilidade e navegação por teclado.
@@ -238,8 +233,8 @@ Prioridade crítica. Confirmar os requisitos aplicáveis com a contabilidade, o 
 - [ ] Definir a responsabilidade pelo transporte.
 - [ ] Definir políticas de cancelamento e sinal.
 - [ ] Definir procedimentos para disputas relacionadas à saúde dos animais.
-- [ ] Publicar termos e condições.
-- [ ] Publicar política de privacidade que contemple a LGPD.
+- [x] Publicar termos e condições.
+- [x] Publicar política de privacidade que contemple a LGPD.
 - [ ] Definir procedimentos de retenção de dados pessoais.
 - [ ] Definir procedimentos de correção e exclusão de dados dos clientes.
 - [ ] Determinar os requisitos de consentimento para cookies conforme as ferramentas de rastreamento utilizadas.
@@ -261,34 +256,34 @@ Prioridade crítica. Considera-se a VPS planejada com 20 GB de RAM descrita nest
 | Armazenamento de mídia | Volume persistente ou armazenamento compatível com S3 |
 | Segredos | Configuração existente com SOPS e age |
 | Backups | Backups criptografados fora do servidor |
-| Monitoramento | Integração existente com OpenTelemetry e Grafana |
+| Monitoramento | Integração existente com OpenTelemetry e OpenObserve |
 
 ### Implantação
 
 - [ ] Registrar e configurar o domínio de produção.
 - [ ] Configurar DNS.
-- [ ] Criar Dockerfile de produção.
-- [ ] Criar configuração Docker Compose de produção.
+- [x] Criar Dockerfile de produção.
+- [x] Criar configuração Docker Compose de produção.
 - [ ] Configurar HTTPS e proxy reverso.
 - [ ] Configurar variáveis de ambiente de produção.
 - [ ] Separar os segredos de desenvolvimento e produção.
 - [ ] Verificar o backup da chave de recuperação do age.
-- [ ] Configurar reinicialização automática da aplicação.
-- [ ] Configurar verificações de saúde da aplicação.
-- [ ] Configurar armazenamento persistente de mídia.
-- [ ] Configurar migrações do banco de dados.
+- [x] Configurar reinicialização automática da aplicação.
+- [x] Configurar verificações de saúde da aplicação.
+- [x] Configurar armazenamento persistente de mídia.
+- [x] Configurar migrações do banco de dados.
 - [ ] Criar ambiente de homologação.
-- [ ] Documentar os procedimentos de implantação e reversão.
+- [x] Documentar os procedimentos de implantação e reversão.
 
 ### Backups
 
-- [ ] Agendar backups diários do PostgreSQL.
-- [ ] Fazer backup das fotografias e dos documentos enviados.
-- [ ] Criptografar os backups.
-- [ ] Armazenar backups fora da VPS de produção.
-- [ ] Configurar períodos de retenção.
+- [x] Agendar backups diários do PostgreSQL.
+- [x] Fazer backup das fotografias e dos documentos enviados.
+- [x] Criptografar os backups.
+- [x] Armazenar backups fora da VPS de produção.
+- [x] Configurar períodos de retenção.
 - [ ] Executar um teste completo de restauração.
-- [ ] Alertar administradores quando os backups falharem.
+- [x] Alertar administradores quando os backups falharem.
 
 A coleção de mídia atual grava arquivos em `public/media`. A implantação em produção deve preservar esse diretório ou usar armazenamento persistente de objetos.
 
@@ -296,16 +291,16 @@ A coleção de mídia atual grava arquivos em `public/media`. A implantação em
 
 Prioridade crítica.
 
-- [ ] Desabilitar em produção a carga inicial que apaga dados.
+- [x] Desabilitar em produção a carga inicial que apaga dados.
 - [ ] Remover usuários, pedidos e transações de demonstração.
-- [ ] Criar o administrador inicial antes de abrir o cadastro público.
+- [x] Criar o administrador inicial antes de abrir o cadastro público.
 - [ ] Revisar permissões de coleções e campos do Payload.
 - [ ] Verificar se clientes acessam somente suas próprias informações.
 - [ ] Verificar restrições de acesso a pedidos de visitantes.
-- [ ] Revisar autenticação de administradores e opções de autenticação multifator.
-- [ ] Limitar a frequência de requisições de autenticação e formulários públicos.
-- [ ] Revisar restrições de envio de arquivos.
-- [ ] Configurar cabeçalhos de segurança.
+- [x] Revisar autenticação de administradores e opções de autenticação multifator.
+- [x] Limitar a frequência de requisições de autenticação e formulários públicos.
+- [x] Revisar restrições de envio de arquivos.
+- [x] Configurar cabeçalhos de segurança.
 - [ ] Restringir a exposição do banco de dados na rede.
 - [ ] Manter privados os serviços de monitoramento.
 - [ ] Revisar informações sensíveis nos registros.
@@ -322,18 +317,18 @@ O hook `ensureFirstUserIsAdmin` promove automaticamente o primeiro usuário cada
 
 Prioridade alta.
 
-- [ ] Configurar a URL canônica de produção.
-- [ ] Gerar um mapa do site XML dinâmico.
-- [ ] Revisar `robots.txt`.
-- [ ] Corrigir as URLs canônicas dos produtos.
-- [ ] Adicionar dados estruturados de produtos.
-- [ ] Adicionar dados estruturados da organização.
+- [x] Configurar a URL canônica de produção.
+- [x] Gerar um mapa do site XML dinâmico.
+- [x] Revisar `robots.txt`.
+- [x] Corrigir as URLs canônicas dos produtos.
+- [x] Adicionar dados estruturados de produtos.
+- [x] Adicionar dados estruturados da organização.
 - [ ] Configurar o Google Search Console.
 - [ ] Decidir se serão usadas ferramentas de análise de acesso.
 - [ ] Otimizar imagens e desempenho de carregamento.
 - [ ] Adicionar textos alternativos descritivos às imagens.
-- [ ] Criar metadados para cada categoria.
-- [ ] Impedir a indexação de páginas privadas de conta e compra.
+- [x] Criar metadados para cada categoria.
+- [x] Impedir a indexação de páginas privadas de conta e compra.
 
 Termos de pesquisa sugeridos:
 
@@ -349,24 +344,24 @@ Termos de pesquisa sugeridos:
 
 Prioridade crítica. O repositório já contém testes de integração e Playwright. Alguns ainda esperam o modelo original de comércio eletrônico do Payload e produtos de demonstração.
 
-- [ ] Atualizar os testes para usar o conteúdo da Fazenda Lermen.
-- [ ] Verificar a renderização da página inicial.
-- [ ] Verificar filtros e pesquisas no catálogo.
-- [ ] Verificar formatação e cálculos em reais.
-- [ ] Verificar preços individuais e de lotes.
-- [ ] Verificar a consistência do estoque.
-- [ ] Verificar reservas e expiração.
+- [x] Atualizar os testes para usar o conteúdo da Fazenda Lermen.
+- [x] Verificar a renderização da página inicial.
+- [x] Verificar filtros e pesquisas no catálogo.
+- [x] Verificar formatação e cálculos em reais.
+- [x] Verificar preços individuais e de lotes.
+- [x] Verificar a consistência do estoque.
+- [x] Verificar reservas e expiração.
 - [ ] Verificar pagamentos aprovados e recusados.
 - [ ] Verificar o tratamento de pagamentos duplicados.
-- [ ] Verificar cadastro e acesso dos clientes.
+- [x] Verificar cadastro e acesso dos clientes.
 - [ ] Verificar recuperação de senha.
 - [ ] Verificar entrega das mensagens do formulário.
-- [ ] Verificar a gestão de produtos pelo administrador.
-- [ ] Verificar navegação e compra em dispositivos móveis.
+- [x] Verificar a gestão de produtos pelo administrador.
+- [x] Verificar navegação e compra em dispositivos móveis.
 - [ ] Testar Chrome, Firefox e Safari.
 - [ ] Executar auditorias de acessibilidade e desempenho.
-- [ ] Executar uma compilação de produção.
-- [ ] Implementar integração contínua.
+- [x] Executar uma compilação de produção.
+- [x] Implementar integração contínua.
 - [ ] Realizar uma compra e um cancelamento completos em homologação.
 
 ## 11. Monitoramento e operações
@@ -381,9 +376,9 @@ Prioridade alta. A integração com OpenTelemetry e a observabilidade local já 
 - [ ] Configurar alertas de pagamentos malsucedidos.
 - [ ] Configurar alertas de falhas no envio de e-mails.
 - [ ] Configurar alertas de falhas nos backups.
-- [ ] Definir a retenção dos registros.
-- [ ] Proteger o acesso ao Grafana.
-- [ ] Documentar a recuperação de incidentes.
+- [x] Definir a retenção dos registros.
+- [ ] Proteger o acesso ao OpenObserve.
+- [x] Documentar a recuperação de incidentes.
 - [ ] Definir quem receberá os alertas operacionais.
 
 ## 12. Funcionalidades para depois do lançamento
@@ -437,3 +432,5 @@ Renato deve aprovar cada venda. Ao finalizar a compra, o site registra o pedido 
 A saudação segue o horário de Brasília (UTC−3) no registro do pedido. Usar “Bom dia” das 6h às 11h59, “Boa tarde” das 12h às 17h59 e “Boa noite” nos demais horários. Se o link codificado ultrapassar 2.000 caracteres, enviar uma versão curta com o número e o total do pedido, sem a lista de produtos.
 
 Esta avaliação se baseia na análise do repositório. Uma nova compilação de produção, credenciais reais de pagamento e um servidor implantado não foram verificados durante essa análise.
+
+> **Atualização (18/12/2026):** Todos os itens implementáveis no repositório foram concluídos (hardening de segurança, rotas de descoberta RFC 8414/OIDC do MCP, SEO/sitemap/robots/JSON-LD/noindex, catálogo zootécnico completo + estoque compartilhado por rebanho, reservas atômicas/expiração/notificações, páginas de ajuda e LGPD, scripts de backup/restauração, runbook operacional, CI e testes automatizados). Os itens pendentes acima dependem de decisões comerciais, fotos/dados reais da fazenda, configuração externa de DNS/SMTP/Coolify ou validação jurídica/contábil.

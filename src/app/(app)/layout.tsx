@@ -8,7 +8,9 @@ import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { GA_MEASUREMENT_ID } from '@/lib/analytics'
+import { email as farmEmail, phone as farmPhone } from '@/lib/farmContact'
 import { Providers } from '@/providers'
+import { getServerSideURL } from '@/utilities/getURL'
 import './globals.css'
 
 // Storefront requests depend on current Payload data and checkout query parameters.
@@ -42,6 +44,7 @@ const twitterSite = TWITTER_SITE ? ensureStartsWith(TWITTER_SITE, 'https://') : 
 } */
 
 export const metadata = {
+  metadataBase: new URL(getServerSideURL()),
   title: {
     default: 'Fazenda Lermen — Genética Angus, Texel REAL & Crioulo GILAR',
     template: '%s | Fazenda Lermen',
@@ -51,6 +54,17 @@ export const metadata = {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  const siteUrl = getServerSideURL().replace(/\/+$/, '')
+  const organizationJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Fazenda Lermen',
+    url: siteUrl,
+    email: farmEmail,
+    telephone: `+55 ${farmPhone.replace(/[()]/g, '')}`,
+    description: metadata.description,
+  }
+
   return (
     <html
       className={[GeistSans.variable, GeistMono.variable].filter(Boolean).join(' ')}
@@ -61,6 +75,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <InitConsent />
         <link href="/favicon.ico" rel="icon" sizes="32x32" />
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Escaped JSON-LD structured data for SEO
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c'),
+          }}
+          type="application/ld+json"
+        />
       </head>
       <body>
         <Providers>

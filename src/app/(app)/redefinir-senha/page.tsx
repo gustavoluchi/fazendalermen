@@ -20,5 +20,9 @@ export const metadata: Metadata = {
     title: 'Redefinir senha',
     url: '/redefinir-senha',
   }),
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Redefinir senha',
 }

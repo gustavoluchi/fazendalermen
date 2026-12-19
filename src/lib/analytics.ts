@@ -256,6 +256,7 @@ export type ContactPlacement =
   | 'contact_section'
   | 'footer'
   | 'checkout_confirmation'
+  | 'product_detail'
 
 export function trackContactClick(params: {
   channel: ContactChannel

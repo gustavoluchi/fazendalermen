@@ -1,6 +1,6 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { getPayload, type Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { POST as mcpPost } from '@/app/api/mcp/route'
 import { getMcpResourceURL } from '@/lib/auth/options'
@@ -349,5 +349,70 @@ describe('Admin MCP server tools', () => {
     })
     expect(completed.isError).toBe(false)
     expect(completed.parsed.status).toBe('completed')
+  })
+
+  it('enforces mcp:read offline_access read-only boundary and emits admin audit logs on writes', async () => {
+    const readOnlyToken = await mintAccessToken({ scope: 'mcp:read offline_access' })
+
+    const summary = await callTool(readOnlyToken, 'get_store_summary')
+    expect(summary.isError).toBe(false)
+
+    const createDenied = await callTool(readOnlyToken, 'create_product', {
+      title: 'Blocked ReadOnly Product',
+    })
+    expect(createDenied.isError).toBe(true)
+    expect(createDenied.parsed.error).toBe('insufficient_scope')
+
+    const updateProdDenied = await callTool(readOnlyToken, 'update_product', {
+      id: 1,
+      title: 'Nope',
+    })
+    expect(updateProdDenied.isError).toBe(true)
+    expect(updateProdDenied.parsed.error).toBe('insufficient_scope')
+
+    const updateOrderDenied = await callTool(readOnlyToken, 'update_order_status', {
+      id: 1,
+      status: 'processing',
+    })
+    expect(updateOrderDenied.isError).toBe(true)
+    expect(updateOrderDenied.parsed.error).toBe('insufficient_scope')
+
+    const infoSpy = vi.spyOn(payload.logger, 'info')
+    try {
+      const writeToken = await mintAccessToken({ scope: 'mcp:read orders:approve' })
+      const order = await payload.create({
+        collection: 'orders',
+        data: {
+          buyerName: 'Audit Log Test',
+          customerEmail: 'audit@example.com',
+          amount: 10000,
+          currency: 'BRL',
+          status: 'pending',
+          checkoutKey: `mcp-audit-${Date.now()}`,
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        const res = await callTool(writeToken, 'update_order_status', {
+          id: order.id,
+          status: 'processing',
+        })
+        expect(res.isError).toBe(false)
+        expect(infoSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: 'mcp.tool_call',
+            adminId: adminUserId,
+            tool: 'update_order_status',
+            outcome: 'ok',
+          }),
+          'MCP tool executed',
+        )
+      } finally {
+        await payload.delete({ collection: 'orders', id: order.id, overrideAccess: true })
+      }
+    } finally {
+      infoSpy.mockRestore()
+    }
   })
 })

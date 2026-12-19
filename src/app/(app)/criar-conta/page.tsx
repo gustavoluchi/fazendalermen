@@ -33,5 +33,9 @@ export const metadata: Metadata = {
     title: 'Criar conta',
     url: '/criar-conta',
   }),
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Criar conta',
 }

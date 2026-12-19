@@ -1,26 +1,20 @@
-# Optional local observability stack (Grafana + Loki + Tempo + Prometheus + OTel Collector)
-# Local development only — see ROADMAP.md for the production multi-container setup.
-# Usage:
-#   pnpm obs:up
-#   pnpm obs:down
-# Grafana UI: http://127.0.0.1:3001 (default login: admin / admin)
-# OTLP HTTP:  http://127.0.0.1:4318
-# OTLP gRPC:  http://127.0.0.1:4317
-
+# Local only. See .env.example for the matching OTLP Basic header.
 name: fazendalermen-obs
 
 services:
-  otel-lgtm:
-    image: grafana/otel-lgtm:latest
+  openobserve:
+    image: public.ecr.aws/zinclabs/openobserve:v1.2.0
     ports:
-      - "127.0.0.1:3001:3000"
-      - "127.0.0.1:4317:4317"
-      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:5080:5080"
     volumes:
-      - otel-lgtm-data:/data
+      - openobserve-data:/data
     environment:
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      ZO_ROOT_USER_EMAIL: admin@localhost.test
+      ZO_ROOT_USER_PASSWORD: Local-OpenObserve1!
+      ZO_DATA_DIR: /data
+      ZO_COMPACT_DATA_RETENTION_DAYS: "14"
+      ZO_TELEMETRY: "false"
+    mem_limit: 1g
 
 volumes:
-  otel-lgtm-data:
+  openobserve-data:

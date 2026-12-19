@@ -1,10 +1,13 @@
 import { Banner } from '@payloadcms/ui'
 import type React from 'react'
 
+import { isDestructiveSeedAllowed } from '@/lib/security'
 import { SeedButton } from './SeedButton'
 import './index.scss'
 
 export const BeforeDashboard: React.FC = () => {
+  const allowSeed = isDestructiveSeedAllowed()
+
   return (
     <div className="before-dashboard">
       <Banner className="before-dashboard__banner" type="success">
@@ -12,23 +15,28 @@ export const BeforeDashboard: React.FC = () => {
       </Banner>
       Primeiros passos:
       <ul className="before-dashboard__instructions">
+        {allowSeed ? (
+          <li>
+            <SeedButton />
+            {' para carregar os animais, categorias, páginas e fotos da Fazenda Lermen e depois '}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/">visite o site</a>
+            {' para ver o resultado.'}
+          </li>
+        ) : (
+          <li>
+            <a href="/admin/collections/products">Gerencie animais e lotes</a>
+            {' no catálogo da Fazenda Lermen.'}
+          </li>
+        )}
         <li>
-          <SeedButton />
-          {' para carregar os animais, categorias, páginas e fotos da Fazenda Lermen e depois '}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/">visite o site</a>
-          {' para ver o resultado.'}
+          <a href="/admin/collections/orders">Acompanhe os pedidos pendentes</a>
+          {' e confirme reservas e aprovações diretamente pelo painel.'}
         </li>
         <li>
-          {'Configure suas chaves do '}
-          <a
-            href="https://dashboard.stripe.com/test/apikeys"
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Stripe
-          </a>
-          {' no arquivo .env para receber pagamentos em Reais (BRL).'}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/">Visite a loja pública</a>
+          {' para conferir como os animais e páginas aparecem para os clientes.'}
         </li>
       </ul>
     </div>

@@ -22,6 +22,7 @@ import { betterAuth } from 'better-auth'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
 import { Categories } from '@/collections/Categories'
+import { HerdGroups } from '@/collections/HerdGroups'
 import { Media } from '@/collections/Media'
 import { Pages } from '@/collections/Pages'
 import { Users } from '@/collections/Users'
@@ -31,6 +32,7 @@ import { betterAuthOptions, buildBetterAuthOptions, getAuthBaseURL } from '@/lib
 import { createEmailAdapter } from '@/lib/emailAdapter'
 import { isFirstUserAdminAllowed } from '@/lib/security'
 import { createPayloadLogger } from '@/utilities/logger'
+import { expireReservations } from './endpoints/expireReservations'
 import { requestOrder } from './endpoints/requestOrder'
 import { plugins } from './plugins'
 
@@ -73,7 +75,7 @@ export default buildConfig({
     },
     user: Users.slug,
   },
-  collections: [Users, Pages, Categories, Media],
+  collections: [Users, Pages, Categories, HerdGroups, Media],
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
@@ -115,7 +117,7 @@ export default buildConfig({
     },
   }),
   email: createEmailAdapter(),
-  endpoints: [requestOrder],
+  endpoints: [requestOrder, expireReservations],
   globals: [Header, Footer],
   i18n: {
     fallbackLanguage: 'pt',
@@ -135,10 +137,12 @@ export default buildConfig({
       skipCollections: ['user'],
       adminGroup: 'Autenticação',
       roleField: 'roles',
-      firstUserAdmin: {
-        adminRole: 'admin',
-        defaultRole: 'customer',
-      },
+      firstUserAdmin: isFirstUserAdminAllowed()
+        ? {
+            adminRole: 'admin',
+            defaultRole: 'customer',
+          }
+        : false,
       customizeCollection: (modelKey, collection) => {
         const labels = betterAuthCollectionLabels[modelKey]
         return {

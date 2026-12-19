@@ -39,5 +39,9 @@ export const metadata: Metadata = {
     title: 'Entrar',
     url: '/entrar',
   },
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Entrar',
 }

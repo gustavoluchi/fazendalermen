@@ -18,5 +18,9 @@ export const metadata: Metadata = {
     title: 'Sair',
     url: '/sair',
   }),
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Sair',
 }

@@ -78,6 +78,12 @@ export default async function Order({ params, searchParams }: PageProps) {
       },
       select: {
         amount: true,
+        negotiatedAmount: true,
+        depositAmount: true,
+        depositPaid: true,
+        reservationExpiresAt: true,
+        freightQuoteAmount: true,
+        freightNotes: true,
         currency: true,
         items: true,
         customerEmail: true,
@@ -159,6 +165,42 @@ export default async function Order({ params, searchParams }: PageProps) {
             </div>
           ) : null}
         </div>
+
+        {(order.depositAmount != null ||
+          order.negotiatedAmount != null ||
+          order.freightQuoteAmount != null ||
+          order.reservationExpiresAt) && (
+          <div className="bg-muted/40 grid gap-4 rounded-lg border p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            {order.negotiatedAmount != null && (
+              <div>
+                <p className="text-primary/50 font-mono text-xs uppercase">Valor negociado</p>
+                <Price className="mt-1 font-medium" amount={order.negotiatedAmount} />
+              </div>
+            )}
+            {order.depositAmount != null && (
+              <div>
+                <p className="text-primary/50 font-mono text-xs uppercase">
+                  Sinal {order.depositPaid ? '(pago)' : '(pendente)'}
+                </p>
+                <Price className="mt-1 font-medium" amount={order.depositAmount} />
+              </div>
+            )}
+            {order.freightQuoteAmount != null && (
+              <div>
+                <p className="text-primary/50 font-mono text-xs uppercase">Cotação de frete</p>
+                <Price className="mt-1 font-medium" amount={order.freightQuoteAmount} />
+              </div>
+            )}
+            {order.reservationExpiresAt && (
+              <div>
+                <p className="text-primary/50 font-mono text-xs uppercase">Reserva válida até</p>
+                <p className="mt-1 font-medium">
+                  {formatDateTime({ date: order.reservationExpiresAt, format: 'dd/MM/yyyy' })}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {order.items ? (
           <div>

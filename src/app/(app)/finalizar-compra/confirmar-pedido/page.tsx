@@ -17,5 +17,9 @@ export const metadata: Metadata = {
     title: 'Confirmando pedido',
     url: '/finalizar-compra/confirmar-pedido',
   }),
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Confirmando pedido',
 }

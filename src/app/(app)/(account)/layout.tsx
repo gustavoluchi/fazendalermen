@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
 import { headers as getHeaders } from 'next/headers.js'
@@ -6,6 +7,13 @@ import { getPayload } from 'payload'
 import { RenderParams } from '@/components/RenderParams'
 import { AccountNav } from '@/components/AccountNav'
 import { isAllowedMcpAdmin } from '@/lib/auth/options'
+
+export const metadata: Metadata = {
+  robots: {
+    follow: false,
+    index: false,
+  },
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const headers = await getHeaders()

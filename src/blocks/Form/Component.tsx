@@ -57,6 +57,7 @@ export const FormBlock: React.FC<
 
   const [isLoading, setIsLoading] = useState(false)
   const [hasSubmitted, setHasSubmitted] = useState<boolean>()
+  const [honeypot, setHoneypot] = useState('')
   const [error, setError] = useState<{ message: string; status?: string } | undefined>()
   const router = useRouter()
 
@@ -66,10 +67,16 @@ export const FormBlock: React.FC<
       const submitForm = async () => {
         setError(undefined)
 
-        const dataToSend = Object.entries(data).map(([name, value]) => ({
-          field: name,
-          value,
-        }))
+        const dataToSend = [
+          ...Object.entries(data).map(([name, value]) => ({
+            field: name,
+            value,
+          })),
+          {
+            field: 'website',
+            value: honeypot,
+          },
+        ]
 
         // delay loading indicator by 1s
         loadingTimerID = setTimeout(() => {
@@ -128,7 +135,7 @@ export const FormBlock: React.FC<
 
       void submitForm()
     },
-    [router, formID, formFromProps?.title, redirect, confirmationType],
+    [router, formID, formFromProps?.title, redirect, confirmationType, honeypot],
   )
 
   return (
@@ -145,6 +152,16 @@ export const FormBlock: React.FC<
           {error ? <div>{`${error.status || '500'}: ${error.message || ''}`}</div> : null}
           {!hasSubmitted && (
             <form id={formID} onSubmit={handleSubmit(onSubmit)}>
+              <input
+                aria-hidden="true"
+                autoComplete="off"
+                className="hidden"
+                name="website"
+                onChange={(event) => setHoneypot(event.target.value)}
+                tabIndex={-1}
+                type="text"
+                value={honeypot}
+              />
               <div className="mb-4 last:mb-0">
                 {formFromProps?.fields?.map((field) => {
                     const Field = fields?.[field.blockType as keyof typeof fields] as

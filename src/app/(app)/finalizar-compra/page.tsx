@@ -20,5 +20,9 @@ export const metadata: Metadata = {
     title: 'Finalizar compra',
     url: '/finalizar-compra',
   }),
+  robots: {
+    follow: false,
+    index: false,
+  },
   title: 'Finalizar compra',
 }

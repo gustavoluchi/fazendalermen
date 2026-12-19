@@ -58,4 +58,8 @@ export default async function ConsentPage({ searchParams }: { searchParams: Sear
 export const metadata: Metadata = {
   title: 'Autorizar acesso | Fazenda Lermen',
   description: 'Confirme as permissões solicitadas para conectar um cliente externo.',
+  robots: {
+    follow: false,
+    index: false,
+  },
 }

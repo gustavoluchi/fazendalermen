@@ -7,6 +7,15 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { jwt } from 'better-auth/plugins'
 import type { BasePayload } from 'payload'
 import { verificationEmail } from './verificationEmail'
+import { createRateLimiter, getClientIpFromHeaders, parsePositiveInt } from '@/lib/rateLimit'
+
+const authRateLimiter = createRateLimiter()
+const AUTH_RATE_LIMITED_PATHS = [
+  '/sign-in/',
+  '/sign-up/',
+  '/request-password-reset',
+  '/forget-password',
+]
 
 export const MCP_SCOPES = ['mcp:read', 'products:write', 'orders:approve'] as const
 export type McpScope = (typeof MCP_SCOPES)[number]
@@ -139,6 +148,22 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (
+          process.env.DISABLE_AUTH_RATE_LIMIT !== 'true' &&
+          AUTH_RATE_LIMITED_PATHS.some((prefix) => ctx.path.startsWith(prefix))
+        ) {
+          const defaultMax = process.env.NODE_ENV === 'production' ? 30 : 300
+          const maxRequests = parsePositiveInt(process.env.AUTH_RATE_LIMIT_MAX, defaultMax)
+          const windowMs = parsePositiveInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS, 60_000)
+          const ip = getClientIpFromHeaders(ctx.headers)
+          const rate = authRateLimiter.check(`auth:${ip}`, maxRequests, windowMs)
+          if (!rate.allowed) {
+            throw new APIError('TOO_MANY_REQUESTS', {
+              message: 'Muitas tentativas. Aguarde um instante e tente novamente.',
+            })
+          }
+        }
+
         if (ctx.path === '/send-verification-email' && !(await getSessionFromCtx(ctx))) {
           throw new APIError('UNAUTHORIZED')
         }

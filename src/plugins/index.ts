@@ -12,8 +12,14 @@ import { isAdmin } from '@/access/isAdmin'
 import { isDocumentOwner } from '@/access/isDocumentOwner'
 import { ProductsCollection } from '@/collections/Products'
 import { currenciesConfig } from '@/lib/currencies'
+import { markOrderItemsSold, restoreOrderItems } from '@/lib/inventoryReservation'
+import { sendOrderStatusChangedEmail } from '@/lib/orderNotifications'
+import { ORDER_STATUS_OPTIONS } from '@/lib/orderStatus'
+import { createRateLimiter, getClientIpFromHeaders, parsePositiveInt } from '@/lib/rateLimit'
 import type { Page, Product } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
+
+const formRateLimiter = createRateLimiter()
 
 const generateTitle: GenerateTitle<Product | Page> = ({ doc }) => {
   return doc?.title
@@ -46,6 +52,41 @@ export const plugins: Plugin[] = [
       },
       admin: {
         group: 'Conteúdo',
+      },
+      hooks: {
+        beforeValidate: [
+          ({ data, req }) => {
+            if (req.headers && process.env.DISABLE_FORM_RATE_LIMIT !== 'true') {
+              const defaultMax = process.env.NODE_ENV === 'production' ? 10 : 100
+              const maxRequests = parsePositiveInt(process.env.FORM_RATE_LIMIT_MAX, defaultMax)
+              const windowMs = parsePositiveInt(process.env.FORM_RATE_LIMIT_WINDOW_MS, 60_000)
+              const ip = getClientIpFromHeaders(req.headers)
+              const rate = formRateLimiter.check(`form:${ip}`, maxRequests, windowMs)
+              if (!rate.allowed) {
+                throw new APIError('Muitas mensagens enviadas. Aguarde um instante.', 429)
+              }
+            }
+
+            if (Array.isArray(data?.submissionData)) {
+              const honeypot = data.submissionData.find(
+                (entry: { field?: unknown; value?: unknown }) => entry?.field === 'website',
+              )
+              if (
+                honeypot &&
+                typeof honeypot.value === 'string' &&
+                honeypot.value.trim().length > 0
+              ) {
+                throw new APIError('Envio bloqueado.', 400)
+              }
+
+              data.submissionData = data.submissionData.filter(
+                (entry: { field?: unknown }) => entry?.field !== 'website',
+              )
+            }
+
+            return data
+          },
+        ],
       },
       labels: {
         singular: 'Envio de formulário',
@@ -121,6 +162,37 @@ export const plugins: Plugin[] = [
               return data
             },
           ],
+          afterChange: [
+            ...(defaultCollection.hooks?.afterChange ?? []),
+            async ({ doc, previousDoc, operation, req }) => {
+              if (operation !== 'update') return doc
+              if (req.context?.skipOrderSideEffects) return doc
+              if (previousDoc?.status === doc.status) return doc
+
+              if (
+                (doc.status === 'cancelled' || doc.status === 'refunded') &&
+                doc.stockDeducted &&
+                Array.isArray(doc.items)
+              ) {
+                await restoreOrderItems(req.payload, req, doc.items)
+                await req.payload.update({
+                  collection: 'orders',
+                  id: doc.id,
+                  data: { stockDeducted: false },
+                  context: { skipOrderSideEffects: true },
+                  overrideAccess: true,
+                  req,
+                })
+              }
+
+              if (doc.status === 'completed' && Array.isArray(doc.items)) {
+                await markOrderItemsSold(req.payload, req, doc.items)
+              }
+
+              void sendOrderStatusChangedEmail(req.payload, doc, previousDoc?.status)
+              return doc
+            },
+          ],
         },
         fields: [
           ...defaultCollection.fields.map((field) =>
@@ -128,14 +200,7 @@ export const plugins: Plugin[] = [
               ? {
                   ...field,
                   defaultValue: 'pending',
-
-                  options: [
-                    { label: 'Pendente de aprovação', value: 'pending' },
-                    { label: 'Aprovado', value: 'processing' },
-                    { label: 'Concluído', value: 'completed' },
-                    { label: 'Cancelado', value: 'cancelled' },
-                    { label: 'Reembolsado', value: 'refunded' },
-                  ],
+                  options: ORDER_STATUS_OPTIONS,
                 }
               : field,
           ),
@@ -151,6 +216,52 @@ export const plugins: Plugin[] = [
             type: 'text',
             label: 'Celular do comprador',
             admin: { position: 'sidebar' },
+          },
+          {
+            name: 'depositAmount',
+            type: 'number',
+            label: 'Valor do sinal (centavos)',
+            min: 0,
+            admin: { position: 'sidebar' },
+          },
+          {
+            name: 'depositPaid',
+            type: 'checkbox',
+            label: 'Sinal pago',
+            defaultValue: false,
+            admin: { position: 'sidebar' },
+          },
+          {
+            name: 'reservationExpiresAt',
+            type: 'date',
+            label: 'Expiração da reserva',
+            admin: { position: 'sidebar' },
+          },
+          {
+            name: 'negotiatedAmount',
+            type: 'number',
+            label: 'Valor negociado (centavos)',
+            min: 0,
+            admin: { position: 'sidebar' },
+          },
+          {
+            name: 'freightQuoteAmount',
+            type: 'number',
+            label: 'Cotação de frete (centavos)',
+            min: 0,
+            admin: { position: 'sidebar' },
+          },
+          {
+            name: 'freightNotes',
+            type: 'textarea',
+            label: 'Observações de transporte',
+          },
+          {
+            name: 'stockDeducted',
+            type: 'checkbox',
+            label: 'Estoque reservado',
+            defaultValue: false,
+            admin: { position: 'sidebar', readOnly: true },
           },
           {
             name: 'accessToken',
@@ -213,6 +324,28 @@ export const plugins: Plugin[] = [
     },
     products: {
       productsCollectionOverride: ProductsCollection,
+      variants: {
+        variantsCollectionOverride: ({ defaultCollection }) => ({
+          ...defaultCollection,
+          admin: {
+            ...defaultCollection.admin,
+            group: 'Loja',
+          },
+          fields: [
+            ...defaultCollection.fields,
+            {
+              name: 'headCount',
+              type: 'number',
+              label: 'Cabeças por lote',
+              min: 1,
+              defaultValue: 1,
+              admin: {
+                position: 'sidebar',
+              },
+            },
+          ],
+        }),
+      },
     },
   }),
   // Keep historical Stripe transaction fields, but prevent online payment before approval.

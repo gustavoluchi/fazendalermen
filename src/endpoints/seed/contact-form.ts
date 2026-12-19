@@ -21,6 +21,19 @@ export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = ()
         ]),
         subject: 'Recebemos sua mensagem — Fazenda Lermen',
       },
+      {
+        emailFrom: '"Fazenda Lermen" <contato@fazendalermen.com.br>',
+        emailTo: 'fazendalermen@hotmail.com',
+        message: richText([
+          paragraph('Nova mensagem recebida pelo formulário de contato do site:'),
+          paragraph('Nome: {{full-name}}'),
+          paragraph('E-mail: {{email}}'),
+          paragraph('Telefone / WhatsApp: {{phone}}'),
+          paragraph('Interesse principal: {{interest}}'),
+          paragraph('Mensagem: {{message}}'),
+        ]),
+        subject: 'Nova mensagem pelo site — Fazenda Lermen',
+      },
     ],
     fields: [
       {

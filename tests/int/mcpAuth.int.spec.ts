@@ -3,6 +3,14 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { GET as getProtectedResourceMetadata } from '@/app/.well-known/oauth-protected-resource/route'
+import {
+  GET as getAuthServerMetadataForApiAuth,
+  HEAD as headAuthServerMetadataForApiAuth,
+} from '@/app/.well-known/oauth-authorization-server/api/auth/route'
+import {
+  GET as getOpenIdConfigForApiAuth,
+  HEAD as headOpenIdConfigForApiAuth,
+} from '@/app/.well-known/openid-configuration/api/auth/route'
 import { GET as mcpGet, POST as mcpPost } from '@/app/api/mcp/route'
 import { getAuthBaseURL, getMcpResourceURL } from '@/lib/auth/options'
 import { getBetterAuth, requireMcpAdminAuth } from '@/lib/mcp/auth'
@@ -569,6 +577,124 @@ describe('MCP OAuth 2.1 security checklist', () => {
         process.env.MCP_RATE_LIMIT_MAX = prevMax
       }
       resetMcpRateLimit()
+    }
+  })
+
+  it('serves RFC 8414 and OIDC discovery metadata for /api/auth issuer', async () => {
+    const origin = getAuthBaseURL()
+    const prmRes = await getProtectedResourceMetadata(
+      new Request(`${origin}/.well-known/oauth-protected-resource`),
+    )
+    expect(prmRes.status).toBe(200)
+    const prm = (await prmRes.json()) as {
+      authorization_servers: string[]
+      resource: string
+      scopes_supported: string[]
+    }
+    expect(prm.resource).toBe(resource)
+    expect(prm.authorization_servers[0]).toBe(`${origin}/api/auth`)
+
+    const asUrl = `${origin}/.well-known/oauth-authorization-server/api/auth`
+    const asRes = await getAuthServerMetadataForApiAuth(new Request(asUrl))
+    expect(asRes.status).toBe(200)
+    const asHeadRes = await headAuthServerMetadataForApiAuth(new Request(asUrl, { method: 'HEAD' }))
+    expect(asHeadRes.status).toBe(200)
+
+    const metadata = (await asRes.json()) as Record<string, unknown>
+    expect(metadata.issuer).toBe(`${origin}/api/auth`)
+    expect(metadata.authorization_endpoint).toBe(`${origin}/api/auth/oauth2/authorize`)
+    expect(metadata.token_endpoint).toBe(`${origin}/api/auth/oauth2/token`)
+    expect(metadata.client_id_metadata_document_supported).toBe(true)
+    expect(metadata.code_challenge_methods_supported).toContain('S256')
+    expect(metadata.registration_endpoint).toBeUndefined()
+
+    const oidcUrl = `${origin}/.well-known/openid-configuration/api/auth`
+    const oidcRes = await getOpenIdConfigForApiAuth(new Request(oidcUrl))
+    expect(oidcRes.status).toBe(200)
+    const oidcHeadRes = await headOpenIdConfigForApiAuth(new Request(oidcUrl, { method: 'HEAD' }))
+    expect(oidcHeadRes.status).toBe(200)
+    const oidcMeta = (await oidcRes.json()) as Record<string, unknown>
+    expect(oidcMeta.issuer).toBe(`${origin}/api/auth`)
+  })
+
+  it('rejects client_credentials grant on a client registered only for authorization_code + refresh_token', async () => {
+    const origin = getAuthBaseURL()
+    const auth = getBetterAuth(payload)
+    const testClientId = `mcp-no-cc-${Date.now()}`
+    const testClientSecret = 'super-secret-value-for-test-only'
+
+    const createdClient = await payload.create({
+      collection: 'oauthClients',
+      data: {
+        clientId: testClientId,
+        clientSecret: testClientSecret,
+        name: 'Muse Test Client',
+        redirectUris: ['https://example.com/callback'],
+        grantTypes: ['authorization_code', 'refresh_token'],
+        responseTypes: ['code'],
+        tokenEndpointAuthMethod: 'client_secret_basic',
+        scopes: ['mcp:read', 'offline_access'],
+      },
+      overrideAccess: true,
+    })
+
+    try {
+      const basicAuth = Buffer.from(`${testClientId}:${testClientSecret}`).toString('base64')
+      const res = await auth.handler(
+        new Request(`${origin}/api/auth/oauth2/token`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({
+            grant_type: 'client_credentials',
+            scope: 'mcp:read',
+          }).toString(),
+        }),
+      )
+      expect([400, 401, 403]).toContain(res.status)
+      const body = (await res.json()) as Record<string, unknown>
+      expect(body.access_token).toBeUndefined()
+    } finally {
+      await payload.delete({
+        collection: 'oauthClients',
+        id: createdClient.id,
+        overrideAccess: true,
+      })
+    }
+  })
+
+  it('immediately revokes MCP access when an admin user is demoted', async () => {
+    const token = await mintAccessToken({
+      sub: String(adminUserId),
+      scope: 'mcp:read',
+    })
+
+    const beforeRes = await mcpPost(
+      buildInitializeRequest(resource, { Authorization: `Bearer ${token}` }),
+    )
+    expect(beforeRes.status).toBe(200)
+
+    await payload.update({
+      collection: 'users',
+      id: adminUserId,
+      data: { roles: ['customer'] },
+      overrideAccess: true,
+    })
+
+    try {
+      const afterRes = await mcpPost(
+        buildInitializeRequest(resource, { Authorization: `Bearer ${token}` }),
+      )
+      expect(afterRes.status).toBe(403)
+    } finally {
+      await payload.update({
+        collection: 'users',
+        id: adminUserId,
+        data: { roles: ['admin'] },
+        overrideAccess: true,
+      })
     }
   })
 

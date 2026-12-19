@@ -52,7 +52,26 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
     gallery: true,
     priceInBRL: true,
     inventory: true,
+    availability: true,
+    featured: true,
+    negotiablePrice: true,
+    soldAt: true,
+    herdGroup: true,
+    headCount: true,
+    livestock: true,
     meta: true,
+  },
+  hooks: {
+    ...defaultCollection?.hooks,
+    beforeChange: [
+      ...(defaultCollection?.hooks?.beforeChange ?? []),
+      ({ data, originalDoc }) => {
+        if (data?.availability === 'sold' && !data?.soldAt && !originalDoc?.soldAt) {
+          data.soldAt = new Date().toISOString()
+        }
+        return data
+      },
+    ],
   },
   fields: [
     { name: 'title', type: 'text', label: 'Título', required: true },
@@ -236,6 +255,125 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
                     placeholder: 'Pai x Mãe ou linhagem de destaque',
                   },
                 },
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'sex',
+                      type: 'select',
+                      label: 'Sexo',
+                      options: [
+                        { label: 'Macho', value: 'macho' },
+                        { label: 'Fêmea', value: 'femea' },
+                        { label: 'Lote misto', value: 'misto' },
+                      ],
+                    },
+                    {
+                      name: 'birthDate',
+                      type: 'date',
+                      label: 'Data de nascimento',
+                    },
+                    {
+                      name: 'weighedAt',
+                      type: 'date',
+                      label: 'Data da pesagem',
+                    },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'sire',
+                      type: 'text',
+                      label: 'Pai',
+                    },
+                    {
+                      name: 'dam',
+                      type: 'text',
+                      label: 'Mãe',
+                    },
+                  ],
+                },
+                {
+                  name: 'pedigree',
+                  type: 'textarea',
+                  label: 'Pedigree / Observações genealógicas',
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'pregnancyStatus',
+                      type: 'select',
+                      label: 'Situação de prenhez',
+                      options: [
+                        { label: 'Não aplicável', value: 'nao-aplicavel' },
+                        { label: 'Prenhe', value: 'prenhe' },
+                        { label: 'Vazia', value: 'vazia' },
+                        { label: 'Exposta / Em cobertura', value: 'exposta' },
+                      ],
+                    },
+                    {
+                      name: 'reproductiveEvaluation',
+                      type: 'text',
+                      label: 'Avaliação reprodutiva',
+                    },
+                  ],
+                },
+                {
+                  name: 'geneticEvaluation',
+                  type: 'text',
+                  label: 'Avaliações genéticas / DEPs',
+                },
+                {
+                  name: 'trainingAchievements',
+                  type: 'textarea',
+                  label: 'Treinamento e conquistas',
+                },
+                {
+                  name: 'registrationCertificates',
+                  type: 'array',
+                  label: 'Certificados de registro',
+                  fields: [
+                    {
+                      name: 'label',
+                      type: 'text',
+                      label: 'Título do documento',
+                      required: true,
+                    },
+                    {
+                      name: 'file',
+                      type: 'upload',
+                      relationTo: 'media',
+                      label: 'Arquivo',
+                      required: true,
+                    },
+                  ],
+                },
+                {
+                  name: 'videos',
+                  type: 'array',
+                  label: 'Vídeos dos animais',
+                  fields: [
+                    {
+                      name: 'title',
+                      type: 'text',
+                      label: 'Título',
+                    },
+                    {
+                      name: 'video',
+                      type: 'upload',
+                      relationTo: 'media',
+                      label: 'Arquivo de vídeo',
+                    },
+                    {
+                      name: 'externalUrl',
+                      type: 'text',
+                      label: 'URL externa do vídeo (YouTube/Vimeo)',
+                    },
+                  ],
+                },
               ],
             },
             {
@@ -292,6 +430,68 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
           ],
         },
       ],
+    },
+    {
+      name: 'availability',
+      type: 'select',
+      label: 'Disponibilidade',
+      defaultValue: 'available',
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+      options: [
+        { label: 'Disponível', value: 'available' },
+        { label: 'Reservado', value: 'reserved' },
+        { label: 'Vendido', value: 'sold' },
+      ],
+    },
+    {
+      name: 'featured',
+      type: 'checkbox',
+      label: 'Animal em destaque',
+      defaultValue: false,
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'negotiablePrice',
+      type: 'checkbox',
+      label: 'Preço negociável',
+      defaultValue: false,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'soldAt',
+      type: 'date',
+      label: 'Data da venda',
+      admin: {
+        position: 'sidebar',
+        condition: (data) => data?.availability === 'sold',
+      },
+    },
+    {
+      name: 'herdGroup',
+      type: 'relationship',
+      relationTo: 'herdGroups',
+      label: 'Rebanho compartilhado',
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'headCount',
+      type: 'number',
+      label: 'Cabeças por unidade',
+      min: 1,
+      defaultValue: 1,
+      admin: {
+        position: 'sidebar',
+      },
     },
     {
       name: 'categories',

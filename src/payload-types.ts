@@ -10,7 +10,21 @@
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "OrderStatus".
  */
-export type OrderStatus = ('pending' | 'processing' | 'completed' | 'cancelled' | 'refunded') | null;
+export type OrderStatus =
+  | (
+      | 'pending'
+      | 'processing'
+      | 'awaiting_payment'
+      | 'partial_payment'
+      | 'reserved'
+      | 'documentation'
+      | 'awaiting_pickup'
+      | 'in_transit'
+      | 'completed'
+      | 'cancelled'
+      | 'refunded'
+    )
+  | null;
 /**
  * Supported timezones in IANA format.
  *
@@ -75,6 +89,7 @@ export interface Config {
     users: User;
     pages: Page;
     categories: Category;
+    herdGroups: HerdGroup;
     media: Media;
     sessions: Session;
     accounts: Account;
@@ -120,6 +135,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    herdGroups: HerdGroupsSelect<false> | HerdGroupsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     sessions: SessionsSelect<false> | SessionsSelect<true>;
     accounts: AccountsSelect<false> | AccountsSelect<true>;
@@ -270,6 +286,13 @@ export interface Order {
   checkoutKey?: string | null;
   buyerName?: string | null;
   buyerPhone?: string | null;
+  depositAmount?: number | null;
+  depositPaid?: boolean | null;
+  reservationExpiresAt?: string | null;
+  negotiatedAmount?: number | null;
+  freightQuoteAmount?: number | null;
+  freightNotes?: string | null;
+  stockDeducted?: boolean | null;
   accessToken?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -332,6 +355,31 @@ export interface Product {
     averageWeightKg?: number | null;
     ageMonths?: number | null;
     lineage?: string | null;
+    sex?: ('macho' | 'femea' | 'misto') | null;
+    birthDate?: string | null;
+    weighedAt?: string | null;
+    sire?: string | null;
+    dam?: string | null;
+    pedigree?: string | null;
+    pregnancyStatus?: ('nao-aplicavel' | 'prenhe' | 'vazia' | 'exposta') | null;
+    reproductiveEvaluation?: string | null;
+    geneticEvaluation?: string | null;
+    trainingAchievements?: string | null;
+    registrationCertificates?:
+      | {
+          label: string;
+          file: number | Media;
+          id?: string | null;
+        }[]
+      | null;
+    videos?:
+      | {
+          title?: string | null;
+          video?: (number | null) | Media;
+          externalUrl?: string | null;
+          id?: string | null;
+        }[]
+      | null;
   };
   relatedProducts?: (number | Product)[] | null;
   meta?: {
@@ -342,6 +390,12 @@ export interface Product {
     image?: (number | null) | Media;
     description?: string | null;
   };
+  availability?: ('available' | 'reserved' | 'sold') | null;
+  featured?: boolean | null;
+  negotiablePrice?: boolean | null;
+  soldAt?: string | null;
+  herdGroup?: (number | null) | HerdGroup;
+  headCount?: number | null;
   categories?: (number | Category)[] | null;
   /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
@@ -914,10 +968,23 @@ export interface Variant {
   inventory?: number | null;
   priceInBRLEnabled?: boolean | null;
   priceInBRL?: number | null;
+  headCount?: number | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "herdGroups".
+ */
+export interface HerdGroup {
+  id: number;
+  name: string;
+  totalHeads: number;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1531,6 +1598,10 @@ export interface PayloadLockedDocument {
         value: number | Category;
       } | null)
     | ({
+        relationTo: 'herdGroups';
+        value: number | HerdGroup;
+      } | null)
+    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
@@ -1860,6 +1931,17 @@ export interface CategoriesSelect<T extends boolean = true> {
   title?: T;
   generateSlug?: T;
   slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "herdGroups_select".
+ */
+export interface HerdGroupsSelect<T extends boolean = true> {
+  name?: T;
+  totalHeads?: T;
+  notes?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2274,6 +2356,7 @@ export interface VariantsSelect<T extends boolean = true> {
   inventory?: T;
   priceInBRLEnabled?: T;
   priceInBRL?: T;
+  headCount?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -2342,6 +2425,31 @@ export interface ProductsSelect<T extends boolean = true> {
         averageWeightKg?: T;
         ageMonths?: T;
         lineage?: T;
+        sex?: T;
+        birthDate?: T;
+        weighedAt?: T;
+        sire?: T;
+        dam?: T;
+        pedigree?: T;
+        pregnancyStatus?: T;
+        reproductiveEvaluation?: T;
+        geneticEvaluation?: T;
+        trainingAchievements?: T;
+        registrationCertificates?:
+          | T
+          | {
+              label?: T;
+              file?: T;
+              id?: T;
+            };
+        videos?:
+          | T
+          | {
+              title?: T;
+              video?: T;
+              externalUrl?: T;
+              id?: T;
+            };
       };
   relatedProducts?: T;
   meta?:
@@ -2351,6 +2459,12 @@ export interface ProductsSelect<T extends boolean = true> {
         image?: T;
         description?: T;
       };
+  availability?: T;
+  featured?: T;
+  negotiablePrice?: T;
+  soldAt?: T;
+  herdGroup?: T;
+  headCount?: T;
   categories?: T;
   generateSlug?: T;
   slug?: T;
@@ -2418,6 +2532,13 @@ export interface OrdersSelect<T extends boolean = true> {
   checkoutKey?: T;
   buyerName?: T;
   buyerPhone?: T;
+  depositAmount?: T;
+  depositPaid?: T;
+  reservationExpiresAt?: T;
+  negotiatedAmount?: T;
+  freightQuoteAmount?: T;
+  freightNotes?: T;
+  stockDeducted?: T;
   accessToken?: T;
   updatedAt?: T;
   createdAt?: T;
