@@ -29,6 +29,7 @@ import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
 import { betterAuthOptions, buildBetterAuthOptions, getAuthBaseURL } from '@/lib/auth/options'
 import { createEmailAdapter } from '@/lib/emailAdapter'
+import { isFirstUserAdminAllowed } from '@/lib/security'
 import { createPayloadLogger } from '@/utilities/logger'
 import { requestOrder } from './endpoints/requestOrder'
 import { plugins } from './plugins'
@@ -125,7 +126,7 @@ export default buildConfig({
   loggingLevels: {
     AuthenticationError: 'warn',
     Forbidden: 'warn',
-    NotFound: 'info',
+    NotFound: false,
     ValidationError: 'warn',
   },
   plugins: [

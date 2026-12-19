@@ -11,6 +11,7 @@ async function submit(
     user: loggedIn ? { id: 5, email: 'ana@example.com' } : null,
     query: {},
     payload: {
+      logger: { info: vi.fn() },
       create,
       findByID: async () => ({
         id: 1,
@@ -36,7 +37,7 @@ async function submit(
   const response = await requestOrder.handler(
     req as unknown as Parameters<typeof requestOrder.handler>[0],
   )
-  return { response, create }
+  return { response, create, log: req.payload.logger.info }
 }
 
 describe('Contato do comprador', () => {
@@ -45,7 +46,10 @@ describe('Contato do comprador', () => {
     { phone: '51912345678' },
     { phone: '(51) 91234-5678', email: 'ana@example.com' },
   ])('registra pedido de visitante sem endereço com %o', async (contact) => {
-    const { response, create } = await submit(contact)
+    const { response, create, log } = await submit(contact)
+    expect(log.mock.calls).toStrictEqual([
+      [{ event: 'orders.created', authenticated: false, itemCount: 1 }],
+    ])
     expect(response.status).toBe(200)
     const data = create.mock.calls[0][0].data
     expect(data.status).toBe('pending')
@@ -76,8 +80,9 @@ describe('Contato do comprador', () => {
     { phone: '123', email: 'ana@example.com' },
     { phone: '51912345678', email: 'invalido' },
   ])('recusa dados inválidos %o', async (contact) => {
-    const { response, create } = await submit(contact)
+    const { response, create, log } = await submit(contact)
     expect(response.status).toBe(400)
+    expect(log).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()
   })
 })

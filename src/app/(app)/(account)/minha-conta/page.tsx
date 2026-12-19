@@ -39,11 +39,8 @@ export default async function AccountPage() {
     })
 
     orders = ordersResult?.docs || []
-  } catch {
-    // when deploying this template on Payload Cloud, this page needs to build before the APIs are live
-    // so swallow the error here and simply render the page with fallback data where necessary
-    // in production you may want to redirect to a 404  page or at least log the error somewhere
-    // console.error(error)
+  } catch (err) {
+    payload.logger.error({ event: 'account.orders_failed', err })
   }
 
   return (

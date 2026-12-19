@@ -43,7 +43,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       headers: req.headers,
     })
   } catch (error) {
-    payload.logger.error({ err: error }, 'Error verifying token for live preview')
+    payload.logger.error({ event: 'preview.auth_failed', err: error })
     return new Response('Você não tem permissão para visualizar esta página.', { status: 403 })
   }
 

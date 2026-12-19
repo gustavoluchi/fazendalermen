@@ -36,6 +36,7 @@ const livestockInputSchema = z.object({
 })
 
 type ToolContent = {
+  failure?: unknown
   content: Array<{ type: 'text'; text: string }>
   isError?: boolean
 }
@@ -47,7 +48,7 @@ function jsonToolResult(data: unknown): ToolContent {
 }
 
 function errorToolResult(error: unknown, fallbackMessage: string): ToolContent {
-  if (error instanceof APIError) {
+  if (error instanceof APIError && error.status >= 400 && error.status < 500) {
     return {
       isError: true,
       content: [
@@ -63,23 +64,9 @@ function errorToolResult(error: unknown, fallbackMessage: string): ToolContent {
     }
   }
 
-  if (error instanceof Error) {
-    return {
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: JSON.stringify({
-            error: 'tool_error',
-            message: error.message || fallbackMessage,
-          }),
-        },
-      ],
-    }
-  }
-
   return {
     isError: true,
+    failure: error,
     content: [
       {
         type: 'text',
@@ -213,32 +200,27 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
   ) => {
     return async (args: TArgs): Promise<ToolContent> => {
       const startedAt = Date.now()
-      const result = await handler(args)
-      const durationMs = Date.now() - startedAt
-      if (result.isError) {
-        payload.logger.warn(
-          {
-            event: 'mcp.tool_call',
-            adminId: user.id,
-            clientId,
-            tool: toolName,
-            outcome: 'error',
-            durationMs,
-          },
-          'MCP tool returned error',
-        )
+      const audit = { event: 'mcp.tool_call', adminId: user.id, clientId, tool: toolName }
+      let response: ToolContent
+      try {
+        response = await handler(args)
+      } catch (err) {
+        payload.logger.error({
+          ...audit,
+          durationMs: Date.now() - startedAt,
+          outcome: 'error',
+          err,
+        })
+        throw err
+      }
+      const { failure, ...result } = response
+      const fields = { ...audit, durationMs: Date.now() - startedAt }
+      if ('failure' in response) {
+        payload.logger.error({ ...fields, outcome: 'error', err: failure })
+      } else if (result.isError) {
+        payload.logger.warn({ ...fields, outcome: 'rejected' })
       } else {
-        payload.logger.info(
-          {
-            event: 'mcp.tool_call',
-            adminId: user.id,
-            clientId,
-            tool: toolName,
-            outcome: 'ok',
-            durationMs,
-          },
-          'MCP tool executed',
-        )
+        payload.logger.info({ ...fields, outcome: 'ok' }, 'MCP tool executed')
       }
       return result
     }

@@ -108,7 +108,7 @@ export default async function Order({ params, searchParams }: PageProps) {
       order = orderResult
     }
   } catch (error) {
-    console.error(error)
+    payload.logger.error({ event: 'orders.detail_failed', err: error })
   }
 
   if (!order) {

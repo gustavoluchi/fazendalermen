@@ -20,6 +20,7 @@ export async function sendOrderAccessEmail({
 }: SendOrderAccessEmailArgs): Promise<SendOrderAccessEmailResult> {
   const payload = await getPayload({ config: configPromise })
 
+  let stage = 'lookup'
   try {
     const { docs: orders } = await payload.find({
       collection: 'orders',
@@ -48,7 +49,7 @@ export async function sendOrderAccessEmail({
         <p>Este link dá acesso aos detalhes do seu pedido.</p>
       `
 
-    console.log('[sendOrderAccessEmail] Email body:', emailBody)
+    stage = 'send'
 
     await payload.sendEmail({
       to: email,
@@ -56,9 +57,10 @@ export async function sendOrderAccessEmail({
       html: emailBody,
     })
 
+    payload.logger.info({ event: 'orders.access_email_sent' })
     return { success: true }
   } catch (err) {
-    payload.logger.error({ msg: 'Failed to send order access email', err })
+    payload.logger.error({ event: 'orders.access_email_failed', stage, err })
     return { success: true }
   }
 }

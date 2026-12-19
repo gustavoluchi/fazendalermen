@@ -1,3 +1,5 @@
+import pino from 'pino'
+import { createPayloadLogger } from './utilities/logger'
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http'
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
@@ -72,4 +74,16 @@ export function registerOpenTelemetry() {
 
   process.once('SIGTERM', shutdown)
   process.once('SIGINT', shutdown)
+}
+
+// Avoid initializing Payload while reporting an error during application startup.
+let requestLogger: pino.Logger | undefined
+
+export function logRequestError(err: unknown, method: string, route: string, routeType: string) {
+  if (process.env.DISABLE_LOGGING === 'true') return
+  if (!requestLogger) {
+    const { options, destination } = createPayloadLogger()
+    requestLogger = destination ? pino(options, destination) : pino(options)
+  }
+  requestLogger.error({ event: 'next.request_failed', err, method, route, routeType })
 }

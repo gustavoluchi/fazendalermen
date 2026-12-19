@@ -137,12 +137,14 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
           try {
             const dbUser = (await payload.findByID({
               collection: 'users',
+              disableErrors: true,
               id: lookupId,
               depth: 0,
               overrideAccess: true,
             })) as { id?: number | string | null; roles?: unknown } | null
             isAdminUser = isAllowedMcpAdmin(dbUser)
-          } catch {
+          } catch (err) {
+            payload.logger.error({ event: 'auth.consent_lookup_failed', err })
             isAdminUser = false
           }
         }
@@ -169,12 +171,17 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
       enabled: true,
       async sendResetPassword({ user, url }) {
         if (!payload) return
-        await payload.sendEmail({
-          to: user.email,
-          subject: 'Redefinição de senha — Fazenda Lermen',
-          html: `<p>Olá${user.name ? `, ${user.name}` : ''}.</p><p>Recebemos uma solicitação para redefinir sua senha na Fazenda Lermen.</p><p><a href="${url}">Clique aqui para definir uma nova senha</a></p><p>Se você não solicitou isso, ignore este e-mail.</p>`,
-          text: `Acesse o link para redefinir sua senha na Fazenda Lermen: ${url}`,
-        })
+        try {
+          await payload.sendEmail({
+            to: user.email,
+            subject: 'Redefinição de senha — Fazenda Lermen',
+            html: `<p>Olá${user.name ? `, ${user.name}` : ''}.</p><p>Recebemos uma solicitação para redefinir sua senha na Fazenda Lermen.</p><p><a href="${url}">Clique aqui para definir uma nova senha</a></p><p>Se você não solicitou isso, ignore este e-mail.</p>`,
+            text: `Acesse o link para redefinir sua senha na Fazenda Lermen: ${url}`,
+          })
+        } catch (err) {
+          payload.logger.error({ event: 'auth.reset_email_failed', err })
+          throw err
+        }
       },
     },
     plugins: [

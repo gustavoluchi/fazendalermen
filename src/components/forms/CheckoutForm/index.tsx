@@ -90,15 +90,14 @@ export const CheckoutForm: React.FC<Props> = ({
                 const redirectUrl = `/pedidos/${confirmResult.orderID}${queryString ? `?${queryString}` : ''}`
 
                 // Clear the cart after successful payment
-                clearCart().catch((error) => {
-                  console.error('Erro ao limpar o carrinho após o pagamento', error)
+                clearCart().catch(() => {
+                  console.warn('checkout.cart_clear_failed')
                 })
 
                 // Redirect to order confirmation page
                 router.push(redirectUrl)
               }
             } catch (err) {
-              console.log({ err })
               const msg = err instanceof Error ? err.message : 'Algo deu errado.'
               setError(`Erro ao confirmar o pedido: ${msg}`)
               setIsLoading(false)

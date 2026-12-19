@@ -35,7 +35,9 @@ export default async function Orders() {
     })
 
     orders = ordersResult?.docs || []
-  } catch {}
+  } catch (err) {
+    payload.logger.error({ event: 'orders.list_failed', err })
+  }
 
   return (
     <div className="bg-primary-foreground w-full rounded-lg border p-8">

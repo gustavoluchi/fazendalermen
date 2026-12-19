@@ -67,9 +67,9 @@ export const seed = async ({
   payload: Payload
   req?: PayloadRequest
 }): Promise<void> => {
-  payload.logger.info('Populando banco de dados da Fazenda Lermen...')
+  payload.logger.info({ event: 'seed.started' })
 
-  payload.logger.info('— Limpando coleções e globais...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'cleanup' })
 
   await Promise.all(
     globals.map((global) =>
@@ -93,7 +93,7 @@ export const seed = async ({
     }
   }
 
-  payload.logger.info('— Criando cliente de demonstração...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'customer' })
 
   await payload.delete({
     collection: 'users',
@@ -105,7 +105,7 @@ export const seed = async ({
     },
   })
 
-  payload.logger.info('— Carregando imagens da Fazenda Lermen...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'media' })
 
   const [
     heroFile,
@@ -224,7 +224,7 @@ export const seed = async ({
     }),
   ])
 
-  payload.logger.info('— Criando tipos e opções de lotes...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'variants' })
 
   const modalidadeVariantType = await payload.create({
     collection: 'variantTypes',
@@ -261,7 +261,7 @@ export const seed = async ({
     }),
   ])
 
-  payload.logger.info('— Criando animais e lotes...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'products' })
 
   const productsSeed = buildProductsData({
     categories: {
@@ -358,7 +358,7 @@ export const seed = async ({
     data: { relatedProducts: [touroRedAngusPO.id, novilhasAngusPO.id, carneiroReal412.id] },
   })
 
-  payload.logger.info('— Criando formulário de contato e páginas...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'pages' })
 
   const contactForm = await payload.create({
     collection: 'forms',
@@ -392,7 +392,7 @@ export const seed = async ({
     }),
   ])
 
-  payload.logger.info('— Criando endereço e pedido de exemplo em BRL...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'orders' })
 
   await payload.create({
     collection: 'addresses',
@@ -470,7 +470,7 @@ export const seed = async ({
   // Keep reference to completedCart so TypeScript doesn't flag unused
   void completedCart
 
-  payload.logger.info('— Atualizando cabeçalho e rodapé...')
+  payload.logger.debug({ event: 'seed.progress', stage: 'globals' })
 
   await Promise.all([
     payload.updateGlobal({
@@ -552,5 +552,5 @@ export const seed = async ({
     }),
   ])
 
-  payload.logger.info('Banco de dados da Fazenda Lermen populado com sucesso!')
+  payload.logger.info({ event: 'seed.completed' })
 }

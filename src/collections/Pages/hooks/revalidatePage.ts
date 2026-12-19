@@ -13,7 +13,7 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = ({
     if (doc._status === 'published') {
       const path = doc.slug === 'home' ? '/' : `/${doc.slug}`
 
-      payload.logger.info(`Revalidating page at path: ${path}`)
+      payload.logger.debug({ event: 'pages.revalidate' })
 
       revalidatePath(path)
       //revalidateTag('pages-sitemap', 'max')
@@ -23,7 +23,7 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = ({
     if (previousDoc?._status === 'published' && doc._status !== 'published') {
       const oldPath = previousDoc.slug === 'home' ? '/' : `/${previousDoc.slug}`
 
-      payload.logger.info(`Revalidating old page at path: ${oldPath}`)
+      payload.logger.debug({ event: 'pages.revalidate' })
 
       revalidatePath(oldPath)
       //revalidateTag('pages-sitemap', 'max')

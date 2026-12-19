@@ -137,6 +137,11 @@ export const requestOrder: Endpoint = {
         status: 'pending',
       },
     })
+    req.payload.logger.info({
+      event: 'orders.created',
+      itemCount: items.length,
+      authenticated: Boolean(req.user),
+    })
     return Response.json({
       id: order.id,
       accessToken: req.user ? undefined : order.accessToken,

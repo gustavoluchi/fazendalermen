@@ -1,5 +1,5 @@
 import { context, logs, SeverityNumber, trace } from '@opentelemetry/api'
-import pino from 'pino'
+import type pino from 'pino'
 import pinoPretty from 'pino-pretty'
 
 const PINO_LEVEL_TO_OTEL: Record<number, { severityNumber: SeverityNumber; severityText: string }> =
@@ -12,70 +12,64 @@ const PINO_LEVEL_TO_OTEL: Record<number, { severityNumber: SeverityNumber; sever
     60: { severityNumber: SeverityNumber.FATAL, severityText: 'FATAL' },
   }
 
-type OperationalErrorLike = Error & {
-  isOperational?: boolean
-  status?: number
-}
+// Only application-controlled labels and measurements may cross the logging boundary.
+// Payload errors may contain SQL parameters, request data or email bodies, even in stacks.
+const fields = [
+  'event',
+  'outcome',
+  'reason',
+  'tool',
+  'clientId',
+  'adminId',
+  'userId',
+  'durationMs',
+  'route',
+  'routeType',
+  'method',
+  'itemCount',
+  'authenticated',
+  'stage',
+] as const
 
-function isOperationalClientError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false
-  const e = err as OperationalErrorLike
-  return e.isOperational === true && typeof e.status === 'number' && e.status >= 400 && e.status < 500
-}
-
-function emitToOtel(args: unknown[], level: number) {
-  if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT) return
-
-  const otelLogger = logs.getLogger('payload')
-  const severity = PINO_LEVEL_TO_OTEL[level] ?? {
-    severityNumber: SeverityNumber.INFO,
-    severityText: 'INFO',
+function logFields(value: unknown) {
+  const data: Record<string, string | number | boolean> = {}
+  if (!value || typeof value !== 'object') return data
+  const obj = value as Record<string, unknown>
+  for (const key of fields) {
+    const field = obj[key]
+    if (typeof field === 'number' || typeof field === 'boolean') data[key] = field
+    if (typeof field === 'string' && /^[a-zA-Z0-9_./()[\]-]{1,160}$/.test(field)) data[key] = field
   }
 
-  let body = ''
-  const attributes: Record<string, string | number | boolean> = {}
-
-  const [first, second] = args
-
-  if (typeof first === 'string') {
-    body = first
-  } else if (first && typeof first === 'object') {
-    const obj = first as Record<string, unknown>
-
-    if (typeof second === 'string') {
-      body = second
-    } else if (typeof obj.msg === 'string') {
-      body = obj.msg
+  const err = value instanceof Error ? value : obj.err
+  if (err && typeof err === 'object') {
+    const { name, status, code } = err as Record<string, unknown>
+    data['error.type'] = typeof name === 'string' && /^[\w.]{1,64}$/.test(name) ? name : 'Error'
+    if (err instanceof Error && typeof err.stack === 'string') {
+      // Retain only the source location, never the stack header or frame arguments.
+      const location = err.stack.match(
+        /\n\s+at [^\n]*?\/(src\/[\w./()[\]-]+\.[jt]sx?:\d+:\d+)\)?(?:\n|$)/,
+      )
+      if (location) data['error.source'] = location[1]
     }
-
-    if (obj.err && typeof obj.err === 'object') {
-      const err = obj.err as OperationalErrorLike
-      if (!body && typeof err.message === 'string') {
-        body = err.message
-      }
-      if (typeof err.name === 'string') {
-        attributes['error.type'] = err.name
-      }
-      if (typeof err.status === 'number') {
-        attributes['http.response.status_code'] = err.status
-      }
-      if (!isOperationalClientError(err) && typeof err.stack === 'string') {
-        attributes['exception.stacktrace'] = err.stack
-      }
-    }
-
-    for (const [key, value] of Object.entries(obj)) {
-      if (key === 'err' || key === 'msg') continue
-      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-        attributes[key] = value
-      }
-    }
+    if (typeof status === 'number') data['http.response.status_code'] = status
+    if (typeof code === 'string' && /^[A-Z0-9_]{2,32}$/.test(code)) data['error.code'] = code
   }
+  return data
+}
 
-  otelLogger.emit({
-    body: body || severity.severityText,
-    severityNumber: severity.severityNumber,
-    severityText: severity.severityText,
+function emitToOtel(attributes: ReturnType<typeof logFields>, level: number) {
+  if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim()) return
+  const severity = PINO_LEVEL_TO_OTEL[level]
+  if (!severity) return
+
+  logs.getLogger('payload').emit({
+    body: String(
+      attributes.event ??
+        attributes['error.type'] ??
+        `payload.${severity.severityText.toLowerCase()}`,
+    ),
+    ...severity,
     attributes,
     context: context.active(),
   })
@@ -93,23 +87,20 @@ export function createPayloadLogger() {
         span_id: spanContext.spanId,
       }
     },
-    serializers: {
-      err(err: unknown) {
-        if (isOperationalClientError(err)) {
-          const e = err as OperationalErrorLike
-          return {
-            name: e.name,
-            status: e.status,
-            message: e.message,
-          }
-        }
-        return pino.stdSerializers.err(err as Error)
-      },
-    },
     hooks: {
       logMethod(inputArgs, method, level) {
-        emitToOtel(inputArgs, level)
-        return method.apply(this, inputArgs)
+        const first = inputArgs[0]
+        const attributes = logFields(first)
+        try {
+          emitToOtel(attributes, level)
+        } catch {
+          // Export failures must not interrupt requests or suppress local diagnostics.
+        }
+        if (typeof first === 'string' && process.env.NODE_ENV === 'development' && level < 40) {
+          return method.call(this, first)
+        }
+        const message = String(attributes.event ?? attributes['error.type'] ?? 'payload.log')
+        return method.call(this, attributes, message)
       },
     },
   }

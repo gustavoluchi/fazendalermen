@@ -178,11 +178,13 @@ export function requireMcpAdminAuth(
         try {
           user = (await payload.findByID({
             collection: 'users',
+            disableErrors: true,
             id: lookupId,
             depth: 0,
             overrideAccess: true,
           })) as User | null
-        } catch {
+        } catch (err) {
+          payload.logger.error({ event: 'mcp.user_lookup_failed', err })
           user = null
         }
 
