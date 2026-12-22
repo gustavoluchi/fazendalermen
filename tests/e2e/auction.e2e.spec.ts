@@ -4,6 +4,7 @@ import { getPayload } from 'payload'
 
 import { settleAuction } from '../../src/lib/auctions/service'
 import { auctionTransaction, transactionSession } from '../../src/lib/auctions/transaction'
+import { getBetterAuth } from '../../src/lib/mcp/auth'
 import config from '../../src/payload.config'
 import { login } from '../helpers/login'
 import { cleanupTestUser, seedTestUser, testUser } from '../helpers/seedUser'
@@ -270,4 +271,76 @@ test('closes without bids, lists in auction filter, and displays cancellation on
   await page.reload()
   await expect(page.getByText('Leilão cancelado')).toBeVisible()
   await expect(page.getByText('Lote retirado pela Fazenda')).toBeVisible()
+})
+
+test('logs in as an existing approved buyer and places a bid', async ({ page }) => {
+  const slug = `lote-aprovado-${crypto.randomUUID()}`
+  const email = `${slug}@example.com`
+  const password = 'Lote-Teste-2026'
+  const { payload, auction } = await createLot(slug)
+
+  await getBetterAuth(payload).api.signUpEmail({
+    body: {
+      email,
+      name: 'Comprador Habilitado',
+      password,
+    },
+  })
+
+  const existingUser = (
+    await payload.find({
+      collection: 'users',
+      where: { email: { equals: email } },
+      limit: 1,
+      overrideAccess: true,
+    })
+  ).docs[0]
+  expect(existingUser).toBeDefined()
+
+  await payload.update({
+    collection: 'users',
+    id: existingUser.id,
+    data: { emailVerified: true },
+    overrideAccess: true,
+  })
+
+  await payload.create({
+    collection: 'auction-approvals',
+    data: {
+      buyer: existingUser.id,
+      phone: '(51) 99999-4321',
+      status: 'approved',
+    },
+    overrideAccess: true,
+  })
+
+  await page.goto(`/produtos/${slug}`)
+  await expect(page.getByText('Leilão aberto')).toBeVisible()
+  await page.getByRole('link', { name: 'Solicitar aprovação para dar lances' }).click()
+
+  await page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true }).click()
+  await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel('Senha', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Continuar' }).click()
+
+  await expect(page.getByText('Sua conta está habilitada para dar lances.')).toBeVisible()
+  await page.getByRole('link', { name: 'Voltar ao leilão' }).click()
+
+  await page.getByRole('button', { name: /Dar lance mínimo \(R\$\s*1\.000,00\)/ }).click()
+  await expect(page.getByText(/Confirme seu lance de R\$\s*1\.000,00\./)).toBeVisible()
+  await page.getByRole('button', { name: 'Confirmar lance' }).click()
+
+  await expect(page.getByText('Seu lance está na frente.')).toBeVisible()
+  await expect(page.getByText('1 lance')).toBeVisible()
+  await expect(page.getByText(/R\$\s*1\.000,00\s*\(seu lance\)/)).toBeVisible()
+
+  const bids = await payload.find({
+    collection: 'auction-bids',
+    where: {
+      and: [{ auction: { equals: auction.id } }, { buyer: { equals: existingUser.id } }],
+    },
+    overrideAccess: true,
+  })
+  expect(bids.totalDocs).toBe(1)
+  expect(bids.docs[0].amount).toBe(100_000)
 })
