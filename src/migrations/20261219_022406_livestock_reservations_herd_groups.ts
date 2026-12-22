@@ -1,6 +1,6 @@
-import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
+import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
-export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
    CREATE TYPE "public"."enum_products_livestock_sex" AS ENUM('macho', 'femea', 'misto');
   CREATE TYPE "public"."enum_products_livestock_pregnancy_status" AS ENUM('nao-aplicavel', 'prenhe', 'vazia', 'exposta');
@@ -135,7 +135,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_herd_groups_id_idx" ON "payload_locked_documents_rels" USING btree ("herd_groups_id");`)
 }
 
-export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
+export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
    ALTER TABLE "herd_groups" DISABLE ROW LEVEL SECURITY;
   ALTER TABLE "products_livestock_registration_certificates" DISABLE ROW LEVEL SECURITY;

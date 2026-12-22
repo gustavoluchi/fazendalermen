@@ -181,9 +181,9 @@ export const AccountForm: React.FC = () => {
 
   return (
     <div className="max-w-xl space-y-12">
-      {user && (
+      {user ? (
         <EmailVerification key={user.email} email={user.email} verified={!!user.emailVerified} />
-      )}
+      ) : null}
       <form onSubmit={handleSubmit(onSubmit)}>
         {!changePassword ? (
           <Fragment>

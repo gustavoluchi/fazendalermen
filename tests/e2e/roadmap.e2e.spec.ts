@@ -95,7 +95,7 @@ test.describe('Fazenda Lermen — Roadmap Features E2E', () => {
     expect(decodeURIComponent(href ?? '')).toContain('6.800,00')
 
     await page.goto(`/produtos/${SOLD_SLUG}`)
-    await expect(page.getByText('Vendido').first()).toBeVisible()
+    await expect(page.locator('p', { hasText: /^Vendido$/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Adicionar ao carrinho' })).toBeDisabled()
 
     await page.goto('/loja?availability=sold')

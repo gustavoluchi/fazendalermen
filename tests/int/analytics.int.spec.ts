@@ -212,14 +212,17 @@ describe('GA4 analytics helpers', () => {
         },
       },
     })
+    const cookieSpy = vi
+      .spyOn(document, 'cookie', 'get')
+      .mockReturnValue('_ga=GA1.1.987654321.1700000001')
     try {
-      document.cookie = '_ga=GA1.1.987654321.1700000001; path=/'
       window.localStorage.setItem(CONSENT_STORAGE_KEY, 'denied')
       expect(getGAClientId()).toBeUndefined()
 
       window.localStorage.setItem(CONSENT_STORAGE_KEY, 'granted')
       expect(getGAClientId()).toBe('987654321.1700000001')
     } finally {
+      cookieSpy.mockRestore()
       if (originalLocalStorage) {
         Object.defineProperty(window, 'localStorage', originalLocalStorage)
       }
@@ -255,13 +258,13 @@ describe('GA4 Measurement Protocol', () => {
       { clientId: '123.456', events: [{ name: 'purchase' }] },
       { fetchFn: fetchMock, measurementId: 'G-TEST12345', apiSecret: '' },
     )
-    expect(unconfigured).toEqual({ ok: false, skipped: 'unconfigured' })
+    expect(unconfigured).toStrictEqual({ ok: false, skipped: 'unconfigured' })
 
     const invalidClient = await sendMeasurementProtocolEvent(
       { clientId: 'bad', events: [{ name: 'purchase' }] },
       { fetchFn: fetchMock, measurementId: 'G-TEST12345', apiSecret: 'secret' },
     )
-    expect(invalidClient).toEqual({ ok: false, skipped: 'invalid_client_id' })
+    expect(invalidClient).toStrictEqual({ ok: false, skipped: 'invalid_client_id' })
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -293,7 +296,7 @@ describe('GA4 Measurement Protocol', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toContain('measurement_id=G-TEST12345')
     expect(url).toContain('api_secret=mp-secret')
-    expect(JSON.parse(init.body)).toEqual({
+    expect(JSON.parse(init.body)).toStrictEqual({
       client_id: '1234567890.1700000000',
       events: [
         {
@@ -342,7 +345,7 @@ describe('GA4 Measurement Protocol', () => {
     )
     expect(sent).toBe(true)
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-    expect(body.events[0]).toEqual({
+    expect(body.events[0]).toStrictEqual({
       name: 'auction_won',
       params: {
         auction_id: '5',
@@ -371,7 +374,7 @@ describe('GA4 Data API v1 client', () => {
         private_key: 'line1\\nline2',
       }),
     })
-    expect(config).toEqual({
+    expect(config).toStrictEqual({
       propertyId: '123456789',
       clientEmail: 'sa@project.iam.gserviceaccount.com',
       privateKey: 'line1\nline2',

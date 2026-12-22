@@ -90,12 +90,12 @@ test.describe('Admin Panel', () => {
     })
     await expect(dashboardArtifact).toBeVisible()
 
-    await expect(page.getByText('Conteúdo').first()).toBeVisible()
-    await expect(page.getByText('Loja').first()).toBeVisible()
-    await expect(page.getByText('Usuários').first()).toBeVisible()
-    await expect(page.getByText('Autenticação').first()).toBeVisible()
-    await expect(page.getByText('Cabeçalho').first()).toBeVisible()
-    await expect(page.getByText('Rodapé').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Conteúdo' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Loja' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Usuários' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Autenticação' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: 'Cabeçalho' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: 'Rodapé' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible()
 
     await page.goto('http://localhost:3000/admin/collections/users')

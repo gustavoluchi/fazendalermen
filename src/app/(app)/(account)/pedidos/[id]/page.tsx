@@ -191,14 +191,14 @@ export default async function Order({ params, searchParams }: PageProps) {
                 <Price className="mt-1 font-medium" amount={order.freightQuoteAmount} />
               </div>
             )}
-            {order.reservationExpiresAt && (
+            {order.reservationExpiresAt ? (
               <div>
                 <p className="text-primary/50 font-mono text-xs uppercase">Reserva válida até</p>
                 <p className="mt-1 font-medium">
                   {formatDateTime({ date: order.reservationExpiresAt, format: 'dd/MM/yyyy' })}
                 </p>
               </div>
-            )}
+            ) : null}
           </div>
         )}
 

@@ -61,7 +61,7 @@ export default async function AccountPage() {
           <Link className="underline" href="/habilitacao-leilao">
             Habilitação para leilões
           </Link>
-          {approval && <p>{approvalStatus[approval.status]}</p>}
+          {approval ? <p>{approvalStatus[approval.status]}</p> : null}
         </div>
       </div>
 

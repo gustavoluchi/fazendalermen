@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 // Run against an isolated dev database with Mailpit on ports 1025 and 8025.
 test('Confirmar e-mail pela Minha conta', async ({ page }) => {
+  // biome-ignore lint/suspicious/noSkippedTests: Conditionally skipped when MAILPIT_URL is not configured
   test.skip(!process.env.MAILPIT_URL, 'Requires a local Mailpit inbox')
   test.setTimeout(150000)
   const email = `conta-${Date.now()}@example.com`
@@ -35,6 +36,6 @@ test('Confirmar e-mail pela Minha conta', async ({ page }) => {
   await page.goto('/minha-conta')
   await expect(page.getByText('E-mail verificado', { exact: true })).toBeVisible()
   await expect(button).toHaveCount(0)
-  const edit = await api.patch(`/api/users/${user.id}`, { data: { email: 'novo-' + email } })
+  const edit = await api.patch(`/api/users/${user.id}`, { data: { email: `novo-${email}` } })
   expect((await edit.json()).doc.emailVerified).toBe(false)
 })

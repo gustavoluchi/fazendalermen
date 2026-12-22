@@ -449,7 +449,7 @@ test.describe('Admin-only MCP server', () => {
     await expect(page.getByRole('heading', { name: PHOTO_PRODUCT_TITLE })).toBeVisible()
     await expect(page.getByText('Reprodutor criado e ilustrado via MCP.')).toBeVisible()
 
-    const uploadedImg = page.locator(`img[alt="${PHOTO_ALT}"]`).first()
+    const uploadedImg = page.locator(`img.rounded-lg[alt="${PHOTO_ALT}"]`)
     await expect(uploadedImg).toBeVisible()
     await expect
       .poll(async () => uploadedImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
@@ -457,7 +457,9 @@ test.describe('Admin-only MCP server', () => {
 
     await login({ page, user: ADMIN_USER })
     await page.goto(`${baseURL}/minha-conta/muse-ai`)
-    await expect(page.getByText('upload_media').first()).toBeVisible()
-    await expect(page.getByText('update_product_gallery').first()).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: /^upload_media$/ })).toBeVisible()
+    await expect(
+      page.getByRole('listitem').filter({ hasText: /^update_product_gallery$/ }),
+    ).toBeVisible()
   })
 })

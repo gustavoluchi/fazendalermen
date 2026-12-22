@@ -72,7 +72,7 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
 
     expect(defaultConsentIndex).toBeGreaterThanOrEqual(0)
     expect(configIndex).toBeGreaterThan(defaultConsentIndex)
-    expect(initialDataLayer[defaultConsentIndex]).toEqual([
+    expect(initialDataLayer[defaultConsentIndex]).toStrictEqual([
       'consent',
       'default',
       expect.objectContaining({
@@ -95,7 +95,7 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
     )
 
     const afterAccept = await readDataLayer(page)
-    expect(findCommand(afterAccept, 'consent', 'update')).toEqual([
+    expect(findCommand(afterAccept, 'consent', 'update')).toStrictEqual([
       'consent',
       'update',
       {
@@ -121,13 +121,13 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
         const dl = await readDataLayer(page)
         return findCommand(dl, 'event', 'search')
       })
-      .toEqual(['event', 'search', { search_term: 'Texel' }])
+      .toStrictEqual(['event', 'search', { search_term: 'Texel' }])
 
     // Reloading with stored grant keeps banner hidden and sets default consent to granted
     await page.goto('/')
     await expect(banner).toBeHidden()
     const reloadedDataLayer = await readDataLayer(page)
-    expect(findCommand(reloadedDataLayer, 'consent', 'default')).toEqual([
+    expect(findCommand(reloadedDataLayer, 'consent', 'default')).toStrictEqual([
       'consent',
       'default',
       expect.objectContaining({
@@ -150,7 +150,7 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
     )
 
     const afterDeny = await readDataLayer(page)
-    expect(findCommand(afterDeny, 'consent', 'update')).toEqual([
+    expect(findCommand(afterDeny, 'consent', 'update')).toStrictEqual([
       'consent',
       'update',
       {
@@ -250,10 +250,16 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
       await expect(page).toHaveURL(/\/minha-conta|\/$/)
 
       // Grant consent and set a simulated _ga cookie
+      await page.context().addCookies([
+        {
+          name: '_ga',
+          value: 'GA1.1.1234567890.1700000000',
+          url: new URL('/', page.url()).href,
+        },
+      ])
       await page.addInitScript(
         ({ key }) => {
           window.localStorage.setItem(key, 'granted')
-          document.cookie = '_ga=GA1.1.1234567890.1700000000; path=/'
         },
         { key: CONSENT_STORAGE_KEY },
       )
@@ -269,7 +275,7 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
           const dl = await readDataLayer(page)
           return findCommand(dl, 'event', 'auction_approval_requested')
         })
-        .toEqual(['event', 'auction_approval_requested', { lot_slug: slug }])
+        .toStrictEqual(['event', 'auction_approval_requested', { lot_slug: slug }])
 
       // Approve buyer directly in DB so they can place a bid
       const approval = (
@@ -316,7 +322,7 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
           const dl = await readDataLayer(page)
           return findCommand(dl, 'event', 'place_bid')
         })
-        .toEqual([
+        .toStrictEqual([
           'event',
           'place_bid',
           {

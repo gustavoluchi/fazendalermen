@@ -252,7 +252,7 @@ describe('Livestock catalog, shared herd inventory, and reservation concurrency'
     ])
 
     const statuses = [resA.status, resB.status].sort()
-    expect(statuses).toEqual([200, 409])
+    expect(statuses).toStrictEqual([200, 409])
 
     const winnerRes = resA.status === 200 ? resA : resB
     const winner = (await winnerRes.json()) as { id: number }

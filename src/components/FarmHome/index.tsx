@@ -110,6 +110,7 @@ export function FarmHome({ hero, layout }: Pick<Page, 'hero' | 'layout'>) {
       </section>
 
       {photos[1] ? (
+        // biome-ignore lint/correctness/useUniqueElementIds: Page-level anchor target for #historia navigation
         <section id="historia" className="farm-story">
           <Media resource={photos[1]} fill size="(max-width: 720px) 100vw, 50vw" />
           <div>

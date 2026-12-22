@@ -98,7 +98,12 @@ test.describe('Muse AI integration page on /minha-conta', () => {
         name: 'Tutorial passo a passo: como integrar com o Muse AI',
       }),
     ).toBeVisible()
-    await expect(page.getByText(mcpUrl).first()).toBeVisible()
+    await expect(
+      page
+        .getByText('URL do servidor MCP', { exact: true })
+        .locator('..')
+        .getByText(mcpUrl, { exact: true }),
+    ).toBeVisible()
 
     // Create credential
     const credentialName = 'Muse AI — E2E Teste'

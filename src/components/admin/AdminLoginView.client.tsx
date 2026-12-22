@@ -5,7 +5,7 @@ import { useConfig } from '@payloadcms/ui'
 import { createAuthClient } from 'better-auth/react'
 import { useRouter } from 'next/navigation'
 import type React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 export type AdminLoginViewClientProps = {
   afterLoginPath?: string
@@ -132,6 +132,9 @@ export function AdminLoginViewClient({
   const router = useRouter()
   const { config } = useConfig()
   const apiRoute = config.routes?.api ?? '/api'
+  const forgotEmailId = useId()
+  const emailId = useId()
+  const passwordId = useId()
 
   const [viewMode, setViewMode] = useState<ViewMode>('login')
   const [email, setEmail] = useState('')
@@ -462,11 +465,11 @@ export function AdminLoginViewClient({
 
           <form onSubmit={handleForgotPassword}>
             <div style={{ marginBottom: 'calc(var(--base) * 1.5)' }}>
-              <label htmlFor="forgot-email" style={labelStyle}>
+              <label htmlFor={forgotEmailId} style={labelStyle}>
                 E-mail
               </label>
               <input
-                id="forgot-email"
+                id={forgotEmailId}
                 type="email"
                 required
                 value={email}
@@ -476,11 +479,11 @@ export function AdminLoginViewClient({
               />
             </div>
 
-            {error && (
+            {error ? (
               <div role="alert" aria-live="polite" style={errorBannerStyle}>
                 {error}
               </div>
-            )}
+            ) : null}
 
             <button type="submit" disabled={loading} style={primaryButtonStyle(loading)}>
               {loading ? 'Enviando...' : 'Enviar link de redefinição'}
@@ -546,11 +549,11 @@ export function AdminLoginViewClient({
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 'var(--base)' }}>
-            <label htmlFor="email" style={labelStyle}>
+            <label htmlFor={emailId} style={labelStyle}>
               E-mail
             </label>
             <input
-              id="email"
+              id={emailId}
               type="email"
               required
               value={email}
@@ -565,11 +568,11 @@ export function AdminLoginViewClient({
               marginBottom: enableForgotPassword ? 'calc(var(--base) * 0.5)' : 'var(--base)',
             }}
           >
-            <label htmlFor="password" style={labelStyle}>
+            <label htmlFor={passwordId} style={labelStyle}>
               Senha
             </label>
             <input
-              id="password"
+              id={passwordId}
               type="password"
               required
               value={password}
@@ -579,7 +582,7 @@ export function AdminLoginViewClient({
             />
           </div>
 
-          {enableForgotPassword && (
+          {enableForgotPassword ? (
             <div style={{ marginBottom: 'calc(var(--base) * 1.5)', textAlign: 'right' }}>
               <button
                 type="button"
@@ -602,13 +605,13 @@ export function AdminLoginViewClient({
                 Esqueci minha senha
               </button>
             </div>
-          )}
+          ) : null}
 
-          {error && (
+          {error ? (
             <div role="alert" aria-live="polite" style={errorBannerStyle}>
               {error}
             </div>
-          )}
+          ) : null}
 
           <button
             type="submit"
@@ -619,7 +622,7 @@ export function AdminLoginViewClient({
           </button>
         </form>
 
-        {enablePasskey && (
+        {enablePasskey ? (
           <>
             <div
               style={{
@@ -651,7 +654,7 @@ export function AdminLoginViewClient({
               </span>
             </button>
           </>
-        )}
+        ) : null}
       </div>
     </div>
   )

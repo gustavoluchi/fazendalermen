@@ -18,6 +18,7 @@ import {
   type MuseScopePresetKey,
   parseRedirectUrisInput,
 } from '@/lib/mcp/museClients'
+import { cn } from '@/utilities/cn'
 
 type Props = {
   authBaseUrl: string
@@ -291,10 +292,10 @@ export const MuseIntegrationManager: React.FC<Props> = ({
               className="bg-background flex flex-col gap-3 rounded-md border p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 space-y-1">
-                <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+                <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                   {row.label}
                 </p>
-                <p className="break-all font-mono text-sm">{row.value}</p>
+                <p className="font-mono text-sm break-all">{row.value}</p>
               </div>
               <CopyButton value={row.value} />
             </div>
@@ -342,7 +343,7 @@ export const MuseIntegrationManager: React.FC<Props> = ({
               <div className="flex flex-col gap-2 rounded-md border border-amber-300 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-muted-foreground text-xs font-medium uppercase">Client ID</p>
-                  <p className="break-all font-mono text-sm" data-testid="revealed-client-id">
+                  <p className="font-mono text-sm break-all" data-testid="revealed-client-id">
                     {revealedCredential.clientId}
                   </p>
                 </div>
@@ -354,7 +355,7 @@ export const MuseIntegrationManager: React.FC<Props> = ({
                   <p className="text-muted-foreground text-xs font-medium uppercase">
                     Client Secret
                   </p>
-                  <p className="break-all font-mono text-sm" data-testid="revealed-client-secret">
+                  <p className="font-mono text-sm break-all" data-testid="revealed-client-secret">
                     {showSecretValue
                       ? revealedCredential.clientSecret
                       : '••••••••••••••••••••••••••••••••'}
@@ -416,11 +417,12 @@ export const MuseIntegrationManager: React.FC<Props> = ({
                 return (
                   <button
                     key={key}
-                    className={`rounded-md border p-4 text-left transition-colors ${
+                    className={cn(
+                      'rounded-md border p-4 text-left transition-colors',
                       selected
                         ? 'border-primary bg-background ring-primary/20 ring-2'
-                        : 'border-border bg-background/60 hover:bg-background'
-                    }`}
+                        : 'border-border bg-background/60 hover:bg-background',
+                    )}
                     onClick={() => setPresetKey(key)}
                     type="button"
                   >
@@ -515,7 +517,7 @@ export const MuseIntegrationManager: React.FC<Props> = ({
                           type="button"
                           variant="outline"
                         >
-                          <RefreshCw className={`size-3.5 ${isRotating ? 'animate-spin' : ''}`} />
+                          <RefreshCw className={cn('size-3.5', isRotating && 'animate-spin')} />
                           <span>{isRotating ? 'Gerando...' : 'Gerar novo secret'}</span>
                         </Button>
 
@@ -558,7 +560,7 @@ export const MuseIntegrationManager: React.FC<Props> = ({
                     <div className="flex flex-col gap-2 rounded border p-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
                         <p className="text-muted-foreground text-[11px] uppercase">Client ID</p>
-                        <p className="break-all font-mono text-xs">{client.clientId}</p>
+                        <p className="font-mono text-xs break-all">{client.clientId}</p>
                       </div>
                       <CopyButton label="Copiar ID" value={client.clientId} />
                     </div>
@@ -566,7 +568,7 @@ export const MuseIntegrationManager: React.FC<Props> = ({
                     <div className="grid gap-3 text-xs md:grid-cols-2">
                       <div>
                         <p className="text-muted-foreground mb-1 font-medium">Escopos permitidos</p>
-                        <p className="break-all font-mono">
+                        <p className="font-mono break-all">
                           {client.scopes.length > 0 ? client.scopes.join(' ') : '—'}
                         </p>
                       </div>

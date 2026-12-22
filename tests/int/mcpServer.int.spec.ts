@@ -732,14 +732,43 @@ describe('Admin MCP server tools', () => {
   })
 
   it('returns unconfigured metadata from get_storefront_analytics with mcp:read scope', async () => {
-    const readToken = await mintAccessToken({ sub: String(adminUserId), scope: 'mcp:read' })
-    const analytics = await callTool(readToken, 'get_storefront_analytics', { days: 7 })
-    expect(analytics.isError).toBe(false)
-    expect(analytics.parsed.configured).toBe(false)
-    expect(analytics.parsed.requiredEnv).toEqual(['GA4_PROPERTY_ID', 'GA4_SERVICE_ACCOUNT_JSON'])
+    const gaEnvKeys = [
+      'GA4_PROPERTY_ID',
+      'GA4_SERVICE_ACCOUNT_JSON',
+      'GA4_CLIENT_EMAIL',
+      'GA4_PRIVATE_KEY',
+    ] as const
+    const savedEnv = new Map<string, string | undefined>()
+    for (const key of gaEnvKeys) {
+      savedEnv.set(key, process.env[key])
+      delete process.env[key]
+    }
 
-    const noReadToken = await mintAccessToken({ sub: String(adminUserId), scope: 'products:write' })
-    const denied = await callTool(noReadToken, 'get_storefront_analytics', { days: 7 })
-    expect(denied.status).toBe(403)
+    try {
+      const readToken = await mintAccessToken({ sub: String(adminUserId), scope: 'mcp:read' })
+      const analytics = await callTool(readToken, 'get_storefront_analytics', { days: 7 })
+      expect(analytics.isError).toBe(false)
+      expect(analytics.parsed.configured).toBe(false)
+      expect(analytics.parsed.requiredEnv).toStrictEqual([
+        'GA4_PROPERTY_ID',
+        'GA4_SERVICE_ACCOUNT_JSON',
+      ])
+
+      const noReadToken = await mintAccessToken({
+        sub: String(adminUserId),
+        scope: 'products:write',
+      })
+      const denied = await callTool(noReadToken, 'get_storefront_analytics', { days: 7 })
+      expect(denied.status).toBe(403)
+    } finally {
+      for (const key of gaEnvKeys) {
+        const value = savedEnv.get(key)
+        if (value === undefined) {
+          delete process.env[key]
+        } else {
+          process.env[key] = value
+        }
+      }
+    }
   })
 })
