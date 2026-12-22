@@ -1,11 +1,11 @@
 'use client'
 
-import { trackSearch } from '@/lib/analytics'
-import { cn } from '@/utilities/cn'
-import { createUrl } from '@/utilities/createUrl'
 import { SearchIcon } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type React from 'react'
+import { trackSearch } from '@/lib/analytics'
+import { cn } from '@/utilities/cn'
+import { createUrl } from '@/utilities/createUrl'
 
 type Props = {
   className?: string
@@ -22,21 +22,22 @@ export const Search: React.FC<Props> = ({ className }) => {
     const search = val.search as HTMLInputElement
     const newParams = new URLSearchParams(searchParams.toString())
 
-    if (search.value) {
-      newParams.set('q', search.value)
-      trackSearch(search.value)
+    const query = search.value.trim()
+    if (query) {
+      newParams.set('q', query)
+      trackSearch(query)
     } else {
       newParams.delete('q')
     }
 
-    router.push(createUrl('/loja', newParams))
+    router.push(createUrl('/loja', newParams), { scroll: false })
   }
 
   return (
     <form className={cn('relative w-full', className)} onSubmit={onSubmit}>
       <input
         autoComplete="off"
-        className="border-input bg-card text-foreground placeholder:text-muted-foreground w-full rounded-lg border px-4 py-2 text-sm"
+        className="border-input bg-card text-foreground placeholder:text-muted-foreground min-h-11 w-full rounded-lg border px-4 pr-12 text-base md:text-sm"
         defaultValue={searchParams?.get('q') || ''}
         key={searchParams?.get('q')}
         aria-label="Buscar produtos"
@@ -44,9 +45,13 @@ export const Search: React.FC<Props> = ({ className }) => {
         placeholder="Buscar produtos..."
         type="text"
       />
-      <div className="absolute top-0 right-0 mr-3 flex h-full items-center">
-        <SearchIcon className="h-4" />
-      </div>
+      <button
+        type="submit"
+        aria-label="Buscar"
+        className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-r-lg"
+      >
+        <SearchIcon aria-hidden="true" className="size-4" />
+      </button>
     </form>
   )
 }

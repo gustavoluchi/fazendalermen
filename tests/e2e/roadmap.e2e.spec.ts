@@ -105,6 +105,35 @@ test.describe('Fazenda Lermen — Roadmap Features E2E', () => {
     await expect(page.getByRole('link', { name: new RegExp(AVAILABLE_TITLE) })).toBeVisible()
   })
 
+  test('browses the mobile catalog and clears an unsuccessful search', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/loja?q=Roadmap')
+    const main = page.getByRole('main')
+    await expect(main.getByRole('heading', { name: 'Loja', exact: true })).toBeVisible()
+    await expect(main.getByRole('link', { name: new RegExp(AVAILABLE_TITLE) })).toBeInViewport()
+    await expect(main.getByLabel('Disponibilidade')).toBeHidden()
+
+    const filters = main.getByText('Filtros e ordenação', { exact: true })
+    await filters.click()
+    await main.getByLabel('Disponibilidade').selectOption('available')
+    await expect(page).toHaveURL(/[?&]availability=available/)
+    await main.getByLabel('Ordenar por').selectOption('-createdAt')
+    await expect(page).toHaveURL(/[?&]sort=-createdAt/)
+    await expect(main.getByText('Disponíveis · Mais recentes')).toBeVisible()
+    await filters.click()
+
+    const search = main.getByRole('textbox', { name: 'Buscar produtos' })
+    await search.fill('animal inexistente e2e')
+    await main.getByRole('button', { name: 'Buscar', exact: true }).click()
+    await expect(main.getByRole('status')).toContainText('Nenhum animal ou lote encontrado')
+    await main.getByRole('link', { name: 'Limpar busca' }).click()
+
+    await expect(search).toHaveValue('')
+    await expect(page).toHaveURL(/[?&]availability=available/)
+    await expect(page).toHaveURL(/[?&]sort=-createdAt/)
+    await expect(main.getByRole('link', { name: new RegExp(AVAILABLE_TITLE) })).toBeVisible()
+  })
+
   test('completes guest WhatsApp pending-order checkout and opens order detail page', async ({
     page,
   }) => {
@@ -112,7 +141,18 @@ test.describe('Fazenda Lermen — Roadmap Features E2E', () => {
     await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click()
     await expect(page.getByText('Item adicionado ao carrinho.')).toBeVisible()
 
-    await page.goto('/finalizar-compra')
+    await page.getByRole('button', { name: 'Carrinho', exact: true }).click()
+    const cart = page.getByRole('dialog', { name: 'Meu carrinho' })
+    await expect(cart.getByText(/A fazenda precisa aprovar o pedido/)).toBeVisible()
+    await cart.getByRole('link', { name: 'Solicitar pedido' }).click()
+    await expect(page.getByRole('heading', { name: 'Solicitar pedido' })).toBeVisible()
+    const foreground = await page.locator('body').evaluate((body) => getComputedStyle(body).color)
+    for (const label of ['Nome', 'E-mail', 'Celular com DDD']) {
+      await expect(page.locator('label').filter({ hasText: new RegExp(`^${label}$`) })).toHaveCSS(
+        'color',
+        foreground,
+      )
+    }
     await page.getByLabel('Nome', { exact: true }).fill('Comprador E2E Roadmap')
     await page.getByLabel('Celular com DDD').fill('(51) 91234-5678')
 
@@ -121,7 +161,7 @@ test.describe('Fazenda Lermen — Roadmap Features E2E', () => {
       window.open = () => null
     })
 
-    await page.getByRole('button', { name: 'Registrar pedido e abrir WhatsApp' }).click()
+    await page.getByRole('button', { name: 'Solicitar pedido e abrir WhatsApp' }).click()
 
     const confirmationHeading = page.getByRole('heading', {
       name: /Pedido #\d+ pendente de aprovação/i,

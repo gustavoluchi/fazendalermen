@@ -1,9 +1,11 @@
+import configPromise from '@payload-config'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { getPayload } from 'payload'
 import { ViewItemListTracker } from '@/components/analytics/ViewItemListTracker'
 import { Grid } from '@/components/Grid'
 import { ProductGridItem } from '@/components/ProductGridItem'
-import configPromise from '@payload-config'
-import type { Metadata } from 'next'
-import { getPayload } from 'payload'
+import { createUrl } from '@/utilities/createUrl'
 
 type SearchParams = { [key: string]: string | string[] | undefined }
 
@@ -46,9 +48,11 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function ShopPage({ searchParams }: Props) {
-  const { q: searchValue, sort, category, availability, featured } = await searchParams
+  const { q: searchValue, ...filters } = await searchParams
+  const { sort, category, availability, featured } = filters
   const payload = await getPayload({ config: configPromise })
 
+  const searchQuery = Array.isArray(searchValue) ? searchValue[0] : searchValue
   const availabilityValue = Array.isArray(availability) ? availability[0] : availability
   const featuredValue = Array.isArray(featured) ? featured[0] : featured
 
@@ -82,18 +86,18 @@ export default async function ShopPage({ searchParams }: Props) {
           ? [{ availability: { equals: availabilityValue } }]
           : []),
         ...(featuredValue === 'true' ? [{ featured: { equals: true } }] : []),
-        ...(searchValue
+        ...(searchQuery
           ? [
               {
                 or: [
                   {
                     title: {
-                      like: searchValue,
+                      like: searchQuery,
                     },
                   },
                   {
                     'meta.description': {
-                      like: searchValue,
+                      like: searchQuery,
                     },
                   },
                 ],
@@ -113,35 +117,64 @@ export default async function ShopPage({ searchParams }: Props) {
     },
   })
 
-  const resultsText = products.docs.length > 1 ? 'resultados' : 'resultado'
+  const count = products.totalDocs
+  const resultsText = count === 1 ? 'resultado' : 'resultados'
   const categoryValue = Array.isArray(category) ? category[0] : category
-  const searchQuery = Array.isArray(searchValue) ? searchValue[0] : searchValue
-  const listId = categoryValue ? `shop_category_${categoryValue}` : searchQuery ? 'shop_search' : 'shop'
-  const listName = categoryValue ? `Loja: ${categoryValue}` : searchQuery ? 'Resultados da busca' : 'Loja'
+  const listId = categoryValue
+    ? `shop_category_${categoryValue}`
+    : searchQuery
+      ? 'shop_search'
+      : 'shop'
+  const listName = categoryValue
+    ? `Loja: ${categoryValue}`
+    : searchQuery
+      ? 'Resultados da busca'
+      : 'Loja'
+  const resetSearchParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry !== undefined) resetSearchParams.append(key, entry)
+    }
+  }
 
   return (
     <div>
       <ViewItemListTracker listId={listId} listName={listName} products={products.docs} />
-      {searchValue ? (
-        <p className="mb-4">
-          {products.docs?.length === 0
-            ? 'Nenhum animal ou lote encontrado para '
-            : `Exibindo ${products.docs.length} ${resultsText} para `}
-          <span className="font-bold">&quot;{searchValue}&quot;</span>
-        </p>
-      ) : null}
-
-      {!searchValue && products.docs?.length === 0 && (
-        <p className="mb-4">Nenhum item encontrado. Tente ajustar os filtros.</p>
+      {count > 0 ? (
+        <>
+          <p className="text-foreground mb-3 text-sm" role="status">
+            {products.docs.length < count ? `Exibindo ${products.docs.length} de ` : null}
+            {count} {resultsText}
+            {searchQuery ? <> para &quot;{searchQuery}&quot;</> : null}
+          </p>
+          <Grid className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {products.docs.map((product) => {
+              return <ProductGridItem key={product.id} product={product} />
+            })}
+          </Grid>
+        </>
+      ) : (
+        <div className="border-border space-y-3 rounded-lg border p-4">
+          <p role="status">
+            {searchQuery
+              ? `Nenhum animal ou lote encontrado para "${searchQuery}".`
+              : 'Nenhum animal ou lote encontrado.'}
+          </p>
+          {searchQuery ? (
+            <Link
+              className="font-medium underline underline-offset-4"
+              href={createUrl('/loja', resetSearchParams)}
+              scroll={false}
+            >
+              Limpar busca
+            </Link>
+          ) : resetSearchParams.size > 0 ? (
+            <Link className="font-medium underline underline-offset-4" href="/loja" scroll={false}>
+              Limpar filtros
+            </Link>
+          ) : null}
+        </div>
       )}
-
-      {products?.docs.length > 0 ? (
-        <Grid className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {products.docs.map((product) => {
-            return <ProductGridItem key={product.id} product={product} />
-          })}
-        </Grid>
-      ) : null}
     </div>
   )
 }

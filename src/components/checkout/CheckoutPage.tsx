@@ -1,27 +1,21 @@
 'use client'
 
+import { useCart } from '@payloadcms/plugin-ecommerce/client/react'
+import Link from 'next/link'
+import type React from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CartItem } from '@/components/Cart'
+import { FormItem } from '@/components/forms/FormItem'
 import { Media } from '@/components/Media'
 import { Price } from '@/components/Price'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAuth } from '@/providers/Auth'
-import { useCartSecret } from '@/providers/CartAccess'
-import Link from 'next/link'
-import type React from 'react'
-import { useEffect, useId, useRef, useState } from 'react'
-
-import { FormItem } from '@/components/forms/FormItem'
-import { useCart } from '@payloadcms/plugin-ecommerce/client/react'
-
-import {
-  trackBeginCheckout,
-  trackContactClick,
-  trackOrderRequested,
-} from '@/lib/analytics'
+import { trackBeginCheckout, trackContactClick, trackOrderRequested } from '@/lib/analytics'
 import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import { whatsappLink } from '@/lib/farmContact'
+import { useAuth } from '@/providers/Auth'
+import { useCartSecret } from '@/providers/CartAccess'
 
 export const CheckoutPage: React.FC = () => {
   const fieldId = useId()
@@ -150,6 +144,7 @@ export const CheckoutPage: React.FC = () => {
   if (cartIsEmpty) {
     return (
       <div className="prose dark:prose-invert w-full items-center py-12">
+        <h1>Solicitar pedido</h1>
         <p>Seu carrinho está vazio.</p>
         <Link href="/loja">Continuar comprando?</Link>
       </div>
@@ -165,7 +160,13 @@ export const CheckoutPage: React.FC = () => {
           void submitOrder()
         }}
       >
-        <h2 className="text-3xl font-medium">Contato</h2>
+        <div className="space-y-2">
+          <h1 className="text-3xl font-medium">Solicitar pedido</h1>
+          <p>
+            Seu pedido ficará pendente de aprovação. Ao continuar, o WhatsApp abre com a mensagem
+            pronta para você enviar à fazenda.
+          </p>
+        </div>
         {user ? (
           <p>
             {user.email} ·{' '}
@@ -183,7 +184,9 @@ export const CheckoutPage: React.FC = () => {
           </p>
         )}
         <FormItem>
-          <Label htmlFor={`${fieldId}-name`}>Nome</Label>
+          <Label className="text-foreground" htmlFor={`${fieldId}-name`}>
+            Nome
+          </Label>
           <Input
             id={`${fieldId}-name`}
             name="name"
@@ -199,7 +202,9 @@ export const CheckoutPage: React.FC = () => {
           <fieldset className="space-y-4">
             <legend>Informe seu e-mail ou celular. Você também pode preencher os dois.</legend>
             <FormItem>
-              <Label htmlFor={`${fieldId}-email`}>E-mail</Label>
+              <Label className="text-foreground" htmlFor={`${fieldId}-email`}>
+                E-mail
+              </Label>
               <Input
                 id={`${fieldId}-email`}
                 name="email"
@@ -212,7 +217,9 @@ export const CheckoutPage: React.FC = () => {
               />
             </FormItem>
             <FormItem>
-              <Label htmlFor={`${fieldId}-phone`}>Celular com DDD</Label>
+              <Label className="text-foreground" htmlFor={`${fieldId}-phone`}>
+                Celular com DDD
+              </Label>
               <Input
                 id={`${fieldId}-phone`}
                 name="phone"
@@ -226,7 +233,9 @@ export const CheckoutPage: React.FC = () => {
                   setPhone(normalizeBuyerPhone(phone) ?? phone.trim())
                 }}
                 aria-invalid={phoneTouched && invalidPhone}
-                aria-describedby={phoneTouched && invalidPhone ? `${fieldId}-phone-error` : undefined}
+                aria-describedby={
+                  phoneTouched && invalidPhone ? `${fieldId}-phone-error` : undefined
+                }
                 disabled={sending}
                 required={!email.trim()}
               />
@@ -242,12 +251,8 @@ export const CheckoutPage: React.FC = () => {
           <strong>O frete é por conta do comprador.</strong> O valor do transporte não está incluído
           no total do pedido.
         </p>
-        <p>
-          O pedido ficará pendente até a aprovação. O WhatsApp abrirá em uma nova aba com a mensagem
-          pronta para você enviar.
-        </p>
         <Button className="self-start" disabled={sending || !name.trim()} type="submit">
-          {sending ? 'Registrando pedido…' : 'Registrar pedido e abrir WhatsApp'}
+          {sending ? 'Registrando pedido…' : 'Solicitar pedido e abrir WhatsApp'}
         </Button>
         {error ? <p role="alert">{error}</p> : null}
       </form>
@@ -297,7 +302,10 @@ export const CheckoutPage: React.FC = () => {
               return (
                 <div
                   className="flex items-start gap-4"
-                  key={item.id ?? `${product.id}-${typeof variant === 'object' ? variant?.id : (variant ?? 'default')}`}
+                  key={
+                    item.id ??
+                    `${product.id}-${typeof variant === 'object' ? variant?.id : (variant ?? 'default')}`
+                  }
                 >
                   <div className="flex size-20 items-stretch justify-stretch rounded-lg border p-2">
                     <div className="relative size-full">

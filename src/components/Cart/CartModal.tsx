@@ -1,8 +1,14 @@
 'use client'
 
+import { useCart } from '@payloadcms/plugin-ecommerce/client/react'
+import { ShoppingCart } from 'lucide-react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useMemo } from 'react'
 import type { CartItem } from '@/components/Cart'
-import { trackViewCart } from '@/lib/analytics'
 import { Price } from '@/components/Price'
+import { Button } from '@/components/ui/button'
 import {
   Sheet,
   SheetContent,
@@ -11,18 +17,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
-import { useCart } from '@payloadcms/plugin-ecommerce/client/react'
-import { ShoppingCart } from 'lucide-react'
-import Image from 'next/image'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useMemo } from 'react'
-
+import { trackViewCart } from '@/lib/analytics'
+import type { Product } from '@/payload-types'
 import { DeleteItemButton } from './DeleteItemButton'
 import { EditItemQuantityButton } from './EditItemQuantityButton'
 import { OpenCartButton } from './OpenCart'
-import { Button } from '@/components/ui/button'
-import type { Product } from '@/payload-types'
 
 export function CartModal() {
   const { cart } = useCart()
@@ -69,8 +68,7 @@ export function CartModal() {
                   const product = item.product
                   const variant = item.variant
 
-                  if (typeof product !== 'object' || !item || !product || !product.slug)
-                    return null
+                  if (typeof product !== 'object' || !item || !product || !product.slug) return null
 
                   const metaImage =
                     product.meta?.image && typeof product.meta?.image === 'object'
@@ -113,7 +111,10 @@ export function CartModal() {
                   return (
                     <li
                       className="flex w-full flex-col"
-                      key={item.id ?? `${product.id}-${typeof variant === 'object' ? variant?.id : (variant ?? 'default')}`}
+                      key={
+                        item.id ??
+                        `${product.id}-${typeof variant === 'object' ? variant?.id : (variant ?? 'default')}`
+                      }
                     >
                       <div className="relative flex w-full flex-row justify-between px-1 py-4">
                         <div className="absolute z-40 -mt-2 ml-[55px]">
@@ -182,10 +183,14 @@ export function CartModal() {
                     </div>
                   )}
 
-                  <p className="mb-3">Frete por conta do comprador.</p>
+                  <p className="text-foreground mb-2">
+                    A fazenda precisa aprovar o pedido. Na próxima etapa, você informa seu contato e
+                    abre o WhatsApp para enviar a mensagem.
+                  </p>
+                  <p className="text-foreground mb-3">Frete por conta do comprador.</p>
                   <Button asChild>
                     <Link className="w-full" href="/finalizar-compra">
-                      Finalizar compra
+                      Solicitar pedido
                     </Link>
                   </Button>
                 </div>
