@@ -7,3 +7,13 @@ public/media
 test-results
 test.env
 .pnpm-store
+
+.github
+.agents
+.vscode
+docs
+downloads
+playwright-report
+coverage
+*.tsbuildinfo
+*.md

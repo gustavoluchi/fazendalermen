@@ -22,6 +22,16 @@ Nunca salve senhas em arquivos do repositório ou envie credenciais por chat.
 
 ## 2. Implantação e migrações no Coolify
 
+### Publicação da imagem ARM64
+
+Em cada push para `main`, o workflow `CI` compila a imagem em paralelo com lint, geração dos tipos de rota, TypeScript, migrações de teste e testes de integração. Só publica no GHCR após a aprovação de todas as etapas. O identificador da imagem é `ghcr.io/gustavoluchi/fazendalermen:<SHA do commit>`. A variável do GitHub Actions `NEXT_PUBLIC_GA_MEASUREMENT_ID` permite alterar o valor usado na compilação.
+
+O job `deploy` atualiza o arquivo `Dockerfile.coolify` da branch `deploy/production`. Essa branch contém apenas uma instrução `FROM` fixada pelo digest da imagem verificada. Mantenha o webhook do GitHub ativo, o build pack Dockerfile, o caminho `/Dockerfile.coolify` e o deploy automático dessa branch no Coolify. O host precisa de login em `ghcr.io` com `read:packages` para o usuário SSH do Coolify. Nenhuma credencial do Coolify é necessária no GitHub.
+
+O sucesso do job indica que o GitHub atualizou a referência. Confira no Coolify se a nova versão recebeu tráfego e está saudável. Compare o label `org.opencontainers.image.revision` do contêiner com o SHA de `main`. Para reverter a imagem, restaure o Dockerfile da versão anterior em um novo commit na branch de produção após verificar a compatibilidade do banco. Em caso de indisponibilidade do registro, a branch `main` ainda permite compilação local no Coolify com TypeScript habilitado.
+
+### Configuração do serviço
+
 1. Configure as variáveis obrigatórias no serviço da aplicação:
    - `DATABASE_URL`
    - `PAYLOAD_SECRET`
