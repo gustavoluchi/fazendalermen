@@ -2,7 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { expect, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
-import { settleAuction } from '../../src/lib/auctions/service'
+import { placeBid, requestApproval, settleAuction } from '../../src/lib/auctions/service'
 import { auctionTransaction, transactionSession } from '../../src/lib/auctions/transaction'
 import { getBetterAuth } from '../../src/lib/mcp/auth'
 import config from '../../src/payload.config'
@@ -345,12 +345,12 @@ test('logs in as an existing approved buyer and places a bid', async ({ page }) 
   expect(bids.docs[0].amount).toBe(100_000)
 })
 
-test('hides read-only outcome fields on admin create and polls status without 429 storm', async ({
+test('hides read-only outcome fields on admin create and receives live SSE updates without 429 storm', async ({
   page,
 }) => {
   test.setTimeout(60_000)
-  const slug = `lote-admin-poll-${crypto.randomUUID()}`
-  const { product, auction } = await createLot(slug)
+  const slug = `lote-admin-sse-${crypto.randomUUID()}`
+  const { payload, product, auction } = await createLot(slug)
 
   await seedTestUser()
   try {
@@ -370,10 +370,50 @@ test('hides read-only outcome fields on admin create and polls status without 42
     await cleanupTestUser()
   }
 
-  const polls: Array<{ status: number; at: number }> = []
-  const onResponse = (res: { url: () => string; status: () => number }) => {
+  // Prepare an approved bidder to place a bid server-side while the page stays open
+  const bidder = await payload.create({
+    collection: 'users',
+    data: {
+      email: `sse-bidder-${slug}@example.com`,
+      name: 'Comprador SSE',
+      roles: ['customer'],
+    },
+    overrideAccess: true,
+  })
+  await auctionTransaction(payload, async (req) => {
+    const db = await transactionSession(payload, req.transactionID)
+    await db.execute(sql`UPDATE users SET email_verified = true WHERE id = ${bidder.id}`)
+  })
+  await requestApproval(payload, bidder.id, '(51) 99999-0001')
+  const approval = (
+    await payload.find({
+      collection: 'auction-approvals',
+      where: { buyer: { equals: bidder.id } },
+      limit: 1,
+      overrideAccess: true,
+    })
+  ).docs[0]
+  await payload.update({
+    collection: 'auction-approvals',
+    id: approval.id,
+    data: { status: 'approved' },
+    overrideAccess: true,
+  })
+
+  const statusResponses: number[] = []
+  let streamStatus: number | undefined
+  let streamContentType = ''
+  const onResponse = (res: {
+    url: () => string
+    status: () => number
+    headers: () => Record<string, string>
+  }) => {
     if (res.url().includes(`/api/auction-status/${product.id}`)) {
-      polls.push({ status: res.status(), at: Date.now() })
+      statusResponses.push(res.status())
+    }
+    if (res.url().includes(`/api/auction-stream/${product.id}`)) {
+      streamStatus = res.status()
+      streamContentType = res.headers()['content-type'] ?? ''
     }
   }
   page.on('response', onResponse)
@@ -382,13 +422,24 @@ test('hides read-only outcome fields on admin create and polls status without 42
     await expect(page.getByText('Leilão aberto')).toBeVisible()
     await expect(page.getByRole('timer')).toContainText(/minuto|segundo|hora|dia/)
     await expect(page.getByRole('timer')).not.toHaveText(/^\d{2,}:\d{2}:\d{2}$/)
-    await expect.poll(() => polls.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => streamStatus, { timeout: 10_000 }).toBe(200)
+    expect(streamContentType).toContain('text/event-stream')
+    await expect.poll(() => statusResponses.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
+
+    // Place bid on server -> storefront must update live via SSE without reload or polling
+    await placeBid(payload, auction.id, bidder.id, 100_000, crypto.randomUUID())
+    await expect(page.getByText('1 lance')).toBeVisible({ timeout: 3_000 })
+    await expect(page.getByText(/Maior lance\s*R\$\s*1\.000,00/)).toBeVisible({ timeout: 3_000 })
+
+    // Settle on server -> storefront must transition live to sold without reload
+    await deadline(auction.id, -1_000)
+    await settleAuction(payload, auction.id)
+    await expect(page.getByText('Leilão encerrado')).toBeVisible({ timeout: 3_000 })
   } finally {
     page.off('response', onResponse)
   }
 
-  expect(polls.length).toBeLessThanOrEqual(3)
-  expect(polls.every((poll) => poll.status === 200)).toBe(true)
-  expect(polls[1].at - polls[0].at).toBeGreaterThanOrEqual(3_500)
+  expect(statusResponses.every((status) => status === 200)).toBe(true)
+  expect(statusResponses.length).toBeLessThanOrEqual(2)
   await expect(page.getByText('Não foi possível atualizar o leilão')).toHaveCount(0)
 })

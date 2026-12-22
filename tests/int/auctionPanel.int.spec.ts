@@ -200,3 +200,203 @@ describe('AuctionPanel polling', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+class MockEventSource {
+  static instances: MockEventSource[] = []
+  url: string
+  closed = false
+  private listeners = new Map<string, Set<(event: Event) => void>>()
+
+  constructor(url: string) {
+    this.url = url
+    MockEventSource.instances.push(this)
+  }
+
+  addEventListener(type: string, listener: (event: Event) => void) {
+    let set = this.listeners.get(type)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(type, set)
+    }
+    set.add(listener)
+  }
+
+  removeEventListener(type: string, listener: (event: Event) => void) {
+    this.listeners.get(type)?.delete(listener)
+  }
+
+  emit(type: string, data?: unknown) {
+    if (this.closed) return
+    const event =
+      data === undefined
+        ? new Event(type)
+        : (new MessageEvent(type, { data: JSON.stringify(data) }) as Event)
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(event)
+    }
+  }
+
+  close() {
+    this.closed = true
+  }
+}
+
+describe('AuctionPanel SSE', () => {
+  const originalEventSource = globalThis.EventSource
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(BASE_NOW)
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    })
+    MockEventSource.instances = []
+    ;(globalThis as unknown as { EventSource: typeof MockEventSource }).EventSource =
+      MockEventSource
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    if (originalEventSource) {
+      globalThis.EventSource = originalEventSource
+    } else {
+      delete (globalThis as unknown as { EventSource?: unknown }).EventSource
+    }
+  })
+
+  it('uses 60s safety-net polling while SSE is connected and applies guest updates without refetch', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(makeSnapshot({ now: Date.now() })))
+
+    render(
+      React.createElement(AuctionPanel, {
+        product: 10,
+        slug: 'lote-sse',
+        initialSnapshot: makeSnapshot(),
+      }),
+    )
+
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(MockEventSource.instances).toHaveLength(1)
+    const source = MockEventSource.instances[0]
+    expect(source.url).toBe('/api/auction-stream/10')
+
+    await act(async () => {
+      source.emit('open')
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(10_000)
+    })
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      source.emit('update', {
+        type: 'bid',
+        snapshot: makeSnapshot({
+          now: BASE_NOW + 10_500,
+          amount: 120_000,
+          minimum: 125_000,
+          bidCount: 2,
+        }),
+      })
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/R\$\s*1\.200,00/)).toBeTruthy()
+    expect(screen.getByText(/2 lances/)).toBeTruthy()
+
+    await act(async () => {
+      vi.advanceTimersByTime(60_000)
+    })
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('refetches personalized snapshot on update for approved bidder and on approval event', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        jsonResponse(makeSnapshot({ approval: 'approved', ownBid: true, leading: true })),
+      )
+
+    render(
+      React.createElement(AuctionPanel, {
+        product: 11,
+        slug: 'lote-sse-approved',
+        initialSnapshot: makeSnapshot({ approval: 'approved', ownBid: true, leading: true }),
+      }),
+    )
+
+    await flushMicrotasks()
+    const source = MockEventSource.instances[0]
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      source.emit('open')
+      source.emit('update', { type: 'bid', snapshot: makeSnapshot({ amount: 150_000 }) })
+    })
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      source.emit('approval', { type: 'approval', at: Date.now() })
+    })
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('closes EventSource on terminal update and falls back to 5s polling on SSE error', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(makeSnapshot({ now: Date.now() })))
+
+    render(
+      React.createElement(AuctionPanel, {
+        product: 12,
+        slug: 'lote-sse-fallback',
+        initialSnapshot: makeSnapshot(),
+      }),
+    )
+
+    await flushMicrotasks()
+    const source = MockEventSource.instances[0]
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      source.emit('open')
+      source.emit('error')
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(5_000)
+    })
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    // Reconnect triggers a catch-up fetch
+    await act(async () => {
+      source.emit('open')
+    })
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    // Terminal update closes stream and stops polling
+    await act(async () => {
+      source.emit('update', {
+        type: 'settled',
+        snapshot: makeSnapshot({ phase: 'sold', now: BASE_NOW + 6_000 }),
+      })
+    })
+    expect(source.closed).toBe(true)
+
+    await act(async () => {
+      vi.advanceTimersByTime(60_000)
+    })
+    await flushMicrotasks()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+})

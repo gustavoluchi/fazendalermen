@@ -2,6 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError, type CollectionConfig } from 'payload'
 
 import { adminOnly } from '@/access/adminOnly'
+import { notifyAuctionEvent } from '@/lib/auctions/notify'
 import {
   databaseTime,
   lockAuction,
@@ -202,6 +203,20 @@ export const Auctions: CollectionConfig = {
         return data
       },
     ],
+    afterChange: [
+      async ({ doc, req, context }) => {
+        if (context.auctionSettlement || !doc.product) return
+        await notifyAuctionEvent(
+          req.payload,
+          {
+            type: 'auction',
+            productId: relatedID(doc.product),
+            auctionId: doc.id,
+          },
+          req,
+        )
+      },
+    ],
   },
 }
 
@@ -274,6 +289,16 @@ export const AuctionApprovals: CollectionConfig = {
     ],
     afterChange: [
       async ({ doc, previousDoc, operation, req }) => {
+        if (operation === 'create' || doc.status !== previousDoc?.status) {
+          await notifyAuctionEvent(
+            req.payload,
+            {
+              type: 'approval',
+              buyerId: relatedID(doc.buyer),
+            },
+            req,
+          )
+        }
         if (process.env.DISABLE_ORDER_EMAILS === 'true') return
 
         if (operation === 'create') {

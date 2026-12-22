@@ -94,12 +94,25 @@ export function AuctionPanel({
   useEffect(() => {
     const controller = new AbortController()
     let polling = false
+    let pendingRefresh = false
+    let sseConnected = false
+    let hadSseConnection = false
+    let source: EventSource | null = null
     let timerId: number | undefined
     let consecutiveErrors = 0
     terminalFetched.current = false
 
+    function closeStream() {
+      if (source) {
+        source.close()
+        source = null
+      }
+      sseConnected = false
+    }
+
     function computeDelay(snap?: AuctionSnapshot): number | null {
       if (isTerminal(snap?.phase)) return null
+      if (sseConnected) return 60_000
       if (snap?.phase === 'upcoming' && snap.startsAt) {
         const msUntilStart = Date.parse(snap.startsAt) - (Date.now() + serverOffset.current)
         return msUntilStart > 10 * 60_000 ? 60_000 : 15_000
@@ -119,14 +132,22 @@ export function AuctionPanel({
     }
 
     async function runPoll() {
-      if (controller.signal.aborted || document.visibilityState !== 'visible' || polling) return
+      if (controller.signal.aborted || document.visibilityState !== 'visible') return
       if (isTerminal(snapshotRef.current?.phase) && terminalFetched.current) return
+      if (polling) {
+        pendingRefresh = true
+        return
+      }
       polling = true
       try {
-        await refresh(controller.signal)
+        const updated = await refresh(controller.signal)
         if (!controller.signal.aborted) {
           consecutiveErrors = 0
-          scheduleNext()
+          if (isTerminal(updated.phase)) {
+            closeStream()
+          } else {
+            scheduleNext()
+          }
         }
       } catch (err) {
         if (controller.signal.aborted) return
@@ -137,27 +158,112 @@ export function AuctionPanel({
         scheduleNext(retryAfterMs ? Math.max(retryAfterMs, 5_000) : backoffMs)
       } finally {
         polling = false
+        if (pendingRefresh && !controller.signal.aborted) {
+          pendingRefresh = false
+          void runPoll()
+        }
       }
+    }
+
+    function openStream() {
+      if (
+        typeof EventSource === 'undefined' ||
+        source ||
+        controller.signal.aborted ||
+        (isTerminal(snapshotRef.current?.phase) && terminalFetched.current) ||
+        isTerminal(snapshotRef.current?.phase)
+      ) {
+        return
+      }
+      const nextSource = new EventSource(`/api/auction-stream/${product}`)
+      source = nextSource
+
+      nextSource.addEventListener('open', () => {
+        if (controller.signal.aborted || source !== nextSource) return
+        sseConnected = true
+        if (hadSseConnection) {
+          void runPoll()
+        } else {
+          hadSseConnection = true
+          scheduleNext()
+        }
+      })
+
+      nextSource.addEventListener('error', () => {
+        if (controller.signal.aborted || source !== nextSource) return
+        sseConnected = false
+        scheduleNext()
+      })
+
+      nextSource.addEventListener('update', (event) => {
+        if (controller.signal.aborted || source !== nextSource) return
+        let data: { snapshot?: AuctionSnapshot } | null = null
+        try {
+          data = JSON.parse((event as MessageEvent).data) as { snapshot?: AuctionSnapshot }
+        } catch {
+          void runPoll()
+          return
+        }
+        const prev = snapshotRef.current
+        if (prev && prev.approval !== 'approved' && !prev.ownBid && data?.snapshot) {
+          const incoming = data.snapshot
+          if (incoming.now >= prev.now) {
+            const merged: AuctionSnapshot = {
+              ...incoming,
+              approval: prev.approval,
+              leading: false,
+              ownBid: false,
+              order: null,
+            }
+            snapshotRef.current = merged
+            serverOffset.current = incoming.now - Date.now()
+            setSnapshot(merged)
+            setPollError('')
+          }
+          if (isTerminal(incoming.phase)) {
+            terminalFetched.current = true
+            closeStream()
+            window.clearTimeout(timerId)
+          } else {
+            scheduleNext()
+          }
+        } else {
+          void runPoll()
+        }
+      })
+
+      nextSource.addEventListener('approval', () => {
+        if (controller.signal.aborted || source !== nextSource) return
+        void runPoll()
+      })
+
+      nextSource.addEventListener('resync', () => {
+        if (controller.signal.aborted || source !== nextSource) return
+        void runPoll()
+      })
     }
 
     function handleVisibilityChange() {
       window.clearTimeout(timerId)
       if (document.visibilityState === 'visible') {
+        openStream()
         void runPoll()
       }
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
     if (document.visibilityState === 'visible') {
+      openStream()
       void runPoll()
     }
 
     return () => {
+      closeStream()
       controller.abort()
       window.clearTimeout(timerId)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [refresh])
+  }, [refresh, product])
 
   useEffect(() => {
     const targetIso = phase === 'upcoming' ? startsAt : endsAt

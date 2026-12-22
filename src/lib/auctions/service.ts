@@ -6,6 +6,7 @@ import { sendOrderCreatedEmails } from '@/lib/orderNotifications'
 import { parsePositiveInt } from '@/lib/rateLimit'
 import type { Auction, AuctionBid, Order, User } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
+import { notifyAuctionEventInTx } from './notify'
 import {
   auctionTransaction,
   databaseTime,
@@ -257,9 +258,13 @@ export async function placeBid(
       await db.execute(sql`UPDATE auctions SET ends_at = ${new Date(now + extensionMs).toISOString()},
         updated_at = clock_timestamp() WHERE id = ${auctionID}`)
     }
+    const productId = auction.product ? relatedID(auction.product) : null
+    if (productId !== null) {
+      await notifyAuctionEventInTx(db, { type: 'bid', productId, auctionId: auctionID })
+    }
     return {
       previousLeaderId: highest ? relatedID(highest.buyer) : null,
-      productId: auction.product ? relatedID(auction.product) : null,
+      productId,
     }
   })
 
@@ -288,6 +293,7 @@ export async function settleAuction(
     const auction = await payload.findByID({ collection: 'auctions', id, depth: 0, req })
     if (auction.status !== 'scheduled' || Date.parse(auction.endsAt) > now.getTime()) return null
     const bid = await highestBid(payload, auction.id, req)
+    const productId = auction.product ? relatedID(auction.product) : null
     if (!bid) {
       await payload.update({
         collection: 'auctions',
@@ -296,10 +302,13 @@ export async function settleAuction(
         context: { auctionSettlement: true },
         data: { status: 'noBids' },
       })
+      if (productId !== null) {
+        await notifyAuctionEventInTx(db, { type: 'settled', productId, auctionId: id })
+      }
       return null
     }
-    if (!auction.product) throw new Error('Auction lot is missing')
-    const product = relatedID(auction.product)
+    if (productId === null) throw new Error('Auction lot is missing')
+    const product = productId
     const buyer = await payload.findByID({
       collection: 'users',
       id: relatedID(bid.buyer),
@@ -351,6 +360,7 @@ export async function settleAuction(
       inventory: 0,
       availability: 'reserved',
     })
+    await notifyAuctionEventInTx(db, { type: 'settled', productId: product, auctionId: id })
     return { order, productId: product }
   })
   if (settled) {
