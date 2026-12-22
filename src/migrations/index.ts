@@ -5,6 +5,7 @@ import * as migration_20261222_181340_online_auctions from './20261222_181340_on
 
 import * as migration_20261222_195000_add_farm_history from './20261222_195000_add_farm_history';
 import * as migration_20261222_184813_add_renato_story from './20261222_184813_add_renato_story';
+import * as migration_20261222_210000_revise_farm_content from './20261222_210000_revise_farm_content';
 
 export const migrations = [
   {
@@ -36,5 +37,10 @@ export const migrations = [
     up: migration_20261222_195000_add_farm_history.up,
     down: migration_20261222_195000_add_farm_history.down,
     name: '20261222_195000_add_farm_history'
+  },
+  {
+    up: migration_20261222_210000_revise_farm_content.up,
+    down: migration_20261222_210000_revise_farm_content.down,
+    name: '20261222_210000_revise_farm_content'
   },
 ];

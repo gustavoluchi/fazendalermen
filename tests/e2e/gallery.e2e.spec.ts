@@ -10,6 +10,11 @@ test('browse farm photos and jump directly using thumbnails', async ({ page }) =
   await expect(article.getByRole('link', { name: 'Explorar a Loja' })).toBeVisible()
 
   const gallery = page.getByRole('region', { name: 'Fotos da fazenda' })
+  await expect(
+    page
+      .getByRole('heading', { name: 'A história de Renato Lermen' })
+      .locator('xpath=following::*[@aria-label="Fotos da fazenda"]'),
+  ).toHaveCount(1)
   await gallery.scrollIntoViewIfNeeded()
   const image = gallery.getByRole('img')
   await expect(image).toHaveCount(1)

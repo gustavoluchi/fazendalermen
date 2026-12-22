@@ -24,54 +24,6 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
       ]),
     },
     layout: [
-      {
-        blockType: 'content',
-        blockName: 'Pilares da Fazenda',
-        columns: [
-          {
-            size: 'half',
-            richText: richText([
-              heading('h2', 'Gado Angus & Red Angus PO'),
-              paragraph(
-                'Seleção rigorosa de bovinos Puro de Origem Angus e Red Angus, priorizando precocidade, fertilidade, habilidade materna, rusticidade a campo e qualidade superior de carcaça.',
-              ),
-            ]),
-          },
-          {
-            size: 'half',
-            richText: richText([
-              heading('h2', 'Ovinos Texel — Afixo REAL'),
-              paragraph(
-                'A cabanha de ovinos Texel de afixo REAL produz carneiros reprodutores PO e cordeiros de alto rendimento de carne, conformação muscular destacada e excelente adaptação às pastagens.',
-              ),
-            ]),
-          },
-        ],
-      },
-      {
-        blockType: 'content',
-        blockName: 'Crioulo e Agricultura',
-        columns: [
-          {
-            size: 'half',
-            richText: richText([
-              heading('h2', 'Cavalo Crioulo — Afixo GILAR'),
-              paragraph(
-                'Criação de cavalos Crioulos de afixo GILAR, unindo morfologia, funcionalidade, docilidade e resistência — tanto para o trabalho diário no campo quanto para provas funcionais.',
-              ),
-            ]),
-          },
-          {
-            size: 'half',
-            richText: richText([
-              heading('h2', 'Agricultura: Arroz e Soja'),
-              paragraph(
-                'Produção agrícola tecnificada de arroz irrigado e soja, integrada ao manejo de pastagens da propriedade para conservação do solo, rotação eficiente e sustentabilidade em todas as safras.',
-              ),
-            ]),
-          },
-        ],
-      },
       farmHistory(),
       renatoStory(),
       {

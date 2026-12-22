@@ -1,6 +1,10 @@
-import type { Media, Product } from '@/payload-types'
 import type { RequiredDataFromCollectionSlug } from 'payload'
+import type { Media, Product } from '@/payload-types'
+import { homeActivities } from './home-activities'
 import { heading, paragraph, richText } from './richText'
+
+export const homeIntroduction =
+  'Fazenda familiar administrada por Renato Lermen, dedicada à criação de animais e ao plantio de arroz e soja.'
 
 type HomePageArgs = {
   heroImage: Media
@@ -39,12 +43,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
           },
         },
       ],
-      richText: richText([
-        heading('h1', 'Fazenda Lermen'),
-        paragraph(
-          'Empresa familiar administrada por Renato Lermen, tendo como foco a criação de gado puro de origem Angus e Red-Angus, ovinos Texel de afixo REAL e cavalo Crioulo de afixo GILAR. Agricultura: arroz e soja.',
-        ),
-      ]),
+      richText: richText([heading('h1', 'Fazenda Lermen'), paragraph(homeIntroduction)]),
     },
     layout: [
       {
@@ -67,62 +66,7 @@ export const homePageData: (args: HomePageArgs) => RequiredDataFromCollectionSlu
         blockName: 'Grade de Destaques',
         products: featuredProducts.map((p) => p.id),
       },
-      {
-        blockType: 'content',
-        blockName: 'Nossas Atividades',
-        columns: [
-          {
-            size: 'half',
-            richText: richText([
-              heading('h3', 'Bovinos Angus & Red Angus PO'),
-              paragraph(
-                'Rebanho Puro de Origem com foco em precocidade sexual, fertilidade, habilidade materna e marmoreio de carcaça. Touros reprodutores e matrizes avaliados a pasto.',
-              ),
-            ]),
-            enableLink: true,
-            link: {
-              type: 'custom',
-              appearance: 'outline',
-              label: 'Ver bovinos Angus',
-              url: '/loja',
-            },
-          },
-          {
-            size: 'half',
-            richText: richText([
-              heading('h3', 'Ovinos Texel — Afixo REAL'),
-              paragraph(
-                'Tradição na seleção de ovinos Texel sob o afixo REAL. Carneiros reprodutores PO e cordeiros com excelente conformação muscular, ganho de peso e rendimento frigorífico.',
-              ),
-            ]),
-            enableLink: true,
-            link: {
-              type: 'custom',
-              appearance: 'outline',
-              label: 'Ver ovinos Texel',
-              url: '/loja',
-            },
-          },
-          {
-            size: 'half',
-            richText: richText([
-              heading('h3', 'Cavalo Crioulo — Afixo GILAR'),
-              paragraph(
-                'Criação de cavalos Crioulos de afixo GILAR, valorizando morfologia, rusticidade, temperamento e função para a lida campeira e provas da raça.',
-              ),
-            ]),
-          },
-          {
-            size: 'half',
-            richText: richText([
-              heading('h3', 'Agricultura: Arroz e Soja'),
-              paragraph(
-                'Lavouras de arroz irrigado e soja conduzidas com tecnologia e integração lavoura-pecuária, garantindo sustentabilidade e alta produtividade safra após safra.',
-              ),
-            ]),
-          },
-        ],
-      },
+      homeActivities(),
       {
         blockType: 'carousel',
         blockName: 'Carrossel de Animais',

@@ -81,9 +81,9 @@ export default async function Page({ params }: Args) {
   return (
     <article className="pt-16 pb-24">
       <RenderHero {...hero} type={isFarm ? 'lowImpact' : hero.type} />
-      {isFarm && <FarmGallery />}
       {slug === 'contato' && <FarmContact />}
       <RenderBlocks blocks={blocks} />
+      {isFarm && <FarmGallery />}
     </article>
   )
 }

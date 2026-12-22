@@ -190,7 +190,7 @@ export const seed = async ({
     payload.create({
       collection: 'media',
       data: {
-        alt: 'Lavouras de arroz irrigado e soja da Fazenda Lermen',
+        alt: 'Lavouras de arroz e soja da Fazenda Lermen',
       },
       file: agriculturaFile,
     }),
