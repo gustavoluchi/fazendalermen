@@ -359,5 +359,6 @@ export const AuctionBids: CollectionConfig = {
     },
     { name: 'amount', label: 'Valor (centavos)', type: 'number', required: true },
     { name: 'requestKey', type: 'text', required: true, unique: true, hidden: true },
+    { name: 'gaClientId', type: 'text', hidden: true },
   ],
 }

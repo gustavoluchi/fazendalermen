@@ -6,6 +6,7 @@ import * as migration_20261222_184813_add_renato_story from './20261222_184813_a
 import * as migration_20261222_193126_auction_improvements from './20261222_193126_auction_improvements';
 import * as migration_20261222_195000_add_farm_history from './20261222_195000_add_farm_history';
 import * as migration_20261222_210000_revise_farm_content from './20261222_210000_revise_farm_content'
+import * as migration_20261222_213000_add_ga4_attribution from './20261222_213000_add_ga4_attribution'
 
 export const migrations = [
   {
@@ -47,5 +48,10 @@ export const migrations = [
     up: migration_20261222_210000_revise_farm_content.up,
     down: migration_20261222_210000_revise_farm_content.down,
     name: '20261222_210000_revise_farm_content',
+  },
+  {
+    up: migration_20261222_213000_add_ga4_attribution.up,
+    down: migration_20261222_213000_add_ga4_attribution.down,
+    name: '20261222_213000_add_ga4_attribution',
   },
 ]

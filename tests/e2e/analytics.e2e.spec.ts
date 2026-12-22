@@ -1,4 +1,11 @@
+import { sql } from '@payloadcms/db-postgres'
 import { expect, type Page, test } from '@playwright/test'
+import { getPayload } from 'payload'
+
+import { auctionTransaction, transactionSession } from '../../src/lib/auctions/transaction'
+import { getBetterAuth } from '../../src/lib/mcp/auth'
+import config from '../../src/payload.config'
+import { deleteUserByEmail } from '../helpers/seedUser'
 
 const GA_ID = 'G-787S9H9HV7'
 const CONSENT_STORAGE_KEY = 'fazendalermen_cookie_consent'
@@ -153,5 +160,182 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
         ad_personalization: 'denied',
       },
     ])
+
+    // Reopen cookie preferences from footer and switch back to granted
+    await page.getByRole('button', { name: 'Gerenciar cookies' }).click()
+    await expect(banner).toBeVisible()
+    await expect(banner.getByText('Preferência atual: Recusado.')).toBeVisible()
+    await banner.getByRole('button', { name: 'Aceitar' }).click()
+    await expect(banner).toBeHidden()
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), CONSENT_STORAGE_KEY)).toBe(
+      'granted',
+    )
+  })
+
+  test('tracks auction approval request, place_bid, and sends gaClientId when consented', async ({
+    page,
+  }) => {
+    const slug = `e2e-ga4-leilao-${crypto.randomUUID()}`
+    const email = `${slug}@example.com`
+    const password = 'Ga4-Leilao-Teste-2026!'
+    const payload = await getPayload({ config })
+
+    const product = await payload.create({
+      collection: 'products',
+      data: {
+        title: 'Touro Angus GA4 E2E',
+        slug,
+        _status: 'published',
+        inventory: 1,
+        availability: 'available',
+        priceInBRLEnabled: true,
+        priceInBRL: 100_000,
+      },
+      overrideAccess: true,
+    })
+
+    const auction = await payload.create({
+      collection: 'auctions',
+      data: {
+        product: product.id,
+        status: 'scheduled',
+        startsAt: new Date(Date.now() - 30_000).toISOString(),
+        endsAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+        openingBid: 100_000,
+        increment: 5_000,
+      },
+      overrideAccess: true,
+    })
+
+    const auth = getBetterAuth(payload)
+    await auth.api.signUpEmail({
+      body: {
+        name: 'Comprador GA4',
+        email,
+        password,
+      },
+    })
+    const buyer = (
+      await payload.find({
+        collection: 'users',
+        where: { email: { equals: email } },
+        limit: 1,
+        overrideAccess: true,
+      })
+    ).docs[0]
+    await payload.update({
+      collection: 'users',
+      id: buyer.id,
+      data: { emailVerified: true },
+      overrideAccess: true,
+    })
+
+    try {
+      await page.route('https://www.googletagmanager.com/gtag/js*', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/javascript',
+          body: '/* stubbed gtag.js */',
+        })
+      })
+      await page.route('https://*.google-analytics.com/**', async (route) => {
+        await route.fulfill({ status: 204 })
+      })
+
+      // Log in as customer via storefront login page
+      await page.goto('/entrar')
+      await page.getByLabel('E-mail').fill(email)
+      await page.getByLabel('Senha', { exact: true }).fill(password)
+      await page.getByRole('button', { name: 'Continuar' }).click()
+      await expect(page).toHaveURL(/\/minha-conta|\/$/)
+
+      // Grant consent and set a simulated _ga cookie
+      await page.addInitScript(
+        ({ key }) => {
+          window.localStorage.setItem(key, 'granted')
+          document.cookie = '_ga=GA1.1.1234567890.1700000000; path=/'
+        },
+        { key: CONSENT_STORAGE_KEY },
+      )
+
+      // 1) Request auction approval
+      await page.goto(`/habilitacao-leilao?lote=${encodeURIComponent(slug)}`)
+      await page.getByLabel('Número de WhatsApp com DDD').fill('(51) 99999-1234')
+      await page.getByRole('button', { name: 'Enviar solicitação' }).click()
+      await expect(page.getByText('Sua solicitação está em análise.')).toBeVisible()
+
+      await expect
+        .poll(async () => {
+          const dl = await readDataLayer(page)
+          return findCommand(dl, 'event', 'auction_approval_requested')
+        })
+        .toEqual(['event', 'auction_approval_requested', { lot_slug: slug }])
+
+      // Approve buyer directly in DB so they can place a bid
+      const approval = (
+        await payload.find({
+          collection: 'auction-approvals',
+          where: { buyer: { equals: buyer.id } },
+          limit: 1,
+          overrideAccess: true,
+        })
+      ).docs[0]
+      await payload.update({
+        collection: 'auction-approvals',
+        id: approval.id,
+        data: { status: 'approved' },
+        overrideAccess: true,
+      })
+
+      // 2) Capture outgoing /api/auction-action body when placing a bid
+      let capturedBidBody: Record<string, unknown> | null = null
+      await page.route('**/api/auction-action', async (route) => {
+        const postData = route.request().postData()
+        if (postData) {
+          const parsed = JSON.parse(postData) as Record<string, unknown>
+          if (parsed.action === 'bid') capturedBidBody = parsed
+        }
+        await route.continue()
+      })
+
+      await page.goto(`/produtos/${slug}`)
+      await page.getByRole('button', { name: /Dar lance mínimo \(R\$\s*1\.000,00\)/ }).click()
+      await expect(page.getByText(/Confirme seu lance de R\$\s*1\.000,00\./)).toBeVisible()
+      await page.getByRole('button', { name: 'Confirmar lance' }).click()
+
+      await expect(page.getByText('1 lance')).toBeVisible()
+      expect(capturedBidBody).toMatchObject({
+        action: 'bid',
+        auction: auction.id,
+        amount: 100_000,
+        gaClientId: '1234567890.1700000000',
+      })
+
+      await expect
+        .poll(async () => {
+          const dl = await readDataLayer(page)
+          return findCommand(dl, 'event', 'place_bid')
+        })
+        .toEqual([
+          'event',
+          'place_bid',
+          {
+            auction_id: String(auction.id),
+            item_id: String(product.id),
+            item_name: 'Touro Angus GA4 E2E',
+            currency: 'BRL',
+            value: 1000,
+          },
+        ])
+    } finally {
+      await auctionTransaction(payload, async (req) => {
+        const db = await transactionSession(payload, req.transactionID)
+        await db.execute(sql`DELETE FROM auction_bids WHERE auction_id = ${auction.id}`)
+      }).catch(() => undefined)
+      await payload.delete({ collection: 'auctions', id: auction.id, overrideAccess: true }).catch(() => undefined)
+      await payload.delete({ collection: 'auction-approvals', where: { buyer: { equals: buyer.id } }, overrideAccess: true }).catch(() => undefined)
+      await payload.delete({ collection: 'products', id: product.id, overrideAccess: true }).catch(() => undefined)
+      await deleteUserByEmail(payload, email)
+    }
   })
 })

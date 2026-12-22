@@ -290,6 +290,8 @@ export interface Order {
   amount?: number | null;
   currency?: 'BRL' | null;
   checkoutKey?: string | null;
+  gaClientId?: string | null;
+  gaPurchaseSent?: boolean | null;
   buyerName?: string | null;
   buyerPhone?: string | null;
   depositAmount?: number | null;
@@ -1174,6 +1176,7 @@ export interface AuctionBid {
   buyer: number | User;
   amount: number;
   requestKey: string;
+  gaClientId?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2079,6 +2082,7 @@ export interface AuctionBidsSelect<T extends boolean = true> {
   buyer?: T;
   amount?: T;
   requestKey?: T;
+  gaClientId?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2649,6 +2653,8 @@ export interface OrdersSelect<T extends boolean = true> {
   amount?: T;
   currency?: T;
   checkoutKey?: T;
+  gaClientId?: T;
+  gaPurchaseSent?: T;
   buyerName?: T;
   buyerPhone?: T;
   depositAmount?: T;

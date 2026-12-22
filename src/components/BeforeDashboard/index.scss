@@ -21,4 +21,68 @@
   & a:hover {
     opacity: 0.85;
   }
+
+  &__analytics {
+    margin: base(0.75) 0;
+    padding: base(0.75) base(1);
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 6px;
+    background: var(--theme-elevation-50);
+  }
+
+  &__analytics-title {
+    margin: 0 0 base(0.4);
+    font-weight: 600;
+  }
+
+  &__analytics-note {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--theme-elevation-700);
+  }
+
+  &__kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: base(0.5);
+    margin-bottom: base(0.6);
+  }
+
+  &__kpi {
+    padding: base(0.45) base(0.6);
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 4px;
+    background: var(--theme-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__kpi-label {
+    font-size: 0.78rem;
+    color: var(--theme-elevation-650);
+  }
+
+  &__kpi-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+  &__top-pages {
+    margin-top: base(0.4);
+
+    & ul {
+      list-style: none;
+      margin: base(0.25) 0 0;
+      padding: 0;
+    }
+
+    & li {
+      display: flex;
+      justify-content: space-between;
+      gap: base(0.5);
+      padding: 2px 0;
+      font-size: 0.85rem;
+    }
+  }
 }

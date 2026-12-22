@@ -234,6 +234,7 @@ export function ProductDescription({
         <div className="space-y-4">
           <AuctionPanel
             product={product.id}
+            productTitle={product.title ?? undefined}
             slug={product.slug ?? ''}
             initialSnapshot={initialAuctionSnapshot}
           />

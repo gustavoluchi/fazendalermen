@@ -3,9 +3,11 @@ import { APIError, type RequiredDataFromCollectionSlug, type Where } from 'paylo
 import { z } from 'zod'
 
 import { ALLOWED_MEDIA_MIME_TYPES } from '@/collections/Media'
+import { getGAMeasurementId } from '@/lib/analytics'
 import { settleAuction, settleDueAuctions } from '@/lib/auctions/service'
 import type { McpScope } from '@/lib/auth/options'
 import { expireStaleReservations } from '@/lib/expireReservations'
+import { getStorefrontAnalyticsSummary, isGA4DataApiConfigured } from '@/lib/ga4DataApi'
 import { AVAILABILITY_VALUES, PREGNANCY_VALUES, SEX_VALUES } from '@/lib/livestock'
 import type { McpAuthenticatedContext } from '@/lib/mcp/auth'
 import { decodeBase64Media, fetchRemoteMedia } from '@/lib/mcp/media'
@@ -2748,6 +2750,57 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         return jsonToolResult(result)
       } catch (error) {
         return errorToolResult(error, 'Failed to settle due auctions.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'get_storefront_analytics',
+    {
+      description:
+        '[scope: mcp:read] Fetch Google Analytics 4 storefront metrics (sessions, visitors, funnel events, top animal/pages, and traffic sources) via the GA4 Data API v1.',
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+      inputSchema: {
+        days: z
+          .number()
+          .int()
+          .min(1)
+          .max(90)
+          .optional()
+          .describe('Number of days to look back (1-90, default 30).'),
+        topLimit: z
+          .number()
+          .int()
+          .min(1)
+          .max(25)
+          .optional()
+          .describe('Maximum number of top pages and traffic sources to return (1-25, default 10).'),
+      },
+    },
+    withAuditLog('get_storefront_analytics', async ({ days, topLimit }) => {
+      const denied = requireScope(scopes, 'mcp:read')
+      if (denied) return denied
+
+      if (!isGA4DataApiConfigured()) {
+        return jsonToolResult({
+          configured: false,
+          measurementId: getGAMeasurementId() ?? null,
+          message:
+            'GA4 Data API v1 is not configured yet. Set GA4_PROPERTY_ID and GA4_SERVICE_ACCOUNT_JSON (or GA4_CLIENT_EMAIL + GA4_PRIVATE_KEY) to enable reporting.',
+          requiredEnv: ['GA4_PROPERTY_ID', 'GA4_SERVICE_ACCOUNT_JSON'],
+        })
+      }
+
+      try {
+        const summary = await getStorefrontAnalyticsSummary({ days, topLimit })
+        return jsonToolResult(summary)
+      } catch (error) {
+        return errorToolResult(error, 'Failed to fetch GA4 storefront analytics.')
       }
     }),
   )

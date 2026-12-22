@@ -1,6 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Payload } from 'payload'
 
+import { sendServerAuctionWon } from '@/lib/ga4MeasurementProtocol'
 import { sendOrderCreatedEmails } from '@/lib/orderNotifications'
 import { parsePositiveInt } from '@/lib/rateLimit'
 import type { Auction, AuctionBid, Order, User } from '@/payload-types'
@@ -199,6 +200,7 @@ export async function placeBid(
   buyer: number,
   amount: number,
   nonce: string,
+  gaClientId?: string,
 ) {
   const outcome = await auctionTransaction(payload, async (req) => {
     const { db } = await lockAuction(payload, req, auctionID)
@@ -242,7 +244,13 @@ export async function placeBid(
     await payload.create({
       collection: 'auction-bids',
       req,
-      data: { auction: auctionID, buyer, amount, requestKey },
+      data: {
+        auction: auctionID,
+        buyer,
+        amount,
+        requestKey,
+        ...(gaClientId ? { gaClientId } : {}),
+      },
     })
     if (Date.parse(auction.endsAt) - now < extensionMs) {
       await db.execute(sql`UPDATE auctions SET ends_at = ${new Date(now + extensionMs).toISOString()},
@@ -274,7 +282,7 @@ export async function settleAuction(
   id: number,
   options?: { sendEmails?: boolean },
 ): Promise<Order | null> {
-  const order = await auctionTransaction(payload, async (req) => {
+  const settled = await auctionTransaction(payload, async (req) => {
     const { db, now } = await lockAuction(payload, req, id)
     const auction = await payload.findByID({ collection: 'auctions', id, depth: 0, req })
     if (auction.status !== 'scheduled' || Date.parse(auction.endsAt) > now.getTime()) return null
@@ -322,6 +330,7 @@ export async function settleAuction(
         status: 'pending',
         stockDeducted: true,
         reservationExpiresAt: new Date(now.getTime() + ttlHours * 3_600_000).toISOString(),
+        ...(bid.gaClientId ? { gaClientId: bid.gaClientId } : {}),
       },
     })
     await payload.update({
@@ -341,12 +350,20 @@ export async function settleAuction(
       inventory: 0,
       availability: 'reserved',
     })
-    return order
+    return { order, productId: product }
   })
-  if (order && options?.sendEmails !== false) {
-    await sendOrderCreatedEmails(payload, order, { auction: true })
+  if (settled) {
+    void sendServerAuctionWon(payload, {
+      auctionId: id,
+      order: settled.order,
+      productId: settled.productId,
+    })
+    if (options?.sendEmails !== false) {
+      await sendOrderCreatedEmails(payload, settled.order, { auction: true })
+    }
+    return settled.order
   }
-  return order
+  return null
 }
 
 export async function settleDueAuctions(

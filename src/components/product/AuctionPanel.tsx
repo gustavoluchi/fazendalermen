@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { getGAClientId, trackPlaceBid } from '@/lib/analytics'
 import { parseBRLInput } from '@/lib/auctions/format'
 import type { AuctionSnapshot } from '@/lib/auctions/service'
 import { whatsappLink } from '@/lib/farmContact'
@@ -27,10 +28,12 @@ const isTerminal = (phase?: AuctionSnapshot['phase']) =>
 
 export function AuctionPanel({
   product,
+  productTitle,
   slug,
   initialSnapshot,
 }: {
   product: number
+  productTitle?: string
   slug: string
   initialSnapshot?: AuctionSnapshot
 }) {
@@ -164,13 +167,23 @@ export function AuctionPanel({
       const response = await fetch('/api/auction-action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'bid', ...confirmation }),
+        body: JSON.stringify({
+          action: 'bid',
+          ...confirmation,
+          gaClientId: getGAClientId(),
+        }),
       })
       if (!response.ok) {
         const data = await response.json()
         if (response.status < 500) setConfirmation(undefined)
         setBidError(data.error ?? 'Não foi possível enviar o lance.')
       } else {
+        trackPlaceBid({
+          auctionId: confirmation.auction,
+          productId: product,
+          productTitle,
+          amountInCentavos: confirmation.amount,
+        })
         setConfirmation(undefined)
       }
       await refresh()

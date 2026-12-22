@@ -65,7 +65,7 @@ export default async function ApprovalPage({
           )}
         </div>
       ) : (
-        <AuctionApprovalForm />
+        <AuctionApprovalForm lotSlug={back === '/loja' ? undefined : lote} />
       )}
       <Link className="inline-block underline" href={back}>
         {back === '/loja' ? 'Ver a loja' : 'Voltar ao leilão'}

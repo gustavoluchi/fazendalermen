@@ -5,10 +5,12 @@ import { getOffers } from '@/lib/offers'
 import type { Product, Variant } from '@/payload-types'
 
 export const CONSENT_STORAGE_KEY = 'fazendalermen_cookie_consent'
+export const OPEN_COOKIE_PREFERENCES_EVENT = 'fazendalermen:open-cookie-preferences'
 
 export type ConsentStatus = 'granted' | 'denied'
 
 const GA_ID_PATTERN = /^G-[A-Z0-9]+$/i
+export const GA_CLIENT_ID_PATTERN = /^\d{1,20}\.\d{1,20}$/
 
 export function getGAMeasurementId(): string | undefined {
   const raw = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim()
@@ -17,6 +19,27 @@ export function getGAMeasurementId(): string | undefined {
 }
 
 export const GA_MEASUREMENT_ID = getGAMeasurementId()
+
+export function openCookiePreferences(): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(OPEN_COOKIE_PREFERENCES_EVENT))
+}
+
+export function parseGAClientIdFromCookie(cookieString: string): string | undefined {
+  if (!cookieString) return undefined
+  const match = cookieString.match(/(?:^|;\s*)_ga=GA\d+\.\d+\.(\d{1,20}\.\d{1,20})(?:;|$)/)
+  return match?.[1]
+}
+
+export function getGAClientId(): string | undefined {
+  if (typeof window === 'undefined' || !getGAMeasurementId()) return undefined
+  try {
+    if (window.localStorage.getItem(CONSENT_STORAGE_KEY) !== 'granted') return undefined
+  } catch {
+    return undefined
+  }
+  return parseGAClientIdFromCookie(document.cookie)
+}
 
 export type GAItem = {
   item_id: string
@@ -295,4 +318,26 @@ export function trackLogin(method = 'email'): void {
 
 export function trackFindOrder(isAuthenticated: boolean): void {
   trackEvent('find_order', { is_authenticated: isAuthenticated })
+}
+
+// --- Online Auctions Funnel ---
+
+export function trackAuctionApprovalRequested(params?: { lotSlug?: string }): void {
+  trackEvent('auction_approval_requested', params?.lotSlug ? { lot_slug: params.lotSlug } : undefined)
+}
+
+export function trackPlaceBid(params: {
+  auctionId: number | string
+  productId: number | string
+  productTitle?: string
+  amountInCentavos: number
+}): void {
+  const value = centavosToBRL(params.amountInCentavos)
+  trackEvent('place_bid', {
+    auction_id: String(params.auctionId),
+    item_id: String(params.productId),
+    ...(params.productTitle ? { item_name: params.productTitle } : {}),
+    currency: 'BRL',
+    ...(value !== undefined ? { value } : {}),
+  })
 }

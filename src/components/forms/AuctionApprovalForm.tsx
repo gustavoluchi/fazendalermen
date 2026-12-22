@@ -3,8 +3,9 @@
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { trackAuctionApprovalRequested } from '@/lib/analytics'
 
-export function AuctionApprovalForm() {
+export function AuctionApprovalForm({ lotSlug }: { lotSlug?: string } = {}) {
   const phoneId = useId()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -27,6 +28,7 @@ export function AuctionApprovalForm() {
         const data = await response.json()
         setError(data.error ?? 'Não foi possível enviar a solicitação.')
       } else {
+        trackAuctionApprovalRequested({ lotSlug })
         setSubmitted(true)
         router.refresh()
       }

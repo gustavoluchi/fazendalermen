@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { CookiePreferencesButton } from '@/components/analytics/CookiePreferencesButton'
 import { FarmContact } from '@/components/FarmContact'
 import { FooterMenu } from '@/components/Footer/menu'
 import { LogoIcon } from '@/components/icons/logo'
@@ -61,6 +62,7 @@ export async function Footer() {
             <Link className="underline-offset-4 hover:underline" href="/politica-de-privacidade">
               Política de privacidade
             </Link>
+            <CookiePreferencesButton />
           </nav>
         </div>
       </div>

@@ -12,6 +12,7 @@ import { isAdmin } from '@/access/isAdmin'
 import { isDocumentOwner } from '@/access/isDocumentOwner'
 import { ProductsCollection } from '@/collections/Products'
 import { currenciesConfig } from '@/lib/currencies'
+import { sendServerPurchase } from '@/lib/ga4MeasurementProtocol'
 import { markOrderItemsSold, restoreOrderItems } from '@/lib/inventoryReservation'
 import { sendOrderStatusChangedEmail } from '@/lib/orderNotifications'
 import { ORDER_STATUS_OPTIONS } from '@/lib/orderStatus'
@@ -189,6 +190,10 @@ export const plugins: Plugin[] = [
                 await markOrderItemsSold(req.payload, req, doc.items)
               }
 
+              if (doc.status === 'completed' && !doc.gaPurchaseSent) {
+                void sendServerPurchase(req.payload, doc)
+              }
+
               void sendOrderStatusChangedEmail(req.payload, doc, previousDoc?.status)
               return doc
             },
@@ -205,6 +210,8 @@ export const plugins: Plugin[] = [
               : field,
           ),
           { name: 'checkoutKey', type: 'text', unique: true, hidden: true },
+          { name: 'gaClientId', type: 'text', hidden: true },
+          { name: 'gaPurchaseSent', type: 'checkbox', defaultValue: false, hidden: true },
           {
             name: 'buyerName',
             type: 'text',

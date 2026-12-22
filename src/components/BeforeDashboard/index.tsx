@@ -1,7 +1,9 @@
 import { Banner } from '@payloadcms/ui'
 import type React from 'react'
+import { Suspense } from 'react'
 
 import { isDestructiveSeedAllowed } from '@/lib/security'
+import { AnalyticsSummaryCard } from './AnalyticsSummaryCard'
 import { SeedButton } from './SeedButton'
 import './index.scss'
 
@@ -13,6 +15,9 @@ export const BeforeDashboard: React.FC = () => {
       <Banner className="before-dashboard__banner" type="success">
         <h4>Bem-vindo ao painel da Fazenda Lermen!</h4>
       </Banner>
+      <Suspense fallback={null}>
+        <AnalyticsSummaryCard />
+      </Suspense>
       Primeiros passos:
       <ul className="before-dashboard__instructions">
         {allowSeed ? (

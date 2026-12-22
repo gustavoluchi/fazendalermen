@@ -11,7 +11,12 @@ import { Price } from '@/components/Price'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { trackBeginCheckout, trackContactClick, trackOrderRequested } from '@/lib/analytics'
+import {
+  getGAClientId,
+  trackBeginCheckout,
+  trackContactClick,
+  trackOrderRequested,
+} from '@/lib/analytics'
 import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import { whatsappLink } from '@/lib/farmContact'
 import { useAuth } from '@/providers/Auth'
@@ -69,6 +74,7 @@ export const CheckoutPage: React.FC = () => {
           updatedAt: cart.updatedAt,
           amount: cart.subtotal,
           secret: getCartSecret(cart.id),
+          gaClientId: getGAClientId(),
         }),
       })
       const data = await response.json()

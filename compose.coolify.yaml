@@ -9,6 +9,9 @@ services:
       NEXT_PUBLIC_SERVER_URL: https://fazendalermen.com.br
       PAYLOAD_PUBLIC_SERVER_URL: https://fazendalermen.com.br
       NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-G-787S9H9HV7}
+      GA_MEASUREMENT_PROTOCOL_API_SECRET: ${GA_MEASUREMENT_PROTOCOL_API_SECRET:-}
+      GA4_PROPERTY_ID: ${GA4_PROPERTY_ID:-}
+      GA4_SERVICE_ACCOUNT_JSON: ${GA4_SERVICE_ACCOUNT_JSON:-}
       MCP_RESOURCE_URL: https://fazendalermen.com.br/api/mcp
       DATABASE_URL: postgres://fazendalermen:${POSTGRES_PASSWORD}@postgres:5432/fazendalermen
       PAYLOAD_SECRET: ${PAYLOAD_SECRET}

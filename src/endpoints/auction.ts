@@ -9,6 +9,7 @@ import {
   settleDueAuctions,
 } from '@/lib/auctions/service'
 import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
+import { parseGAClientId } from '@/lib/ga4MeasurementProtocol'
 import { createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
 import { getServerSideURL } from '@/utilities/getURL'
 
@@ -123,7 +124,14 @@ export const auctionWrite: Endpoint = {
             },
           )
         }
-        await placeBid(req.payload, data.auction, req.user.id, data.amount, data.nonce)
+        await placeBid(
+          req.payload,
+          data.auction,
+          req.user.id,
+          data.amount,
+          data.nonce,
+          parseGAClientId(data.gaClientId),
+        )
       } else {
         throw new APIError('Confira os dados enviados.', 400)
       }

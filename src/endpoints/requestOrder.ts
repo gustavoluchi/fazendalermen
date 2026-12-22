@@ -1,6 +1,7 @@
 import type { Endpoint } from 'payload'
 
 import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
+import { parseGAClientId } from '@/lib/ga4MeasurementProtocol'
 import {
   type ReservableOrderItem,
   reserveOrderItems,
@@ -233,6 +234,7 @@ export const requestOrder: Endpoint = {
 
     // One order per saved cart revision, including concurrent submissions from multiple tabs.
     const checkoutKey = `${cart.id}/${cart.updatedAt}`
+    const gaClientId = parseGAClientId(data?.gaClientId)
     let order: Order
     try {
       order = await req.payload.create({
@@ -252,6 +254,7 @@ export const requestOrder: Endpoint = {
           status: 'pending',
           stockDeducted: reservation.deducted,
           reservationExpiresAt,
+          ...(gaClientId ? { gaClientId } : {}),
         },
       })
     } catch (error) {

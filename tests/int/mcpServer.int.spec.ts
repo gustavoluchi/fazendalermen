@@ -223,6 +223,7 @@ describe('Admin MCP server tools', () => {
       'get_order',
       'get_product',
       'get_store_summary',
+      'get_storefront_analytics',
       'list_auction_approvals',
       'list_auctions',
       'list_categories',
@@ -728,5 +729,17 @@ describe('Admin MCP server tools', () => {
     })
     expect(completed.isError).toBe(false)
     expect(completed.parsed.status).toBe('completed')
+  })
+
+  it('returns unconfigured metadata from get_storefront_analytics with mcp:read scope', async () => {
+    const readToken = await mintAccessToken({ sub: String(adminUserId), scope: 'mcp:read' })
+    const analytics = await callTool(readToken, 'get_storefront_analytics', { days: 7 })
+    expect(analytics.isError).toBe(false)
+    expect(analytics.parsed.configured).toBe(false)
+    expect(analytics.parsed.requiredEnv).toEqual(['GA4_PROPERTY_ID', 'GA4_SERVICE_ACCOUNT_JSON'])
+
+    const noReadToken = await mintAccessToken({ sub: String(adminUserId), scope: 'products:write' })
+    const denied = await callTool(noReadToken, 'get_storefront_analytics', { days: 7 })
+    expect(denied.status).toBe(403)
   })
 })
