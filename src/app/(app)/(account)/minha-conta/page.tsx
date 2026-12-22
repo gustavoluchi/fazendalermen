@@ -5,6 +5,7 @@ import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import Link from 'next/link'
 import { headers as getHeaders } from 'next/headers.js'
 import configPromise from '@payload-config'
+import { buyerApproval } from '@/lib/auctions/service'
 import { AccountForm } from '@/components/forms/AccountForm'
 import type { Order } from '@/payload-types'
 import { OrderItem } from '@/components/OrderItem'
@@ -43,11 +44,25 @@ export default async function AccountPage() {
     payload.logger.error({ event: 'account.orders_failed', err })
   }
 
+  const approval = await buyerApproval(payload, user.id)
+  const approvalStatus = {
+    pending: 'Em análise',
+    approved: 'Aprovada',
+    declined: 'Recusada',
+    revoked: 'Revogada',
+  }
+
   return (
     <>
       <div className="bg-primary-foreground rounded-lg border p-8">
         <h1 className="mb-8 text-3xl font-medium">Configurações da conta</h1>
         <AccountForm />
+        <div className="mt-6">
+          <Link className="underline" href="/habilitacao-leilao">
+            Habilitação para leilões
+          </Link>
+          {approval && <p>{approvalStatus[approval.status]}</p>}
+        </div>
       </div>
 
       <div className="bg-primary-foreground rounded-lg border p-8">

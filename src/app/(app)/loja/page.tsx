@@ -62,6 +62,7 @@ export default async function ShopPage({ searchParams }: Props) {
     overrideAccess: false,
     select: {
       title: true,
+      auctionOnly: true,
       slug: true,
       gallery: true,
       categories: true,

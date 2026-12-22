@@ -21,8 +21,7 @@ export function getOffers(product: CatalogProduct) {
   const offers = available.length ? available : variants
   const low = offers[0]?.priceInBRL ?? product.priceInBRL
   const high = offers.at(-1)?.priceInBRL ?? low
-  const unavailableByStatus =
-    product.availability === 'sold' || product.availability === 'reserved'
+  const unavailableByStatus = product.availability === 'sold' || product.availability === 'reserved'
   const inStock = unavailableByStatus
     ? false
     : product.enableVariants
@@ -32,6 +31,7 @@ export function getOffers(product: CatalogProduct) {
 }
 
 export function structuredOffer(product: Product) {
+  if (product.auctionOnly) return undefined
   const { low, high, inStock } = getOffers(product)
   if (low == null || high == null) return undefined
   const availability =

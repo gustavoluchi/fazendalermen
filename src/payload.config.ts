@@ -21,6 +21,7 @@ import { pt } from '@payloadcms/translations/languages/pt'
 import { betterAuth } from 'better-auth'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
+import { AuctionApprovals, AuctionBids, Auctions } from '@/collections/Auctions'
 import { Categories } from '@/collections/Categories'
 import { HerdGroups } from '@/collections/HerdGroups'
 import { Media } from '@/collections/Media'
@@ -32,6 +33,7 @@ import { betterAuthOptions, buildBetterAuthOptions, getAuthBaseURL } from '@/lib
 import { createEmailAdapter } from '@/lib/emailAdapter'
 import { isFirstUserAdminAllowed } from '@/lib/security'
 import { createPayloadLogger } from '@/utilities/logger'
+import { auctionStatus, auctionWrite } from './endpoints/auction'
 import { expireReservations } from './endpoints/expireReservations'
 import { requestOrder } from './endpoints/requestOrder'
 import { plugins } from './plugins'
@@ -75,7 +77,16 @@ export default buildConfig({
     },
     user: Users.slug,
   },
-  collections: [Users, Pages, Categories, HerdGroups, Media],
+  collections: [
+    Users,
+    Pages,
+    Categories,
+    HerdGroups,
+    Media,
+    Auctions,
+    AuctionApprovals,
+    AuctionBids,
+  ],
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
@@ -117,7 +128,7 @@ export default buildConfig({
     },
   }),
   email: createEmailAdapter(),
-  endpoints: [requestOrder, expireReservations],
+  endpoints: [requestOrder, expireReservations, auctionStatus, auctionWrite],
   globals: [Header, Footer],
   i18n: {
     fallbackLanguage: 'pt',

@@ -68,6 +68,7 @@ export const requestOrder: Endpoint = {
           enableVariants: true,
           inventory: true,
           availability: true,
+          auctionOnly: true,
           herdGroup: true,
           headCount: true,
           priceInBRL: true,
@@ -118,6 +119,12 @@ export const requestOrder: Endpoint = {
         Boolean(product.enableVariants) !== Boolean(variant)
       ) {
         return invalid('Confira os produtos e as quantidades no carrinho.')
+      }
+      if (product.auctionOnly) {
+        return Response.json(
+          { error: 'Retire do carrinho o item vendido por leilão.' },
+          { status: 409 },
+        )
       }
       if (product.availability === 'reserved' || product.availability === 'sold') {
         return Response.json(

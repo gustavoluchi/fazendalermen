@@ -242,6 +242,12 @@ We have configured [Scheduled Publish](https://payloadcms.com/docs/versions/draf
 
 > Note: When deployed on Vercel, depending on the plan tier, you may be limited to daily cron only.
 
+## Leilões online
+
+No Payload, use **Loja → Leilões** para agendar um leilão de um animal ou lote publicado, disponível, com uma unidade em estoque e sem variantes ou rebanho compartilhado. Use **Loja → Habilitações para leilão** para revisar os pedidos de acesso. O vencedor recebe um pedido pendente e combina pagamento e retirada pelo WhatsApp.
+
+O serviço `auction-worker` do Compose do Coolify busca leilões vencidos a cada 15 segundos. Em outro ambiente, execute `pnpm exec tsx scripts/close-auctions.ts` como serviço persistente com o mesmo banco e configuração de e-mail do aplicativo. Execute as migrações antes de iniciar o worker. Antes de publicar o primeiro leilão, confirme que o serviço está rodando e que um leilão de teste termina sem nenhuma página aberta.
+
 ## Website
 
 This template includes a beautifully designed, production-ready front-end built with the [Next.js App Router](https://nextjs.org), served right alongside your Payload app in a instance. This makes it so that you can deploy both your backend and website where you need it.

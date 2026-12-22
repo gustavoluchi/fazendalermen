@@ -1,5 +1,5 @@
 services:
-  app:
+  app: &app
     build:
       context: .
       dockerfile: Dockerfile.coolify
@@ -20,6 +20,15 @@ services:
     volumes:
       - media:/app/public/media
     restart: unless-stopped
+  auction-worker:
+    <<: *app
+    command: ["pnpm", "exec", "tsx", "scripts/close-auctions.ts"]
+    expose: []
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy
   postgres:
     image: postgres:19-alpine
     environment:

@@ -117,6 +117,7 @@ export async function reserveOrderItems(
            WHERE id = $2
              AND COALESCE(inventory, 0) >= $1
              AND COALESCE(availability, 'available') = 'available'
+             AND COALESCE(auction_only, false) = false
            RETURNING inventory, availability`,
           [qty, item.productId],
         )

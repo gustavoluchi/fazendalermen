@@ -4,7 +4,15 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
 
-export function EmailVerification({ email, verified }: { email: string; verified: boolean }) {
+export function EmailVerification({
+  email,
+  verified,
+  callbackURL,
+}: {
+  email: string
+  verified: boolean
+  callbackURL?: string
+}) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error' | 'limited'>('idle')
   const [waiting, setWaiting] = useState(false)
   useEffect(() => {
@@ -16,7 +24,7 @@ export function EmailVerification({ email, verified }: { email: string; verified
   async function resend() {
     setState('sending')
     try {
-      const { error } = await authClient.sendVerificationEmail({ email })
+      const { error } = await authClient.sendVerificationEmail({ email, callbackURL })
       if (error?.status === 429) {
         setState('limited')
         setWaiting(true)

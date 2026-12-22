@@ -91,6 +91,9 @@ export interface Config {
     categories: Category;
     herdGroups: HerdGroup;
     media: Media;
+    auctions: Auction;
+    'auction-approvals': AuctionApproval;
+    'auction-bids': AuctionBid;
     sessions: Session;
     accounts: Account;
     verifications: Verification;
@@ -137,6 +140,9 @@ export interface Config {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     herdGroups: HerdGroupsSelect<false> | HerdGroupsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    auctions: AuctionsSelect<false> | AuctionsSelect<true>;
+    'auction-approvals': AuctionApprovalsSelect<false> | AuctionApprovalsSelect<true>;
+    'auction-bids': AuctionBidsSelect<false> | AuctionBidsSelect<true>;
     sessions: SessionsSelect<false> | SessionsSelect<true>;
     accounts: AccountsSelect<false> | AccountsSelect<true>;
     verifications: VerificationsSelect<false> | VerificationsSelect<true>;
@@ -303,6 +309,7 @@ export interface Order {
  */
 export interface Product {
   id: number;
+  auctionOnly?: boolean | null;
   title: string;
   description?: {
     root: {
@@ -1113,6 +1120,53 @@ export interface Address {
   createdAt: string;
 }
 /**
+ * Crie um leilão para um animal ou lote publicado com uma unidade em estoque.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auctions".
+ */
+export interface Auction {
+  id: number;
+  product?: (number | null) | Product;
+  startsAt: string;
+  endsAt: string;
+  openingBid: number;
+  increment: number;
+  /**
+   * Preencha para cancelar o leilão ao salvar.
+   */
+  cancelReason?: string | null;
+  status: 'scheduled' | 'sold' | 'noBids' | 'cancelled';
+  order?: (number | null) | Order;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auction-approvals".
+ */
+export interface AuctionApproval {
+  id: number;
+  buyer: number | User;
+  phone: string;
+  status: 'pending' | 'approved' | 'declined' | 'revoked';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auction-bids".
+ */
+export interface AuctionBid {
+  id: number;
+  auction: number | Auction;
+  buyer: number | User;
+  amount: number;
+  requestKey: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Gerado automaticamente pelo esquema de autenticação (session)
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1606,6 +1660,18 @@ export interface PayloadLockedDocument {
         value: number | Media;
       } | null)
     | ({
+        relationTo: 'auctions';
+        value: number | Auction;
+      } | null)
+    | ({
+        relationTo: 'auction-approvals';
+        value: number | AuctionApproval;
+      } | null)
+    | ({
+        relationTo: 'auction-bids';
+        value: number | AuctionBid;
+      } | null)
+    | ({
         relationTo: 'sessions';
         value: number | Session;
       } | null)
@@ -1963,6 +2029,45 @@ export interface MediaSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auctions_select".
+ */
+export interface AuctionsSelect<T extends boolean = true> {
+  product?: T;
+  startsAt?: T;
+  endsAt?: T;
+  openingBid?: T;
+  increment?: T;
+  cancelReason?: T;
+  status?: T;
+  order?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auction-approvals_select".
+ */
+export interface AuctionApprovalsSelect<T extends boolean = true> {
+  buyer?: T;
+  phone?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auction-bids_select".
+ */
+export interface AuctionBidsSelect<T extends boolean = true> {
+  auction?: T;
+  buyer?: T;
+  amount?: T;
+  requestKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2392,6 +2497,7 @@ export interface VariantOptionsSelect<T extends boolean = true> {
  * via the `definition` "products_select".
  */
 export interface ProductsSelect<T extends boolean = true> {
+  auctionOnly?: T;
   title?: T;
   description?: T;
   gallery?:

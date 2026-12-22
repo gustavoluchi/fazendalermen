@@ -207,9 +207,9 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
     emailVerification: {
       sendOnSignUp: true,
       expiresIn: 3600,
-      async sendVerificationEmail({ user, token }) {
+      async sendVerificationEmail({ user, token, url }) {
         if (!payload) throw new Error('Email transport unavailable')
-        await payload.sendEmail({ to: user.email, ...verificationEmail(baseURL, token) })
+        await payload.sendEmail({ to: user.email, ...verificationEmail(baseURL, token, url) })
       },
     },
     rateLimit: { customRules: { '/send-verification-email': { window: 60, max: 3 } } },

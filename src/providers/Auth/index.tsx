@@ -18,6 +18,7 @@ type Create = (args: {
   name: string
   password: string
   passwordConfirm: string
+  callbackURL?: string
 }) => Promise<User>
 
 type Login = (args: { email: string; password: string }) => Promise<User>
@@ -71,6 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: args.email,
         name: args.name.trim(),
         password: args.password,
+        callbackURL: args.callbackURL,
       })
 
       if (error) {

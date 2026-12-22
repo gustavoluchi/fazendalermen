@@ -298,6 +298,41 @@ export const plugins: Plugin[] = [
     carts: {
       cartsCollectionOverride: ({ defaultCollection }) => ({
         ...defaultCollection,
+        hooks: {
+          ...defaultCollection.hooks,
+          beforeChange: [
+            ...(defaultCollection.hooks?.beforeChange ?? []),
+            async ({ data, originalDoc, req }) => {
+              if (!Array.isArray(data.items)) return data
+              const productID = (ref: number | { id: number } | null | undefined) =>
+                typeof ref === 'object' ? ref?.id : ref
+              const previous = new Map<number, number>(
+                (originalDoc?.items ?? []).map(
+                  (item: { product?: number | { id: number }; quantity?: number }) => [
+                    productID(item.product) ?? 0,
+                    item.quantity ?? 0,
+                  ],
+                ),
+              )
+              const added = data.items.flatMap((item) => {
+                const id = productID(item.product)
+                return id && (item.quantity ?? 0) > (previous.get(id) ?? 0) ? [id] : []
+              })
+              if (added.length) {
+                const auctions = await req.payload.find({
+                  collection: 'products',
+                  req,
+                  depth: 0,
+                  limit: 1,
+                  where: { id: { in: added }, auctionOnly: { equals: true } },
+                })
+                if (auctions.docs.length)
+                  throw new APIError('Itens em leilão não podem ser adicionados ao carrinho.', 409)
+              }
+              return data
+            },
+          ],
+        },
         admin: {
           ...defaultCollection.admin,
           group: 'Loja',

@@ -11,6 +11,7 @@ import { FormItem } from '@/components/forms/FormItem'
 import { Message } from '@/components/Message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { auctionVerificationCallback } from '@/lib/auth/verificationEmail'
 import { Label } from '@/components/ui/label'
 import { trackSignUp } from '@/lib/analytics'
 import { useAuth } from '@/providers/Auth'
@@ -51,7 +52,7 @@ export const CreateAccountForm: React.FC = () => {
 
       setLoading(true)
       try {
-        await create(data)
+        await create({ ...data, callbackURL: auctionVerificationCallback(redirect) })
         trackSignUp('email')
         router.push(redirect)
       } catch (err) {

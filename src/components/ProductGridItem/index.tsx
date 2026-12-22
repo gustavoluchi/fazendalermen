@@ -78,14 +78,18 @@ export const ProductGridItem: React.FC<Props> = ({ product }) => {
         <div className="text-primary/80 group-hover:text-primary flex items-baseline justify-between gap-2 font-medium">
           <div>{title}</div>
 
-          {typeof price === 'number' && (
-            <div className="shrink-0 text-right font-mono text-sm">
-              {high !== price && <span className="block text-xs">A partir de</span>}
-              <Price amount={price} />
-              {negotiablePrice ? (
-                <span className="text-muted-foreground block text-[11px]">Negociável</span>
-              ) : null}
-            </div>
+          {product.auctionOnly ? (
+            <span className="text-right text-sm">Leilão online</span>
+          ) : (
+            typeof price === 'number' && (
+              <div className="shrink-0 text-right font-mono text-sm">
+                {high !== price && <span className="block text-xs">A partir de</span>}
+                <Price amount={price} />
+                {negotiablePrice ? (
+                  <span className="text-muted-foreground block text-[11px]">Negociável</span>
+                ) : null}
+              </div>
+            )
           )}
         </div>
       </div>

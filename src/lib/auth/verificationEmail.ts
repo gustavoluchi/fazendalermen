@@ -1,7 +1,26 @@
-export function verificationEmail(baseURL: string, token: string) {
+export function auctionVerificationCallback(approvalPath: string) {
+  if (!/^\/habilitacao-leilao(?:\?|$)/.test(approvalPath)) return undefined
+  const path = new URL(approvalPath, 'https://localhost')
+  const lot = path.searchParams.get('lote')
+  return lot && /^[\p{L}\p{N}_-]{1,200}$/u.test(lot)
+    ? `/confirmar-email?lote=${encodeURIComponent(lot)}`
+    : '/confirmar-email'
+}
+
+export function verificationEmail(baseURL: string, token: string, verificationURL?: string) {
   const link = new URL('/api/auth/verify-email', baseURL)
   link.searchParams.set('token', token)
-  link.searchParams.set('callbackURL', '/confirmar-email')
+  const callback = verificationURL && new URL(verificationURL).searchParams.get('callbackURL')
+  const lot =
+    callback && /^\/confirmar-email\?/.test(callback)
+      ? new URL(callback, baseURL).searchParams.get('lote')
+      : null
+  link.searchParams.set(
+    'callbackURL',
+    lot && /^[\p{L}\p{N}_-]{1,200}$/u.test(lot)
+      ? `/confirmar-email?lote=${encodeURIComponent(lot)}`
+      : '/confirmar-email',
+  )
   const href = link.href.replaceAll('&', '&amp;')
   const subject = 'Confirme seu e-mail — Fazenda Lermen'
   const intro =

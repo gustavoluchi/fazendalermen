@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-postgres'
 import type { CollectionOverride } from '@payloadcms/plugin-ecommerce/types'
 import {
   MetaDescriptionField,
@@ -14,10 +15,11 @@ import {
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
 import type { DefaultDocumentIDType, Where } from 'payload'
-import { slugField } from 'payload'
+import { APIError, slugField } from 'payload'
 import { CallToAction } from '@/blocks/CallToAction/config'
 import { Content } from '@/blocks/Content/config'
 import { MediaBlock } from '@/blocks/MediaBlock/config'
+import { transactionSession } from '@/lib/auctions/transaction'
 import { generatePreviewPath } from '@/utilities/generatePreviewPath'
 
 export const ProductsCollection: CollectionOverride = ({ defaultCollection }) => ({
@@ -45,6 +47,7 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
   defaultPopulate: {
     ...defaultCollection?.defaultPopulate,
     title: true,
+    auctionOnly: true,
     slug: true,
     variantOptions: true,
     variants: true,
@@ -63,8 +66,66 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
   },
   hooks: {
     ...defaultCollection?.hooks,
+    beforeDelete: [
+      ...(defaultCollection.hooks?.beforeDelete ?? []),
+      async ({ id, req }) => {
+        const db = await transactionSession(req.payload, req.transactionID)
+        const { rows } = await db.execute(
+          sql`SELECT auction_only FROM products WHERE id = ${id} FOR UPDATE`,
+        )
+        if (rows[0]?.auction_only)
+          throw new APIError('O histórico do leilão precisa ser preservado.', 409)
+      },
+    ],
     beforeChange: [
       ...(defaultCollection?.hooks?.beforeChange ?? []),
+      async ({ data, originalDoc, req }) => {
+        if (!originalDoc?.id) return data
+        const sensitiveFields = [
+          'inventory',
+          'availability',
+          'enableVariants',
+          'herdGroup',
+          'headCount',
+          '_status',
+        ] as const
+        const db = await transactionSession(req.payload, req.transactionID)
+        const { rows } = await db.execute(
+          sql`SELECT auction_only FROM products WHERE id = ${originalDoc.id} FOR UPDATE`,
+        )
+        if (!rows[0]?.auction_only) return data
+        data.auctionOnly = true
+        const auction = await req.payload.find({
+          collection: 'auctions',
+          where: { product: { equals: originalDoc.id }, status: { equals: 'scheduled' } },
+          depth: 0,
+          limit: 1,
+          req,
+        })
+        if (!auction.docs.length) return data
+        const current = await req.payload.findByID({
+          collection: 'products',
+          id: originalDoc.id,
+          req,
+          depth: 0,
+          draft: false,
+        })
+        if (
+          sensitiveFields.some((field) => {
+            const previous = current[field]
+            const incoming = data[field]
+            const id = (value: unknown) =>
+              value && typeof value === 'object' && 'id' in value ? value.id : (value ?? null)
+            return incoming !== undefined && id(incoming) !== id(previous)
+          })
+        ) {
+          throw new APIError(
+            'Cancele o leilão antes de alterar a publicação ou o estoque do lote.',
+            409,
+          )
+        }
+        return data
+      },
       ({ data, originalDoc }) => {
         if (data?.availability === 'sold' && !data?.soldAt && !originalDoc?.soldAt) {
           data.soldAt = new Date().toISOString()
@@ -74,6 +135,14 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
     ],
   },
   fields: [
+    {
+      name: 'auctionOnly',
+      type: 'checkbox',
+      label: 'Venda por leilão',
+      defaultValue: false,
+      admin: { readOnly: true },
+      access: { create: () => false, update: () => false },
+    },
     { name: 'title', type: 'text', label: 'Título', required: true },
     {
       type: 'tabs',

@@ -7,15 +7,11 @@ import { Price } from '@/components/Price'
 import { StockIndicator } from '@/components/product/StockIndicator'
 import { RichText } from '@/components/RichText'
 import { trackViewItem } from '@/lib/analytics'
-import {
-  AVAILABILITY_LABELS,
-  formatAnimalAge,
-  PREGNANCY_LABELS,
-  SEX_LABELS,
-} from '@/lib/livestock'
+import { AVAILABILITY_LABELS, formatAnimalAge, PREGNANCY_LABELS, SEX_LABELS } from '@/lib/livestock'
 import { getOffers } from '@/lib/offers'
 import type { Media, Product } from '@/payload-types'
 import { formatDateTime } from '@/utilities/formatDateTime'
+import { AuctionPanel } from './AuctionPanel'
 import { ProductWhatsAppButton } from './ProductWhatsAppButton'
 import { VariantSelector } from './VariantSelector'
 
@@ -134,8 +130,10 @@ export function ProductDescription({ product }: { product: Product }) {
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <h1 className="text-2xl font-medium">{product.title}</h1>
           <div className="text-right font-mono text-lg uppercase">
-            {low != null && high != null && <Price highestAmount={high} lowestAmount={low} />}
-            {product.negotiablePrice ? (
+            {!product.auctionOnly && low != null && high != null && (
+              <Price highestAmount={high} lowestAmount={low} />
+            )}
+            {!product.auctionOnly && product.negotiablePrice ? (
               <span className="text-muted-foreground block text-xs normal-case">
                 Preço negociável pelo WhatsApp
               </span>
@@ -192,7 +190,9 @@ export function ProductDescription({ product }: { product: Product }) {
               if (videoMedia?.url) {
                 return (
                   <figure key={item.id ?? index} className="space-y-1">
-                    {item.title ? <figcaption className="text-sm font-medium">{item.title}</figcaption> : null}
+                    {item.title ? (
+                      <figcaption className="text-sm font-medium">{item.title}</figcaption>
+                    ) : null}
                     {/* biome-ignore lint/a11y/useMediaCaption: Farm animal video without separate caption track */}
                     <video className="w-full rounded-lg border" controls preload="metadata">
                       <source src={videoMedia.url} type={videoMedia.mimeType ?? 'video/mp4'} />
@@ -223,29 +223,35 @@ export function ProductDescription({ product }: { product: Product }) {
         <RichText className="" data={product.description} enableGutter={false} />
       ) : null}
       <hr />
-      {hasVariants ? (
+      {product.auctionOnly ? (
+        <AuctionPanel product={product.id} slug={product.slug ?? ''} />
+      ) : (
         <>
-          <Suspense fallback={null}>
-            <VariantSelector product={product} />
-          </Suspense>
+          {hasVariants ? (
+            <>
+              <Suspense fallback={null}>
+                <VariantSelector product={product} />
+              </Suspense>
 
-          <hr />
+              <hr />
+            </>
+          ) : null}
+          <div className="flex items-center justify-between">
+            <Suspense fallback={null}>
+              <StockIndicator product={product} />
+            </Suspense>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Suspense fallback={null}>
+              <AddToCart product={product} />
+            </Suspense>
+            <Suspense fallback={null}>
+              <ProductWhatsAppButton product={product} />
+            </Suspense>
+          </div>
         </>
-      ) : null}
-      <div className="flex items-center justify-between">
-        <Suspense fallback={null}>
-          <StockIndicator product={product} />
-        </Suspense>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Suspense fallback={null}>
-          <AddToCart product={product} />
-        </Suspense>
-        <Suspense fallback={null}>
-          <ProductWhatsAppButton product={product} />
-        </Suspense>
-      </div>
+      )}
     </div>
   )
 }

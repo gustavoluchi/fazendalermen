@@ -1,0 +1,208 @@
+import { sql } from '@payloadcms/db-postgres'
+import { expect, test } from '@playwright/test'
+import { getPayload } from 'payload'
+
+import { settleAuction } from '../../src/lib/auctions/service'
+import { auctionTransaction, transactionSession } from '../../src/lib/auctions/transaction'
+import config from '../../src/payload.config'
+import { login } from '../helpers/login'
+import { cleanupTestUser, seedTestUser, testUser } from '../helpers/seedUser'
+
+test.describe.configure({ mode: 'serial' })
+
+async function createLot(slug: string) {
+  const payload = await getPayload({ config })
+  const product = await payload.create({
+    collection: 'products',
+    data: {
+      title: 'Lote de leilão E2E',
+      slug,
+      _status: 'published',
+      inventory: 1,
+      availability: 'available',
+      priceInBRLEnabled: true,
+      priceInBRL: 90_000,
+    },
+  })
+  const cart = await payload.create({
+    collection: 'carts',
+    data: { currency: 'BRL', items: [{ product: product.id, quantity: 1 }] },
+  })
+  const auction = await payload.create({
+    collection: 'auctions',
+    data: {
+      product: product.id,
+      status: 'scheduled',
+      startsAt: new Date(Date.now() - 30_000).toISOString(),
+      endsAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+      openingBid: 100_000,
+      increment: 5_000,
+    },
+  })
+  return { payload, product, auction, cart }
+}
+
+async function deadline(id: number, offset: number) {
+  const payload = await getPayload({ config })
+  await auctionTransaction(payload, async (req) => {
+    const db = await transactionSession(payload, req.transactionID)
+    await db.execute(
+      sql`UPDATE auctions SET ends_at = ${new Date(Date.now() + offset).toISOString()} WHERE id = ${id}`,
+    )
+  })
+}
+
+test('requests approval on mobile, bids after farm approval and opens the winning order', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000)
+  const slug = `lote-leilao-${crypto.randomUUID()}`
+  const { payload, product, auction } = await createLot(slug)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/produtos/${slug}`)
+  await page.getByRole('link', { name: 'Solicitar aprovação para dar lances' }).click()
+  await page.getByRole('link', { name: 'Criar conta' }).click()
+  await page.getByLabel('Nome').fill('Comprador Leilão')
+  const email = `${slug}@example.com`
+  await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel('Nova senha', { exact: true }).fill('Lote-Teste-2026')
+  await page.getByLabel('Confirmar senha').fill('Lote-Teste-2026')
+  await page.getByRole('button', { name: 'Criar conta', exact: true }).click()
+  await expect(page.getByText('Confirme seu e-mail', { exact: true })).toBeVisible()
+  const buyer = (await payload.find({ collection: 'users', where: { email: { equals: email } } }))
+    .docs[0]
+  if (process.env.MAILPIT_URL) {
+    const mailbox = process.env.MAILPIT_URL
+    const messages = async () =>
+      (
+        await (
+          await page.request.get(`${mailbox}/api/v1/search?query=to:${encodeURIComponent(email)}`)
+        ).json()
+      ).messages
+    // biome-ignore lint/suspicious/noConditionalExpect: SMTP delivery is checked when a local inbox is configured.
+    await expect(async () => {
+      if (!(await messages()).length) throw new Error('Verification email has not arrived')
+    }).toPass({ timeout: 10_000 })
+    const message = await (
+      await page.request.get(`${mailbox}/api/v1/message/${(await messages())[0].ID}`)
+    ).json()
+    const verify = String(message.Text).match(/https?:\/\/[^\s]+\/api\/auth\/verify-email[^\s]+/)
+    if (!verify) throw new Error('Verification message has no link')
+    await page.goto(verify[0])
+    await page.getByRole('link', { name: 'Continuar habilitação para leilões' }).click()
+  } else {
+    await payload.update({ collection: 'users', id: buyer.id, data: { emailVerified: true } })
+    await page.reload()
+  }
+  await page.getByLabel('Número de WhatsApp com DDD').fill('(51) 99999-1234')
+  await page.getByRole('button', { name: 'Enviar solicitação' }).click()
+  await expect(page.getByText('Sua solicitação está em análise.')).toBeVisible()
+  const api = page.request
+  const bidData = {
+    action: 'bid',
+    auction: auction.id,
+    amount: 105_000,
+    nonce: crypto.randomUUID(),
+  }
+  expect((await api.post('/api/auction-action', { data: bidData })).status()).toBe(403)
+  const approval = (
+    await payload.find({ collection: 'auction-approvals', where: { buyer: { equals: buyer.id } } })
+  ).docs[0]
+
+  await seedTestUser()
+  const admin = await browser.newPage()
+  try {
+    await login({ page: admin, user: testUser })
+    const review = await admin.request.patch(`/api/auction-approvals/${approval.id}`, {
+      data: { status: 'approved' },
+    })
+    expect(review.ok(), await review.text()).toBeTruthy()
+  } finally {
+    await admin.close()
+    await cleanupTestUser()
+  }
+
+  await page.getByRole('link', { name: 'Voltar ao leilão' }).click()
+  await page.getByLabel('Seu lance em reais').fill('1000')
+  await page.getByRole('button', { name: 'Revisar lance' }).click()
+  await page.getByRole('button', { name: 'Confirmar lance' }).click()
+  await expect(page.getByText('Seu lance está na frente.')).toBeVisible()
+  await deadline(auction.id, 75_000)
+  const bids = [bidData, { ...bidData, nonce: crypto.randomUUID() }]
+  const racing = await Promise.all(bids.map((data) => api.post('/api/auction-action', { data })))
+  expect(racing.map((res) => res.status()).sort()).toStrictEqual([200, 409])
+  const winner = bids[racing[0].ok() ? 0 : 1]
+  expect((await api.post('/api/auction-action', { data: winner })).status()).toBe(200)
+  const extended = await payload.findByID({ collection: 'auctions', id: auction.id })
+  expect(Date.parse(extended.endsAt) - Date.now()).toBeGreaterThan(100_000)
+
+  await deadline(auction.id, -1000)
+  expect(
+    (
+      await api.post('/api/auction-action', {
+        data: { ...bidData, amount: 110_000, nonce: crypto.randomUUID() },
+      })
+    ).status(),
+  ).toBe(409)
+  await Promise.all([settleAuction(payload, auction.id), settleAuction(payload, auction.id)])
+  await page.reload()
+  await expect(page.getByText('Você venceu o leilão.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Falar no WhatsApp' })).toBeVisible()
+  await page.getByRole('link', { name: 'Ver pedido' }).click()
+  await expect(page).toHaveURL(/\/pedidos\/\d+$/)
+  await expect(page.getByText('R$ 1.050,00', { exact: true })).toBeVisible()
+  const orders = await payload.find({
+    collection: 'orders',
+    where: { checkoutKey: { equals: `auction/${auction.id}` } },
+  })
+  expect(orders.totalDocs).toBe(1)
+  const reserved = await payload.findByID({ collection: 'products', id: product.id })
+  expect(reserved).toMatchObject({ inventory: 0, availability: 'reserved' })
+})
+
+test('closes without bids and displays cancellation on a relisted lot', async ({ page }) => {
+  const slug = `leilao-sem-lances-${crypto.randomUUID()}`
+  const { payload, product, auction, cart } = await createLot(slug)
+  const checkout = await page.request.post('/api/request-order', {
+    data: {
+      name: 'Comprador',
+      phone: '51999991234',
+      cartID: cart.id,
+      secret: cart.secret,
+      updatedAt: cart.updatedAt,
+      amount: 90_000,
+    },
+  })
+  expect(checkout.status()).toBe(409)
+  expect((await checkout.json()).error).toContain('Retire do carrinho')
+  await expect(
+    payload.create({
+      collection: 'carts',
+      data: { currency: 'BRL', items: [{ product: product.id, quantity: 1 }] },
+    }),
+  ).rejects.toThrow('Itens em leilão')
+  await deadline(auction.id, -1000)
+  if (!process.env.AUCTION_TEST_WORKER) await settleAuction(payload, auction.id)
+  await page.goto(`/produtos/${slug}`)
+  await expect(page.getByText('Encerrado sem lances')).toBeVisible({ timeout: 25_000 })
+  const relisted = await payload.create({
+    collection: 'auctions',
+    data: {
+      product: product.id,
+      status: 'scheduled',
+      startsAt: new Date(Date.now() + 60_000).toISOString(),
+      endsAt: new Date(Date.now() + 120_000).toISOString(),
+      openingBid: 100_000,
+      increment: 5_000,
+    },
+  })
+  await payload.update({
+    collection: 'auctions',
+    id: relisted.id,
+    data: { cancelReason: 'Lote retirado pela Fazenda' },
+  })
+  await page.reload()
+  await expect(page.getByText('Leilão cancelado')).toBeVisible()
+  await expect(page.getByText('Lote retirado pela Fazenda')).toBeVisible()
+})

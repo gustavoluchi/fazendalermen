@@ -3,6 +3,7 @@ import type { Payload } from 'payload'
 import { email as farmEmail } from '@/lib/farmContact'
 import { ORDER_STATUS_LABELS, type OrderStatusValue } from '@/lib/orderStatus'
 import type { Order } from '@/payload-types'
+import { getServerSideURL } from '@/utilities/getURL'
 
 const brlFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -22,6 +23,7 @@ function getStatusLabel(status?: string | null): string {
 export async function sendOrderCreatedEmails(
   payload: Payload,
   order: Partial<Order> & { id: number | string },
+  options?: { auction: boolean },
 ): Promise<void> {
   if (process.env.DISABLE_ORDER_EMAILS === 'true') return
   if (typeof payload?.sendEmail !== 'function') return
@@ -33,7 +35,9 @@ export async function sendOrderCreatedEmails(
   try {
     await payload.sendEmail({
       to: farmEmail,
-      subject: `Novo pedido #${order.id} — Fazenda Lermen`,
+      subject: options?.auction
+        ? `Leilão encerrado — Pedido #${order.id}`
+        : `Novo pedido #${order.id} — Fazenda Lermen`,
       text: [
         `Novo pedido pendente de aprovação registrado no site.`,
         `Pedido: #${order.id}`,
@@ -57,10 +61,15 @@ export async function sendOrderCreatedEmails(
     try {
       await payload.sendEmail({
         to: order.customerEmail,
-        subject: `Pedido #${order.id} registrado — Fazenda Lermen`,
+        subject: options?.auction
+          ? `Você venceu o leilão — Pedido #${order.id}`
+          : `Pedido #${order.id} registrado — Fazenda Lermen`,
         text: [
           `Olá, ${buyerName}!`,
-          `Recebemos sua solicitação de compra na Fazenda Lermen (Pedido #${order.id}).`,
+          options?.auction
+            ? `Você venceu o leilão da Fazenda Lermen. Consulte o Pedido #${order.id} para combinar os próximos passos.
+${getServerSideURL()}/pedidos/${order.id}`
+            : `Recebemos sua solicitação de compra na Fazenda Lermen (Pedido #${order.id}).`,
           `Total do pedido: ${totalText} (frete por conta do comprador).`,
           `Status atual: ${getStatusLabel(order.status)}.`,
           `Em breve entraremos em contato para confirmar a disponibilidade e combinar os próximos passos.`,
@@ -102,7 +111,12 @@ export async function sendOrderStatusChangedEmail(
     })
   } catch (error) {
     payload.logger?.warn?.(
-      { event: 'order.email_failed', kind: 'customer_status_update', orderId: order.id, err: error },
+      {
+        event: 'order.email_failed',
+        kind: 'customer_status_update',
+        orderId: order.id,
+        err: error,
+      },
       'Failed to send order status update email',
     )
   }
