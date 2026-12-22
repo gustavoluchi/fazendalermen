@@ -1,0 +1,20 @@
+import { expect, test } from '@playwright/test'
+
+test('lê a história das Fazendas Lermen e de Renato', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/fazenda')
+  await expect(page).toHaveURL(/\/a-fazenda$/)
+  const article = page.getByRole('article')
+  const history = article.getByRole('heading', { name: 'A história da Fazenda Lermen' })
+  await history.scrollIntoViewIfNeeded()
+  await expect(history).toBeVisible()
+  await expect(article.getByText('Fazenda Lermen I — Cachoeira do Sul')).toBeVisible()
+  await expect(article.getByText(/26 de outubro de 1970/)).toBeVisible()
+  await expect(article.getByText('Fazenda Lermen II — Pantano Grande')).toBeVisible()
+  await expect(article.getByText(/26 de maio de 1986/)).toBeVisible()
+  const story = article.getByRole('heading', { name: 'A história de Renato Lermen' })
+  await story.scrollIntoViewIfNeeded()
+  await expect(story).toBeVisible()
+  await expect(article.getByText(/21 de fevereiro de 1957, em Marcelino Ramos/)).toBeVisible()
+  await expect(article.getByText(/NCCCC de 2002 a 2004/)).toBeVisible()
+})

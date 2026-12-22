@@ -1,5 +1,7 @@
-import type { Media } from '@/payload-types'
 import type { RequiredDataFromCollectionSlug } from 'payload'
+import type { Media } from '@/payload-types'
+import { farmHistory } from './farm-history'
+import { renatoStory } from './renato-story'
 import { heading, paragraph, richText } from './richText'
 
 type AboutPageArgs = {
@@ -70,6 +72,8 @@ export const aboutPageData: (args: AboutPageArgs) => RequiredDataFromCollectionS
           },
         ],
       },
+      farmHistory(),
+      renatoStory(),
       {
         blockType: 'cta',
         blockName: 'CTA A Fazenda',

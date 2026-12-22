@@ -1,6 +1,8 @@
 import * as migration_20261218_181724_initial from './20261218_181724_initial';
 import * as migration_20261218_193000_update_home_story from './20261218_193000_update_home_story';
 import * as migration_20261219_022406_livestock_reservations_herd_groups from './20261219_022406_livestock_reservations_herd_groups';
+import * as migration_20261222_195000_add_farm_history from './20261222_195000_add_farm_history';
+import * as migration_20261222_184813_add_renato_story from './20261222_184813_add_renato_story';
 
 export const migrations = [
   {
@@ -16,6 +18,16 @@ export const migrations = [
   {
     up: migration_20261219_022406_livestock_reservations_herd_groups.up,
     down: migration_20261219_022406_livestock_reservations_herd_groups.down,
-    name: '20261219_022406_livestock_reservations_herd_groups'
+    name: '20261219_022406_livestock_reservations_herd_groups',
+  },
+  {
+    up: migration_20261222_184813_add_renato_story.up,
+    down: migration_20261222_184813_add_renato_story.down,
+    name: '20261222_184813_add_renato_story'
+  },
+  {
+    up: migration_20261222_195000_add_farm_history.up,
+    down: migration_20261222_195000_add_farm_history.down,
+    name: '20261222_195000_add_farm_history'
   },
 ];

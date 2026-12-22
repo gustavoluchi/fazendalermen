@@ -13,6 +13,7 @@ export const legacyPaths: Record<string, string> = {
   '/reset-password': '/redefinir-senha',
   '/find-order': '/buscar-pedido',
   '/home': '/',
+  '/fazenda': '/a-fazenda',
 }
 
 export function storefrontPath(url: string) {
