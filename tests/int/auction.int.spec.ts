@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { settleDueAuctionsEndpoint } from '@/endpoints/auction'
 import { productToGAItem } from '@/lib/analytics'
-import { parseBRLInput } from '@/lib/auctions/format'
+import { formatAuctionCountdown, parseBRLInput } from '@/lib/auctions/format'
 import { auctionSnapshot, placeBid, requestApproval, settleAuction } from '@/lib/auctions/service'
 import { auctionTransaction, transactionSession } from '@/lib/auctions/transaction'
 import config from '@/payload.config'
@@ -98,6 +98,22 @@ describe('parseBRLInput', () => {
     expect(parseBRLInput('-100')).toBeNull()
     expect(parseBRLInput('abc')).toBeNull()
     expect(parseBRLInput('1.2345')).toBeNull()
+  })
+})
+
+describe('formatAuctionCountdown', () => {
+  it('formats durations as long Brazilian Portuguese text', () => {
+    expect(formatAuctionCountdown(0)).toBe('0 segundos')
+    expect(formatAuctionCountdown(-5)).toBe('0 segundos')
+    expect(formatAuctionCountdown(1)).toBe('1 segundo')
+    expect(formatAuctionCountdown(45)).toBe('45 segundos')
+    expect(formatAuctionCountdown(60)).toBe('1 minuto')
+    expect(formatAuctionCountdown(61)).toBe('1 minuto e 1 segundo')
+    expect(formatAuctionCountdown(3_665)).toBe('1 hora, 1 minuto e 5 segundos')
+    expect(formatAuctionCountdown(90_061)).toBe('1 dia, 1 hora, 1 minuto e 1 segundo')
+    expect(formatAuctionCountdown(2 * 86_400 + 3 * 3_600 + 15 * 60 + 4)).toBe(
+      '2 dias, 3 horas, 15 minutos e 4 segundos',
+    )
   })
 })
 

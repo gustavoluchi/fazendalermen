@@ -1148,7 +1148,7 @@ export interface Auction {
    * Preencha para cancelar o leilão ao salvar.
    */
   cancelReason?: string | null;
-  status: 'scheduled' | 'sold' | 'noBids' | 'cancelled';
+  status?: ('scheduled' | 'sold' | 'noBids' | 'cancelled') | null;
   order?: (number | null) | Order;
   updatedAt: string;
   createdAt: string;

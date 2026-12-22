@@ -98,7 +98,10 @@ export const Auctions: CollectionConfig = {
       type: 'select',
       defaultValue: 'scheduled',
       required: true,
-      admin: { readOnly: true },
+      admin: {
+        readOnly: true,
+        condition: (_, __, { operation }) => operation !== 'create',
+      },
       options: [
         { value: 'scheduled', label: 'Agendado ou aberto' },
         { value: 'sold', label: 'Arrematado' },
@@ -111,7 +114,10 @@ export const Auctions: CollectionConfig = {
       label: 'Pedido do vencedor',
       type: 'relationship',
       relationTo: 'orders',
-      admin: { readOnly: true },
+      admin: {
+        readOnly: true,
+        condition: (data, _, { operation }) => operation !== 'create' && Boolean(data?.order),
+      },
     },
   ],
   hooks: {

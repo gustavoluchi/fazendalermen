@@ -344,3 +344,51 @@ test('logs in as an existing approved buyer and places a bid', async ({ page }) 
   expect(bids.totalDocs).toBe(1)
   expect(bids.docs[0].amount).toBe(100_000)
 })
+
+test('hides read-only outcome fields on admin create and polls status without 429 storm', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  const slug = `lote-admin-poll-${crypto.randomUUID()}`
+  const { product, auction } = await createLot(slug)
+
+  await seedTestUser()
+  try {
+    await login({ page, user: testUser })
+
+    await page.goto('/admin/collections/auctions/create')
+    await expect(page.locator('label[for="field-product"]')).toBeVisible()
+    await expect(page.locator('label[for="field-openingBid"]')).toBeVisible()
+    await expect(page.locator('label[for="field-status"]')).toHaveCount(0)
+    await expect(page.locator('label[for="field-order"]')).toHaveCount(0)
+
+    await page.goto(`/admin/collections/auctions/${auction.id}`)
+    await expect(page.locator('label[for="field-status"]')).toBeVisible()
+    await expect(page.getByText('Agendado ou aberto')).toBeVisible()
+    await expect(page.locator('label[for="field-order"]')).toHaveCount(0)
+  } finally {
+    await cleanupTestUser()
+  }
+
+  const polls: Array<{ status: number; at: number }> = []
+  const onResponse = (res: { url: () => string; status: () => number }) => {
+    if (res.url().includes(`/api/auction-status/${product.id}`)) {
+      polls.push({ status: res.status(), at: Date.now() })
+    }
+  }
+  page.on('response', onResponse)
+  try {
+    await page.goto(`/produtos/${slug}`)
+    await expect(page.getByText('Leilão aberto')).toBeVisible()
+    await expect(page.getByRole('timer')).toContainText(/minuto|segundo|hora|dia/)
+    await expect(page.getByRole('timer')).not.toHaveText(/^\d{2,}:\d{2}:\d{2}$/)
+    await expect.poll(() => polls.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2)
+  } finally {
+    page.off('response', onResponse)
+  }
+
+  expect(polls.length).toBeLessThanOrEqual(3)
+  expect(polls.every((poll) => poll.status === 200)).toBe(true)
+  expect(polls[1].at - polls[0].at).toBeGreaterThanOrEqual(3_500)
+  await expect(page.getByText('Não foi possível atualizar o leilão')).toHaveCount(0)
+})

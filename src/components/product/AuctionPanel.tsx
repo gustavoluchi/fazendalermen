@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { getGAClientId, trackPlaceBid } from '@/lib/analytics'
-import { parseBRLInput } from '@/lib/auctions/format'
+import { formatAuctionCountdown, parseBRLInput } from '@/lib/auctions/format'
 import type { AuctionSnapshot } from '@/lib/auctions/service'
 import { whatsappLink } from '@/lib/farmContact'
 
@@ -25,6 +25,15 @@ const labels = {
 
 const isTerminal = (phase?: AuctionSnapshot['phase']) =>
   phase === 'sold' || phase === 'noBids' || phase === 'cancelled'
+
+class PollError extends Error {
+  retryAfterMs?: number
+
+  constructor(message: string, retryAfterMs?: number) {
+    super(message)
+    this.retryAfterMs = retryAfterMs
+  }
+}
 
 export function AuctionPanel({
   product,
@@ -50,17 +59,29 @@ export function AuctionPanel({
   }>()
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
+  const snapshotRef = useRef<AuctionSnapshot | undefined>(initialSnapshot)
   const serverOffset = useRef(initialSnapshot ? initialSnapshot.now - Date.now() : 0)
   const lastZeroRefreshKey = useRef('')
   const terminalFetched = useRef(false)
 
   const refresh = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal): Promise<AuctionSnapshot> => {
       const response = await fetch(`/api/auction-status/${product}`, { cache: 'no-store', signal })
-      if (!response.ok) throw new Error('Não foi possível atualizar o leilão.')
+      if (!response.ok) {
+        const retryAfter = Number(response.headers.get('retry-after'))
+        const retryAfterMs =
+          Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : undefined
+        throw new PollError('Não foi possível atualizar o leilão.', retryAfterMs)
+      }
       const updated: AuctionSnapshot = await response.json()
-      setSnapshot((previous) => (!previous || updated.now >= previous.now ? updated : previous))
+      if (!snapshotRef.current || updated.now >= snapshotRef.current.now) {
+        snapshotRef.current = updated
+        serverOffset.current = updated.now - Date.now()
+        setSnapshot(updated)
+      }
+      terminalFetched.current = isTerminal(updated.phase)
       setPollError('')
+      return updated
     },
     [product],
   )
@@ -68,59 +89,82 @@ export function AuctionPanel({
   const phase = snapshot?.phase
   const startsAt = snapshot?.startsAt
   const endsAt = snapshot?.endsAt
-  const serverNow = snapshot?.now
+  const hasSnapshot = snapshot !== undefined
 
   useEffect(() => {
     const controller = new AbortController()
-    function update() {
-      if (document.visibilityState === 'visible') {
-        void refresh(controller.signal).catch(() => {
-          if (!controller.signal.aborted) {
-            setPollError('Não foi possível atualizar o leilão. Tente novamente em instantes.')
-          }
-        })
-      }
-    }
-
-    if (isTerminal(phase)) {
-      if (!terminalFetched.current && document.visibilityState === 'visible') {
-        void refresh(controller.signal)
-          .then(() => {
-            if (!controller.signal.aborted) terminalFetched.current = true
-          })
-          .catch(() => {
-            if (!controller.signal.aborted) {
-              setPollError('Não foi possível atualizar o leilão. Tente novamente em instantes.')
-            }
-          })
-      }
-      return () => controller.abort()
-    }
+    let polling = false
+    let timerId: number | undefined
+    let consecutiveErrors = 0
     terminalFetched.current = false
-    update()
 
-    let delay = 5000
-    if (phase === 'upcoming' && startsAt && serverNow !== undefined) {
-      const msUntilStart = Date.parse(startsAt) - serverNow
-      delay = msUntilStart > 10 * 60_000 ? 60_000 : 15_000
+    function computeDelay(snap?: AuctionSnapshot): number | null {
+      if (isTerminal(snap?.phase)) return null
+      if (snap?.phase === 'upcoming' && snap.startsAt) {
+        const msUntilStart = Date.parse(snap.startsAt) - (Date.now() + serverOffset.current)
+        return msUntilStart > 10 * 60_000 ? 60_000 : 15_000
+      }
+      return 5_000
     }
 
-    const interval = window.setInterval(update, delay)
-    document.addEventListener('visibilitychange', update)
+    function scheduleNext(overrideDelayMs?: number) {
+      window.clearTimeout(timerId)
+      if (controller.signal.aborted || document.visibilityState !== 'visible') return
+      if (isTerminal(snapshotRef.current?.phase) && terminalFetched.current) return
+      const delay = overrideDelayMs ?? computeDelay(snapshotRef.current)
+      if (delay === null) return
+      timerId = window.setTimeout(() => {
+        void runPoll()
+      }, delay)
+    }
+
+    async function runPoll() {
+      if (controller.signal.aborted || document.visibilityState !== 'visible' || polling) return
+      if (isTerminal(snapshotRef.current?.phase) && terminalFetched.current) return
+      polling = true
+      try {
+        await refresh(controller.signal)
+        if (!controller.signal.aborted) {
+          consecutiveErrors = 0
+          scheduleNext()
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return
+        consecutiveErrors += 1
+        setPollError('Não foi possível atualizar o leilão. Tente novamente em instantes.')
+        const retryAfterMs = err instanceof PollError ? err.retryAfterMs : undefined
+        const backoffMs = Math.min(5_000 * 2 ** (consecutiveErrors - 1), 30_000)
+        scheduleNext(retryAfterMs ? Math.max(retryAfterMs, 5_000) : backoffMs)
+      } finally {
+        polling = false
+      }
+    }
+
+    function handleVisibilityChange() {
+      window.clearTimeout(timerId)
+      if (document.visibilityState === 'visible') {
+        void runPoll()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    if (document.visibilityState === 'visible') {
+      void runPoll()
+    }
+
     return () => {
       controller.abort()
-      window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', update)
+      window.clearTimeout(timerId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [refresh, phase, startsAt, serverNow])
+  }, [refresh])
 
   useEffect(() => {
     const targetIso = phase === 'upcoming' ? startsAt : endsAt
-    if (!targetIso || serverNow === undefined || isTerminal(phase)) {
+    if (!targetIso || !hasSnapshot || isTerminal(phase)) {
       setSeconds(0)
       return
     }
-    serverOffset.current = serverNow - Date.now()
     const key = `${phase}:${targetIso}`
 
     function tick() {
@@ -137,7 +181,7 @@ export function AuctionPanel({
     tick()
     const interval = window.setInterval(tick, 1000)
     return () => window.clearInterval(interval)
-  }, [phase, startsAt, endsAt, serverNow, refresh])
+  }, [phase, startsAt, endsAt, hasSnapshot, refresh])
 
   function prepareAmount(amount: number | null) {
     if (!snapshot || amount === null) {
@@ -197,9 +241,7 @@ export function AuctionPanel({
 
   const approvalURL = `/habilitacao-leilao?lote=${encodeURIComponent(slug)}`
   const canApply = snapshot?.phase === 'upcoming' || snapshot?.phase === 'open'
-  const countdown = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((part) => String(part).padStart(2, '0'))
-    .join(':')
+  const countdown = formatAuctionCountdown(seconds)
   const confirmationOutdated = Boolean(
     confirmation && snapshot && snapshot.minimum > confirmation.amount,
   )
@@ -251,7 +293,7 @@ export function AuctionPanel({
               <p>Encerramento em {date.format(new Date(snapshot.endsAt))} (horário de Brasília)</p>
               {snapshot.phase === 'open' && (
                 <p>
-                  Tempo restante <span role="timer">{countdown}</span>
+                  Tempo restante: <span role="timer">{countdown}</span>
                 </p>
               )}
               <p>Um lance nos últimos 2 minutos reinicia a contagem em 2 minutos.</p>

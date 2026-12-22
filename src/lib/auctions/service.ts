@@ -89,9 +89,10 @@ export async function auctionSnapshot(payload: Payload, auction: Auction, user: 
 
   const bid = recentResult.docs[0] as AuctionBid | undefined
   const now = Date.now()
-  const phase: Auction['status'] | 'upcoming' | 'settling' | 'open' =
-    auction.status !== 'scheduled'
-      ? auction.status
+  const status = auction.status ?? 'scheduled'
+  const phase: 'upcoming' | 'open' | 'settling' | 'sold' | 'noBids' | 'cancelled' =
+    status !== 'scheduled'
+      ? status
       : now < Date.parse(auction.startsAt)
         ? 'upcoming'
         : now >= Date.parse(auction.endsAt)

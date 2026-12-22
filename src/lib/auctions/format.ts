@@ -35,3 +35,31 @@ export function parseBRLInput(raw: string): number | null {
   if (!Number.isSafeInteger(cents) || cents <= 0 || cents > MAX_AMOUNT_CENTS) return null
   return cents
 }
+
+const COUNTDOWN_UNITS = [
+  { size: 86_400, singular: 'dia', plural: 'dias' },
+  { size: 3_600, singular: 'hora', plural: 'horas' },
+  { size: 60, singular: 'minuto', plural: 'minutos' },
+  { size: 1, singular: 'segundo', plural: 'segundos' },
+] as const
+
+/**
+ * Formats a duration in seconds as long Brazilian Portuguese text
+ * (e.g. "2 dias, 3 horas, 15 minutos e 4 segundos").
+ */
+export function formatAuctionCountdown(totalSeconds: number): string {
+  let remaining = Number.isFinite(totalSeconds) && totalSeconds > 0 ? Math.floor(totalSeconds) : 0
+  if (remaining === 0) return '0 segundos'
+
+  const parts: string[] = []
+  for (const unit of COUNTDOWN_UNITS) {
+    const count = Math.floor(remaining / unit.size)
+    if (count > 0) {
+      parts.push(`${count} ${count === 1 ? unit.singular : unit.plural}`)
+      remaining %= unit.size
+    }
+  }
+
+  if (parts.length === 1) return parts[0]
+  return `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`
+}
