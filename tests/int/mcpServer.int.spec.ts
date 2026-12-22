@@ -201,7 +201,7 @@ describe('Admin MCP server tools', () => {
     }
   })
 
-  it('lists all 32 admin tools with read/write/destructive annotations via tools/list', async () => {
+  it('lists all admin tools with read/write/destructive annotations via tools/list', async () => {
     const token = await mintAccessToken({ scope: 'mcp:read' })
     const { status, body } = await rpcCall(token, 'tools/list')
     expect(status).toBe(200)
@@ -209,6 +209,8 @@ describe('Admin MCP server tools', () => {
     const tools = body.result?.tools ?? []
     const toolNames = tools.map((t) => t.name).sort()
     expect(toolNames).toStrictEqual([
+      'cancel_auction',
+      'create_auction',
       'create_category',
       'create_herd_group',
       'create_product',
@@ -231,7 +233,9 @@ describe('Admin MCP server tools', () => {
       'list_products',
       'list_variant_types',
       'review_auction_approval',
+      'settle_auction',
       'settle_due_auctions',
+      'update_auction',
       'update_category',
       'update_herd_group',
       'update_media',
@@ -264,6 +268,8 @@ describe('Admin MCP server tools', () => {
     }
 
     for (const destructiveTool of [
+      'cancel_auction',
+      'settle_auction',
       'delete_media',
       'delete_product',
       'delete_variant',
@@ -309,6 +315,20 @@ describe('Admin MCP server tools', () => {
     const readOnlyToken = await mintAccessToken({ scope: 'mcp:read' })
 
     for (const [toolName, args, expectedScope] of [
+      [
+        'create_auction',
+        {
+          productId: 1,
+          startsAt: '2030-01-01T12:00:00Z',
+          endsAt: '2030-01-01T13:00:00Z',
+          openingBid: 1000,
+          increment: 100,
+        },
+        'products:write',
+      ],
+      ['update_auction', { id: 1, increment: 100 }, 'products:write'],
+      ['cancel_auction', { id: 1, cancelReason: 'Blocked' }, 'products:write'],
+      ['settle_auction', { id: 1 }, 'orders:approve'],
       ['create_product', { title: 'Should Fail' }, 'products:write'],
       ['upload_media', { alt: 'Blocked', base64: TINY_PNG_BASE64 }, 'products:write'],
       [

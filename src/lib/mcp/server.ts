@@ -3,7 +3,7 @@ import { APIError, type RequiredDataFromCollectionSlug, type Where } from 'paylo
 import { z } from 'zod'
 
 import { ALLOWED_MEDIA_MIME_TYPES } from '@/collections/Media'
-import { settleDueAuctions } from '@/lib/auctions/service'
+import { settleAuction, settleDueAuctions } from '@/lib/auctions/service'
 import type { McpScope } from '@/lib/auth/options'
 import { expireStaleReservations } from '@/lib/expireReservations'
 import { AVAILABILITY_VALUES, PREGNANCY_VALUES, SEX_VALUES } from '@/lib/livestock'
@@ -1597,6 +1597,12 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
           .enum(AVAILABILITY_VALUES)
           .optional()
           .describe('Availability status: available, reserved, or sold'),
+        auctionOnly: z
+          .literal(false)
+          .optional()
+          .describe(
+            'Restore direct sales after cancellation or settlement without a winning order',
+          ),
         featured: z.boolean().optional().describe('Whether the animal is featured'),
         negotiablePrice: z.boolean().optional().describe('Whether the price is negotiable'),
         soldAt: z
@@ -1641,6 +1647,7 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         priceInBRLEnabled,
         inventory,
         availability,
+        auctionOnly,
         featured,
         negotiablePrice,
         soldAt,
@@ -1682,6 +1689,7 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
           if (priceInBRLEnabled !== undefined) data.priceInBRLEnabled = priceInBRLEnabled
           if (inventory !== undefined) data.inventory = inventory
           if (availability !== undefined) data.availability = availability
+          if (auctionOnly === false) data.auctionOnly = false
           if (featured !== undefined) data.featured = featured
           if (negotiablePrice !== undefined) data.negotiablePrice = negotiablePrice
           if (soldAt !== undefined) data.soldAt = soldAt
@@ -2398,6 +2406,118 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         return jsonToolResult(result)
       } catch (error) {
         return errorToolResult(error, 'Failed to expire stale reservations.')
+      }
+    }),
+  )
+
+  // Auction management
+  const auctionAccess = { collection: 'auctions', depth: 0, user, overrideAccess: false } as const
+  const auctionId = z.number().int().positive().describe('Auction ID from list_auctions')
+  const auctionTime = z.iso.datetime({ offset: true }).describe('ISO 8601 timestamp with timezone')
+  const bidAmount = z.number().int().positive().max(1_000_000_000).describe('BRL centavos')
+  const auctionWrite = {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  }
+
+  server.registerTool(
+    'create_auction',
+    {
+      description:
+        '[scope: products:write] SENSITIVE WRITE: Schedule an auction for a published, available product with inventory 1, no variants or shared herd. This disables direct sales. Use a start time at or before now to open immediately and a future end time. Confirm terms with the admin first.',
+      annotations: auctionWrite,
+      inputSchema: {
+        productId: z.number().int().positive(),
+        startsAt: auctionTime,
+        endsAt: auctionTime,
+        openingBid: bidAmount,
+        increment: bidAmount,
+      },
+    },
+    withAuditLog('create_auction', async ({ productId, ...terms }) => {
+      const denied = requireScope(scopes, 'products:write')
+      if (denied) return denied
+      try {
+        const auction = await payload.create({
+          ...auctionAccess,
+          data: { product: productId, ...terms, status: 'scheduled' },
+        })
+        return jsonToolResult(auction)
+      } catch (error) {
+        return errorToolResult(error, 'Failed to create auction.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'update_auction',
+    {
+      description:
+        '[scope: products:write] Change dates or bid terms before the auction opens. Supply at least one change. Amounts are in BRL centavos.',
+      annotations: { ...auctionWrite, idempotentHint: true },
+      inputSchema: {
+        id: auctionId,
+        startsAt: auctionTime.optional(),
+        endsAt: auctionTime.optional(),
+        openingBid: bidAmount.optional(),
+        increment: bidAmount.optional(),
+      },
+    },
+    withAuditLog('update_auction', async ({ id, ...data }) => {
+      const denied = requireScope(scopes, 'products:write')
+      if (denied) return denied
+      try {
+        if (!Object.keys(data).length)
+          throw new APIError('Supply at least one auction change.', 400)
+        return jsonToolResult(await payload.update({ ...auctionAccess, id, data }))
+      } catch (error) {
+        return errorToolResult(error, 'Failed to update auction.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'cancel_auction',
+    {
+      description:
+        '[scope: products:write] SENSITIVE WRITE: Cancel a scheduled or open auction with a public reason. The item stays auction-only. Confirm cancellation with the admin first.',
+      annotations: { ...auctionWrite, destructiveHint: true },
+      inputSchema: {
+        id: auctionId,
+        cancelReason: z.string().trim().min(1).max(240).describe('Public cancellation reason'),
+      },
+    },
+    withAuditLog('cancel_auction', async ({ id, cancelReason }) => {
+      const denied = requireScope(scopes, 'products:write')
+      if (denied) return denied
+      try {
+        return jsonToolResult(
+          await payload.update({ ...auctionAccess, id, data: { cancelReason } }),
+        )
+      } catch (error) {
+        return errorToolResult(error, 'Failed to cancel auction.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'settle_auction',
+    {
+      description:
+        '[scope: orders:approve] SENSITIVE WRITE: Settle one ended auction and create the winning order if there are bids. Returns current status and order ID. Early calls leave the auction scheduled.',
+      annotations: { ...auctionWrite, destructiveHint: true, idempotentHint: true },
+      inputSchema: { id: auctionId },
+    },
+    withAuditLog('settle_auction', async ({ id }) => {
+      const denied = requireScope(scopes, 'orders:approve')
+      if (denied) return denied
+      try {
+        await settleAuction(payload, id)
+        return jsonToolResult(await payload.findByID({ ...auctionAccess, id }))
+      } catch (error) {
+        return errorToolResult(error, 'Failed to settle auction.')
       }
     }),
   )

@@ -1,8 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { sql } from '@payloadcms/db-postgres'
 import { expect, test } from '@playwright/test'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { getPayload, type Payload } from 'payload'
+import { auctionTransaction, transactionSession } from '../../src/lib/auctions/transaction'
 import { getAuthBaseURL, getMcpResourceURL } from '../../src/lib/auth/options.js'
 import { getBetterAuth } from '../../src/lib/mcp/auth.js'
 import config from '../../src/payload.config.js'
@@ -32,6 +34,7 @@ let signingPrivateKey: CryptoKey
 let signingKid: string
 let issuer: string
 let resource: string
+const createdAuctionIds: number[] = []
 const createdProductIds: number[] = []
 const createdMediaIds: number[] = []
 
@@ -125,6 +128,9 @@ test.describe('Admin-only MCP server', () => {
 
   test.afterAll(async () => {
     if (!payload) return
+    for (const id of createdAuctionIds) {
+      await payload.delete({ collection: 'auctions', id, overrideAccess: true })
+    }
     for (const id of createdProductIds) {
       await payload.delete({ collection: 'products', id, overrideAccess: true }).catch(() => {})
     }
@@ -278,6 +284,86 @@ test.describe('Admin-only MCP server', () => {
     await expect(page.getByText(CREATED_PRODUCT_TITLE)).toBeVisible()
   })
 
+  test('manages an auction for one product via MCP', async ({ page }) => {
+    test.setTimeout(120_000)
+    const token = await mintAccessToken(
+      String(adminUserId),
+      'mcp:read products:write orders:approve',
+    )
+    let requestId = 0
+    async function call(name: string, args: Record<string, unknown>, expectError = false) {
+      const response = await page.request.post(`${getAuthBaseURL()}/api/mcp`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json, text/event-stream',
+        },
+        data: {
+          jsonrpc: '2.0',
+          id: ++requestId,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        },
+      })
+      expect(response.status()).toBe(200)
+      const { result, error } = await response.json()
+      expect(error).toBeUndefined()
+      expect(Boolean(result.isError), result.content[0].text).toBe(expectError)
+      return JSON.parse(result.content[0].text)
+    }
+
+    const product = await call('create_product', {
+      title: `Lote MCP ${Date.now()}`,
+      inventory: 1,
+      priceInBRL: 520000,
+      status: 'published',
+    })
+    createdProductIds.push(product.id)
+    const terms = {
+      productId: product.id,
+      startsAt: new Date(Date.now() + 600_000).toISOString(),
+      endsAt: new Date(Date.now() + 3600_000).toISOString(),
+      openingBid: 100000,
+      increment: 5000,
+    }
+    const { id } = await call('create_auction', terms)
+    createdAuctionIds.push(id)
+    expect((await call('create_auction', terms, true)).status).toBe(409)
+    await page.goto(`/produtos/${product.slug}`)
+    await expect(page.getByText('Aguardando abertura')).toBeVisible()
+    await call('update_auction', {
+      id,
+      startsAt: new Date(Date.now() - 30000).toISOString(),
+      increment: 7500,
+    })
+    await page.reload()
+    await expect(page.getByText('Leilão aberto')).toBeVisible()
+    await expect(page.getByText(/Incremento mínimo:.*75,00/)).toBeVisible()
+    expect((await call('update_auction', { id, increment: 1 }, true)).status).toBe(409)
+    expect((await call('settle_auction', { id })).status).toBe('scheduled')
+    const cancelReason = 'Lote retirado pela Fazenda'
+    await call('cancel_auction', { id, cancelReason })
+    await page.reload()
+    await expect(page.getByText('Leilão cancelado')).toBeVisible()
+    await expect(page.getByText(cancelReason)).toBeVisible()
+    const relisted = await call('create_auction', {
+      ...terms,
+      startsAt: new Date(Date.now() - 30_000).toISOString(),
+    })
+    createdAuctionIds.push(relisted.id)
+    await auctionTransaction(payload, async (req) => {
+      const db = await transactionSession(payload, req.transactionID)
+      await db.execute(
+        sql`UPDATE auctions SET ends_at = clock_timestamp() - interval '1 second' WHERE id = ${relisted.id}`,
+      )
+    })
+    expect((await call('settle_auction', { id: relisted.id })).status).toBe('noBids')
+    await page.reload()
+    await expect(page.getByText('Encerrado sem lances')).toBeVisible()
+    expect((await call('update_product', { id: product.id, auctionOnly: false })).auctionOnly).toBe(
+      false,
+    )
+  })
+
   test('uploads a photo via MCP, attaches it to a published listing, and displays it on the storefront', async ({
     page,
   }) => {
@@ -365,9 +451,7 @@ test.describe('Admin-only MCP server', () => {
     const uploadedImg = page.locator(`img[alt="${PHOTO_ALT}"]`).first()
     await expect(uploadedImg).toBeVisible()
     await expect
-      .poll(async () =>
-        uploadedImg.evaluate((el) => (el as HTMLImageElement).naturalWidth),
-      )
+      .poll(async () => uploadedImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0)
 
     await login({ page, user: ADMIN_USER })
