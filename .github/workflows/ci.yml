@@ -42,15 +42,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.34.10
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -73,7 +73,7 @@ jobs:
           cache-map: |
             {".next/cache":{"target":"/app/.next/cache","uid":1000,"gid":1000,"sharing":"locked"}}
 
-      - uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       - name: Verify and build the ARM64 image in parallel
         env:
@@ -82,16 +82,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/source"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
-          cat > "$RUNNER_TEMP/build.sh" <<'BUILD'
-          docker buildx build --platform linux/arm64 -f Dockerfile.coolify \
-            --cache-from type=gha,scope=fazenda-arm64,version=2 \
-            --build-arg CI_TYPECHECKED=1 \
-            --build-arg NEXT_PUBLIC_GA_MEASUREMENT_ID="${GA_ID:-G-787S9H9HV7}" \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA" "$@" "$RUNNER_TEMP/source"
-          BUILD
-          bash "$RUNNER_TEMP/build.sh" --output type=cacheonly \
+          bash scripts/build-arm64.sh --output type=cacheonly \
             --cache-to type=gha,scope=fazenda-arm64,version=2,mode=max,ignore-error=true &
           build_pid=$!
           pnpm lint
@@ -110,7 +101,7 @@ jobs:
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for attempt in 1 2 3; do
-            if bash "$RUNNER_TEMP/build.sh" --push --metadata-file "$RUNNER_TEMP/image.json"; then
+            if bash scripts/build-arm64.sh --push --metadata-file "$RUNNER_TEMP/image.json"; then
               jq -er '"digest=\(.["containerimage.digest"])"' "$RUNNER_TEMP/image.json" >> "$GITHUB_OUTPUT"
               exit 0
             fi
