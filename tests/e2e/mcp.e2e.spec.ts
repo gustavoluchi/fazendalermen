@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { getPayload, type Payload } from 'payload'
@@ -20,6 +22,8 @@ const CUSTOMER_USER = {
 }
 
 const CREATED_PRODUCT_TITLE = 'Lote MCP Admin Teste'
+const PHOTO_PRODUCT_TITLE = 'Touro MCP Com Foto'
+const PHOTO_ALT = 'Foto enviada via MCP para Touro MCP Com Foto'
 
 let payload: Payload
 let adminUserId: number
@@ -28,7 +32,8 @@ let signingPrivateKey: CryptoKey
 let signingKid: string
 let issuer: string
 let resource: string
-let createdProductId: number | null = null
+const createdProductIds: number[] = []
+const createdMediaIds: number[] = []
 
 async function mintAccessToken(sub: string, scope: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
@@ -120,10 +125,11 @@ test.describe('Admin-only MCP server', () => {
 
   test.afterAll(async () => {
     if (!payload) return
-    if (createdProductId !== null) {
-      await payload
-        .delete({ collection: 'products', id: createdProductId, overrideAccess: true })
-        .catch(() => {})
+    for (const id of createdProductIds) {
+      await payload.delete({ collection: 'products', id, overrideAccess: true }).catch(() => {})
+    }
+    for (const id of createdMediaIds) {
+      await payload.delete({ collection: 'media', id, overrideAccess: true }).catch(() => {})
     }
     await deleteUserByEmail(payload, ADMIN_USER.email)
     await deleteUserByEmail(payload, CUSTOMER_USER.email)
@@ -234,7 +240,10 @@ test.describe('Admin-only MCP server', () => {
     })
     expect(listRes.status()).toBe(200)
     const listBody = (await listRes.json()) as { result: { tools: Array<{ name: string }> } }
-    expect(listBody.result.tools.map((t) => t.name)).toContain('create_product')
+    const toolNames = listBody.result.tools.map((t) => t.name)
+    expect(toolNames).toContain('create_product')
+    expect(toolNames).toContain('upload_media')
+    expect(toolNames).toContain('update_product_gallery')
 
     const createRes = await page.request.post(`${baseURL}/api/mcp`, {
       headers: {
@@ -263,9 +272,107 @@ test.describe('Admin-only MCP server', () => {
     }
     expect(createBody.result.isError).toBeFalsy()
     const createdProduct = JSON.parse(createBody.result.content[0].text) as { id: number }
-    createdProductId = createdProduct.id
+    createdProductIds.push(createdProduct.id)
 
     await page.goto(`${baseURL}/admin/collections/products`)
     await expect(page.getByText(CREATED_PRODUCT_TITLE)).toBeVisible()
+  })
+
+  test('uploads a photo via MCP, attaches it to a published listing, and displays it on the storefront', async ({
+    page,
+  }) => {
+    const baseURL = getAuthBaseURL()
+    const adminToken = await mintAccessToken(
+      String(adminUserId),
+      'mcp:read products:write orders:approve',
+    )
+
+    const createRes = await page.request.post(`${baseURL}/api/mcp`, {
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      data: {
+        jsonrpc: '2.0',
+        id: 10,
+        method: 'tools/call',
+        params: {
+          name: 'create_product',
+          arguments: {
+            title: PHOTO_PRODUCT_TITLE,
+            description: 'Reprodutor criado e ilustrado via MCP.',
+            priceInBRL: 890000,
+            inventory: 1,
+            livestock: {
+              breed: 'texel',
+              affix: 'REAL',
+              tattoo: 'MCP-E2E-01',
+            },
+            status: 'published',
+          },
+        },
+      },
+    })
+    expect(createRes.status()).toBe(200)
+    const createBody = (await createRes.json()) as {
+      result: { content: Array<{ text: string }>; isError?: boolean }
+    }
+    expect(createBody.result.isError).toBeFalsy()
+    const product = JSON.parse(createBody.result.content[0].text) as { id: number; slug: string }
+    createdProductIds.push(product.id)
+
+    const seedImagePath = path.resolve(process.cwd(), 'src/endpoints/seed/ovinos-placeholder.jpg')
+    const seedImageBase64 = (await fs.readFile(seedImagePath)).toString('base64')
+
+    const uploadRes = await page.request.post(`${baseURL}/api/mcp`, {
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      data: {
+        jsonrpc: '2.0',
+        id: 11,
+        method: 'tools/call',
+        params: {
+          name: 'upload_media',
+          arguments: {
+            alt: PHOTO_ALT,
+            base64: seedImageBase64,
+            mimeType: 'image/jpeg',
+            filename: 'touro-mcp-e2e.jpg',
+            attachToProductId: product.id,
+            setAsMetaImage: true,
+          },
+        },
+      },
+    })
+    expect(uploadRes.status()).toBe(200)
+    const uploadBody = (await uploadRes.json()) as {
+      result: { content: Array<{ text: string }>; isError?: boolean }
+    }
+    expect(uploadBody.result.isError).toBeFalsy()
+    const uploadPayload = JSON.parse(uploadBody.result.content[0].text) as {
+      media: { id: number }
+    }
+    createdMediaIds.push(uploadPayload.media.id)
+
+    await page.goto(`${baseURL}/produtos/${product.slug}`)
+    await expect(page.getByRole('heading', { name: PHOTO_PRODUCT_TITLE })).toBeVisible()
+    await expect(page.getByText('Reprodutor criado e ilustrado via MCP.')).toBeVisible()
+
+    const uploadedImg = page.locator(`img[alt="${PHOTO_ALT}"]`).first()
+    await expect(uploadedImg).toBeVisible()
+    await expect
+      .poll(async () =>
+        uploadedImg.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(0)
+
+    await login({ page, user: ADMIN_USER })
+    await page.goto(`${baseURL}/minha-conta/muse-ai`)
+    await expect(page.getByText('upload_media').first()).toBeVisible()
+    await expect(page.getByText('update_product_gallery').first()).toBeVisible()
   })
 })

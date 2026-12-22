@@ -679,6 +679,10 @@ export const MuseIntegrationManager: React.FC<Props> = ({
                 <em>&ldquo;Liste os produtos publicados e em rascunho&rdquo;</em> (
                 <code>list_products</code>)
               </li>
+              <li>
+                <em>&ldquo;Envie esta foto e anexe à galeria do anúncio&rdquo;</em> (
+                <code>upload_media</code>)
+              </li>
             </ul>
           </li>
 
@@ -694,17 +698,45 @@ export const MuseIntegrationManager: React.FC<Props> = ({
                   <li>list_products</li>
                   <li>get_product</li>
                   <li>list_categories</li>
+                  <li>list_variant_types</li>
+                  <li>list_media</li>
+                  <li>get_media</li>
+                  <li>list_herd_groups</li>
                   <li>list_orders</li>
                   <li>get_order</li>
+                  <li>list_form_submissions</li>
                 </ul>
               </div>
-              <div className="bg-background rounded-md border p-4">
-                <p className="mb-2 font-medium">Escrita (products:write / orders:approve)</p>
-                <ul className="text-muted-foreground list-disc space-y-1 pl-5 font-mono text-xs">
-                  <li>create_product</li>
-                  <li>update_product</li>
-                  <li>update_order_status</li>
-                </ul>
+              <div className="bg-background space-y-3 rounded-md border p-4">
+                <div>
+                  <p className="mb-2 font-medium">
+                    Mídia, catálogo, variantes, categorias e rebanhos (products:write)
+                  </p>
+                  <ul className="text-muted-foreground list-disc space-y-1 pl-5 font-mono text-xs">
+                    <li>upload_media</li>
+                    <li>update_media</li>
+                    <li>delete_media</li>
+                    <li>create_product</li>
+                    <li>update_product</li>
+                    <li>update_product_gallery</li>
+                    <li>delete_product</li>
+                    <li>create_variant</li>
+                    <li>update_variant</li>
+                    <li>delete_variant</li>
+                    <li>create_category</li>
+                    <li>update_category</li>
+                    <li>create_herd_group</li>
+                    <li>update_herd_group</li>
+                  </ul>
+                </div>
+                <div>
+                  <p className="mb-2 font-medium">Pedidos e reservas (orders:approve)</p>
+                  <ul className="text-muted-foreground list-disc space-y-1 pl-5 font-mono text-xs">
+                    <li>update_order_status</li>
+                    <li>update_order_details</li>
+                    <li>expire_stale_reservations</li>
+                  </ul>
+                </div>
               </div>
             </div>
             <p className="text-muted-foreground">

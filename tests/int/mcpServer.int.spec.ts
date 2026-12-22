@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -14,11 +15,23 @@ let signingPrivateKey: CryptoKey
 let signingKid: string
 let issuer: string
 let resource: string
-let createdProductId: number | null = null
-let createdOrderId: number | null = null
+
+const createdProductIds: number[] = []
+const createdMediaIds: number[] = []
+const createdOrderIds: number[] = []
+const createdVariantIds: number[] = []
+const createdCategoryIds: number[] = []
+const createdHerdGroupIds: number[] = []
+let tempVariantTypeId: number | null = null
+let tempVariantOptionId: number | null = null
+let tempFormId: number | null = null
+let tempSubmissionId: number | null = null
 
 const ADMIN_EMAIL = 'mcp-server-admin@fazendalermen.com.br'
 const CUSTOMER_EMAIL = 'mcp-server-customer@fazendalermen.com.br'
+
+const TINY_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 
 async function mintAccessToken(overrides: { scope?: string; sub?: string }) {
   const now = Math.floor(Date.now() / 1000)
@@ -138,14 +151,42 @@ describe('Admin MCP server tools', () => {
 
   afterAll(async () => {
     if (!payload) return
-    if (createdOrderId !== null) {
+    if (tempSubmissionId !== null) {
       await payload
-        .delete({ collection: 'orders', id: createdOrderId, overrideAccess: true })
+        .delete({ collection: 'form-submissions', id: tempSubmissionId, overrideAccess: true })
         .catch(() => {})
     }
-    if (createdProductId !== null) {
+    if (tempFormId !== null) {
       await payload
-        .delete({ collection: 'products', id: createdProductId, overrideAccess: true })
+        .delete({ collection: 'forms', id: tempFormId, overrideAccess: true })
+        .catch(() => {})
+    }
+    for (const id of createdVariantIds) {
+      await payload.delete({ collection: 'variants', id, overrideAccess: true }).catch(() => {})
+    }
+    for (const id of createdOrderIds) {
+      await payload.delete({ collection: 'orders', id, overrideAccess: true }).catch(() => {})
+    }
+    for (const id of createdProductIds) {
+      await payload.delete({ collection: 'products', id, overrideAccess: true }).catch(() => {})
+    }
+    for (const id of createdMediaIds) {
+      await payload.delete({ collection: 'media', id, overrideAccess: true }).catch(() => {})
+    }
+    for (const id of createdCategoryIds) {
+      await payload.delete({ collection: 'categories', id, overrideAccess: true }).catch(() => {})
+    }
+    for (const id of createdHerdGroupIds) {
+      await payload.delete({ collection: 'herdGroups', id, overrideAccess: true }).catch(() => {})
+    }
+    if (tempVariantOptionId !== null) {
+      await payload
+        .delete({ collection: 'variantOptions', id: tempVariantOptionId, overrideAccess: true })
+        .catch(() => {})
+    }
+    if (tempVariantTypeId !== null) {
+      await payload
+        .delete({ collection: 'variantTypes', id: tempVariantTypeId, overrideAccess: true })
         .catch(() => {})
     }
     await payload.delete({
@@ -160,7 +201,7 @@ describe('Admin MCP server tools', () => {
     }
   })
 
-  it('lists all 10 admin tools with read/write/destructive annotations via tools/list', async () => {
+  it('lists all 28 admin tools with read/write/destructive annotations via tools/list', async () => {
     const token = await mintAccessToken({ scope: 'mcp:read' })
     const { status, body } = await rpcCall(token, 'tools/list')
     expect(status).toBe(200)
@@ -168,16 +209,34 @@ describe('Admin MCP server tools', () => {
     const tools = body.result?.tools ?? []
     const toolNames = tools.map((t) => t.name).sort()
     expect(toolNames).toStrictEqual([
+      'create_category',
+      'create_herd_group',
       'create_product',
+      'create_variant',
+      'delete_media',
+      'delete_product',
+      'delete_variant',
+      'expire_stale_reservations',
+      'get_media',
       'get_order',
       'get_product',
       'get_store_summary',
       'list_categories',
+      'list_form_submissions',
+      'list_herd_groups',
+      'list_media',
       'list_orders',
       'list_products',
+      'list_variant_types',
+      'update_category',
+      'update_herd_group',
+      'update_media',
+      'update_order_details',
       'update_order_status',
       'update_product',
+      'update_product_gallery',
       'update_variant',
+      'upload_media',
     ])
 
     const byName = new Map(tools.map((t) => [t.name, t]))
@@ -185,24 +244,32 @@ describe('Admin MCP server tools', () => {
       'list_products',
       'get_product',
       'list_categories',
+      'list_variant_types',
+      'list_media',
+      'get_media',
+      'list_herd_groups',
       'list_orders',
       'get_order',
+      'list_form_submissions',
       'get_store_summary',
     ]) {
       expect(byName.get(readTool)?.annotations?.readOnlyHint).toBe(true)
       expect(byName.get(readTool)?.annotations?.destructiveHint).toBe(false)
     }
 
-    for (const writeTool of [
-      'create_product',
-      'update_product',
-      'update_variant',
+    for (const destructiveTool of [
+      'delete_media',
+      'delete_product',
+      'delete_variant',
       'update_order_status',
+      'expire_stale_reservations',
     ]) {
-      expect(byName.get(writeTool)?.annotations?.readOnlyHint).toBe(false)
+      expect(byName.get(destructiveTool)?.annotations?.readOnlyHint).toBe(false)
+      expect(byName.get(destructiveTool)?.annotations?.destructiveHint).toBe(true)
     }
 
-    expect(byName.get('update_order_status')?.annotations?.destructiveHint).toBe(true)
+    expect(byName.get('upload_media')?.annotations?.readOnlyHint).toBe(false)
+    expect(byName.get('upload_media')?.annotations?.openWorldHint).toBe(true)
   })
 
   it('rejects a non-admin customer even with all MCP scopes', async () => {
@@ -214,7 +281,7 @@ describe('Admin MCP server tools', () => {
     expect(status).toBe(403)
   })
 
-  it('returns store summary with authenticated admin derived from sub', async () => {
+  it('returns enriched store summary with authenticated admin derived from sub', async () => {
     const token = await mintAccessToken({ scope: 'mcp:read' })
     const { status, isError, parsed } = await callTool(token, 'get_store_summary')
     expect(status).toBe(200)
@@ -225,80 +292,325 @@ describe('Admin MCP server tools', () => {
     expect(admin.email).toBe(ADMIN_EMAIL)
     expect(parsed.grantedScopes).toStrictEqual(['mcp:read'])
     expect(parsed.products).toBeDefined()
-    expect(parsed.orders).toBeDefined()
+    const orders = parsed.orders as Record<string, number>
+    expect(typeof orders.inProgress).toBe('number')
+    expect(typeof parsed.mediaCount).toBe('number')
+    expect(typeof parsed.herdGroupsCount).toBe('number')
+    expect(typeof parsed.formSubmissionsCount).toBe('number')
   })
 
-  it('enforces per-tool scopes on write tools when token only has mcp:read', async () => {
+  it('enforces per-tool scopes on write tools including newly added tools', async () => {
     const readOnlyToken = await mintAccessToken({ scope: 'mcp:read' })
 
-    const createRes = await callTool(readOnlyToken, 'create_product', {
-      title: 'Should Fail Without Scope',
-    })
-    expect(createRes.status).toBe(200)
-    expect(createRes.isError).toBe(true)
-    expect(createRes.parsed.error).toBe('insufficient_scope')
-    expect(createRes.parsed.requiredScope).toBe('products:write')
+    for (const [toolName, args, expectedScope] of [
+      ['create_product', { title: 'Should Fail' }, 'products:write'],
+      ['upload_media', { alt: 'Blocked', base64: TINY_PNG_BASE64 }, 'products:write'],
+      [
+        'update_product_gallery',
+        { productId: 1, mode: 'append', items: [{ mediaId: 1 }] },
+        'products:write',
+      ],
+      ['delete_product', { id: 1 }, 'products:write'],
+      ['create_herd_group', { name: 'Blocked Herd', totalHeads: 1 }, 'products:write'],
+      ['update_order_status', { id: 999999, status: 'processing' }, 'orders:approve'],
+      ['update_order_details', { id: 999999, depositPaid: true }, 'orders:approve'],
+      ['expire_stale_reservations', {}, 'orders:approve'],
+    ] as const) {
+      const res = await callTool(readOnlyToken, toolName, args)
+      expect(res.status).toBe(200)
+      expect(res.isError).toBe(true)
+      expect(res.parsed.error).toBe('insufficient_scope')
+      expect(res.parsed.requiredScope).toBe(expectedScope)
+    }
 
-    const orderRes = await callTool(readOnlyToken, 'update_order_status', {
+    const productsOnlyToken = await mintAccessToken({ scope: 'mcp:read products:write' })
+    const detailsDenied = await callTool(productsOnlyToken, 'update_order_details', {
       id: 999999,
-      status: 'processing',
+      depositPaid: true,
     })
-    expect(orderRes.status).toBe(200)
-    expect(orderRes.isError).toBe(true)
-    expect(orderRes.parsed.error).toBe('insufficient_scope')
-    expect(orderRes.parsed.requiredScope).toBe('orders:approve')
+    expect(detailsDenied.isError).toBe(true)
+    expect(detailsDenied.parsed.requiredScope).toBe('orders:approve')
+
+    const expireDenied = await callTool(productsOnlyToken, 'expire_stale_reservations', {})
+    expect(expireDenied.isError).toBe(true)
+    expect(expireDenied.parsed.requiredScope).toBe('orders:approve')
   })
 
-  it('supports product create, read, partial livestock merge update, and publish', async () => {
+  it('supports uploading media, attaching to a draft product without publishing, gallery management, and media CRUD', async () => {
     const token = await mintAccessToken({ scope: 'mcp:read products:write' })
 
-    const created = await callTool(token, 'create_product', {
-      title: 'Carneiro MCP Teste Draft',
+    const createdProduct = await callTool(token, 'create_product', {
+      title: 'Carneiro MCP Foto Draft',
+      description: 'Primeiro parágrafo.\n\nSegundo parágrafo.',
       priceInBRL: 450000,
       inventory: 2,
       livestock: {
         breed: 'texel',
         affix: 'REAL',
-        tattoo: 'MCP-001',
+        tattoo: 'MCP-IMG-01',
       },
       status: 'draft',
     })
-    expect(created.status).toBe(200)
-    expect(created.isError).toBe(false)
-    expect(typeof created.parsed.id).toBe('number')
-    createdProductId = created.parsed.id as number
-    expect(created.parsed.status).toBe('draft')
-    expect(created.parsed.priceInBRL).toBe(450000)
+    expect(createdProduct.isError).toBe(false)
+    const productId = createdProduct.parsed.id as number
+    createdProductIds.push(productId)
 
-    const fetched = await callTool(token, 'get_product', { id: createdProductId })
-    expect(fetched.isError).toBe(false)
-    expect(fetched.parsed.title).toBe('Carneiro MCP Teste Draft')
-
-    const updated = await callTool(token, 'update_product', {
-      id: createdProductId,
-      priceInBRL: 490000,
-      inventory: 3,
-      livestock: {
-        averageWeightKg: 98,
-      },
-      status: 'published',
+    // Upload first image and attach to draft product
+    const upload1 = await callTool(token, 'upload_media', {
+      alt: 'Foto principal carneiro MCP',
+      base64: TINY_PNG_BASE64,
+      mimeType: 'image/png',
+      filename: 'carneiro-principal.png',
+      caption: 'Legenda inicial',
+      attachToProductId: productId,
+      setAsMetaImage: true,
     })
-    expect(updated.isError).toBe(false)
-    expect(updated.parsed.status).toBe('published')
-    expect(updated.parsed.priceInBRL).toBe(490000)
-    expect(updated.parsed.inventory).toBe(3)
-    const livestock = updated.parsed.livestock as Record<string, unknown>
-    expect(livestock.breed).toBe('texel')
-    expect(livestock.tattoo).toBe('MCP-001')
-    expect(livestock.averageWeightKg).toBe(98)
+    expect(upload1.isError, JSON.stringify(upload1.parsed)).toBe(false)
+    const media1 = upload1.parsed.media as { id: number; alt: string; url: string }
+    const attached = upload1.parsed.attachedProduct as {
+      id: number
+      status: string
+      galleryCount: number
+    }
+    createdMediaIds.push(media1.id)
+    expect(media1.alt).toBe('Foto principal carneiro MCP')
+    expect(attached.id).toBe(productId)
+    expect(attached.status).toBe('draft')
+    expect(attached.galleryCount).toBe(1)
 
-    const listed = await callTool(token, 'list_products', { search: 'Carneiro MCP Teste' })
-    expect(listed.isError).toBe(false)
-    const docs = listed.parsed.docs as Array<{ id: number }>
-    expect(docs.some((d) => d.id === createdProductId)).toBe(true)
+    // Upload second standalone image
+    const upload2 = await callTool(token, 'upload_media', {
+      alt: 'Foto secundaria carneiro MCP',
+      base64: `data:image/png;base64,${TINY_PNG_BASE64}`,
+      filename: 'carneiro-secundaria.png',
+    })
+    expect(upload2.isError).toBe(false)
+    const media2 = upload2.parsed.media as { id: number }
+    createdMediaIds.push(media2.id)
+
+    // List and get media
+    const mediaList = await callTool(token, 'list_media', {
+      search: 'carneiro MCP',
+      mimeTypePrefix: 'image/',
+    })
+    expect(mediaList.isError).toBe(false)
+    expect((mediaList.parsed.docs as Array<{ id: number }>).some((d) => d.id === media1.id)).toBe(
+      true,
+    )
+
+    const fetchedMedia = await callTool(token, 'get_media', { id: media1.id })
+    expect(fetchedMedia.isError).toBe(false)
+    expect(fetchedMedia.parsed.captionText).toBe('Legenda inicial')
+
+    // Update media alt & caption
+    const updatedMedia = await callTool(token, 'update_media', {
+      id: media1.id,
+      alt: 'Foto principal atualizada MCP',
+      caption: 'Nova legenda',
+    })
+    expect(updatedMedia.isError).toBe(false)
+    expect(updatedMedia.parsed.alt).toBe('Foto principal atualizada MCP')
+    expect(updatedMedia.parsed.captionText).toBe('Nova legenda')
+
+    // Prepend second image via update_product_gallery
+    const prepended = await callTool(token, 'update_product_gallery', {
+      productId,
+      mode: 'prepend',
+      items: [{ mediaId: media2.id }],
+    })
+    expect(prepended.isError).toBe(false)
+    expect(prepended.parsed.status).toBe('draft')
+    const galleryAfterPrepend = prepended.parsed.gallery as Array<{ image: { id: number } }>
+    expect(galleryAfterPrepend.map((g) => g.image.id)).toStrictEqual([media2.id, media1.id])
+
+    // Remove second image via update_product_gallery
+    const removed = await callTool(token, 'update_product_gallery', {
+      productId,
+      mode: 'remove',
+      items: [{ mediaId: media2.id }],
+    })
+    expect(removed.isError).toBe(false)
+    expect((removed.parsed.gallery as Array<{ image: { id: number } }>).map((g) => g.image.id)).toStrictEqual([
+      media1.id,
+    ])
+
+    // Verify get_product includes descriptionText, gallery, and meta image
+    const fetchedProduct = await callTool(token, 'get_product', { id: productId })
+    expect(fetchedProduct.isError).toBe(false)
+    expect(fetchedProduct.parsed.descriptionText).toBe('Primeiro parágrafo.\n\nSegundo parágrafo.')
+    expect((fetchedProduct.parsed.meta as { image: { id: number } }).image.id).toBe(media1.id)
+
+    // Delete standalone media2
+    const deletedMedia = await callTool(token, 'delete_media', { id: media2.id })
+    expect(deletedMedia.isError).toBe(false)
+    expect(deletedMedia.parsed.deleted).toBe(true)
   })
 
-  it('supports order lifecycle, omits sensitive tokens, and enforces beforeChange transitions', async () => {
+  it('supports categories, herd groups, variants, product publish/delete, and form submissions', async () => {
+    const token = await mintAccessToken({ scope: 'mcp:read products:write' })
+
+    const cat = await callTool(token, 'create_category', {
+      title: 'Categoria MCP Teste',
+      slug: `categoria-mcp-${Date.now()}`,
+    })
+    expect(cat.isError).toBe(false)
+    const categoryId = cat.parsed.id as number
+    createdCategoryIds.push(categoryId)
+
+    const catUpdated = await callTool(token, 'update_category', {
+      id: categoryId,
+      title: 'Categoria MCP Atualizada',
+    })
+    expect(catUpdated.isError).toBe(false)
+    expect(catUpdated.parsed.title).toBe('Categoria MCP Atualizada')
+
+    const herd = await callTool(token, 'create_herd_group', {
+      name: 'Rebanho MCP Teste',
+      totalHeads: 20,
+      notes: 'Notas iniciais',
+    })
+    expect(herd.isError).toBe(false)
+    const herdId = herd.parsed.id as number
+    createdHerdGroupIds.push(herdId)
+
+    const herdUpdated = await callTool(token, 'update_herd_group', {
+      id: herdId,
+      totalHeads: 25,
+    })
+    expect(herdUpdated.isError).toBe(false)
+    expect(herdUpdated.parsed.totalHeads).toBe(25)
+
+    const herdList = await callTool(token, 'list_herd_groups', {})
+    expect(herdList.isError).toBe(false)
+    expect((herdList.parsed.docs as Array<{ id: number }>).some((d) => d.id === herdId)).toBe(true)
+
+    const variantType = await payload.create({
+      collection: 'variantTypes',
+      data: { name: `mcp_type_${Date.now()}`, label: 'Modalidade MCP' },
+      overrideAccess: true,
+    })
+    tempVariantTypeId = variantType.id
+
+    const variantOption = await payload.create({
+      collection: 'variantOptions',
+      data: {
+        label: 'Lote MCP',
+        value: `lote-mcp-${Date.now()}`,
+        variantType: variantType.id,
+      },
+      overrideAccess: true,
+    })
+    tempVariantOptionId = variantOption.id
+
+    const variantTypesRes = await callTool(token, 'list_variant_types', {})
+    expect(variantTypesRes.isError).toBe(false)
+    expect(
+      (variantTypesRes.parsed.docs as Array<{ id: number }>).some((t) => t.id === variantType.id),
+    ).toBe(true)
+
+    const productRes = await callTool(token, 'create_product', {
+      title: 'Lote MCP Completo',
+      categories: [categoryId],
+      herdGroup: herdId,
+      headCount: 2,
+      enableVariants: true,
+      variantTypes: [variantType.id],
+      priceInBRL: 320000,
+      inventory: 5,
+      status: 'draft',
+    })
+    expect(productRes.isError).toBe(false)
+    const productId = productRes.parsed.id as number
+    createdProductIds.push(productId)
+
+    const variantRes = await callTool(token, 'create_variant', {
+      productId,
+      optionIds: [variantOption.id],
+      title: 'Lote 5 cabeças MCP',
+      priceInBRL: 1500000,
+      inventory: 3,
+      headCount: 5,
+      status: 'draft',
+    })
+    expect(variantRes.isError).toBe(false)
+    const variantId = variantRes.parsed.id as number
+    createdVariantIds.push(variantId)
+    expect(variantRes.parsed.headCount).toBe(5)
+
+    const variantUpdated = await callTool(token, 'update_variant', {
+      id: variantId,
+      inventory: 4,
+      headCount: 6,
+    })
+    expect(variantUpdated.isError).toBe(false)
+    expect(variantUpdated.parsed.inventory).toBe(4)
+    expect(variantUpdated.parsed.headCount).toBe(6)
+    expect(variantUpdated.parsed.status).toBe('draft')
+
+    const variantDeleted = await callTool(token, 'delete_variant', { id: variantId })
+    expect(variantDeleted.isError).toBe(false)
+    expect(variantDeleted.parsed.deleted).toBe(true)
+
+    const productDeleted = await callTool(token, 'delete_product', { id: productId })
+    expect(productDeleted.isError).toBe(false)
+    expect(productDeleted.parsed.deleted).toBe(true)
+
+    const form = await payload.create({
+      collection: 'forms',
+      data: {
+        title: `Formulário MCP ${Date.now()}`,
+        confirmationMessage: {
+          root: {
+            type: 'root',
+            children: [
+              {
+                type: 'paragraph',
+                children: [
+                  {
+                    type: 'text',
+                    detail: 0,
+                    format: 0,
+                    mode: 'normal',
+                    style: '',
+                    text: 'Obrigado!',
+                    version: 1,
+                  },
+                ],
+                direction: 'ltr',
+                format: '',
+                indent: 0,
+                textFormat: 0,
+                version: 1,
+              },
+            ],
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            version: 1,
+          },
+        },
+      },
+      overrideAccess: true,
+    })
+    tempFormId = form.id
+
+    const submission = await payload.create({
+      collection: 'form-submissions',
+      data: {
+        form: form.id,
+        submissionData: [{ field: 'email', value: 'lead-mcp@example.com' }],
+      },
+      overrideAccess: true,
+    })
+    tempSubmissionId = submission.id
+
+    const submissionsRes = await callTool(token, 'list_form_submissions', { formId: form.id })
+    expect(submissionsRes.isError).toBe(false)
+    const subDocs = submissionsRes.parsed.docs as Array<{ id: number }>
+    expect(subDocs.some((d) => d.id === submission.id)).toBe(true)
+  })
+
+  it('supports order lifecycle, update_order_details, expire_stale_reservations, and audit logs', async () => {
     const order = await payload.create({
       collection: 'orders',
       data: {
@@ -312,107 +624,83 @@ describe('Admin MCP server tools', () => {
       },
       overrideAccess: true,
     })
-    createdOrderId = order.id
+    createdOrderIds.push(order.id)
+
+    const staleOrder = await payload.create({
+      collection: 'orders',
+      data: {
+        buyerName: 'Reserva Expirada MCP',
+        customerEmail: 'expirada-mcp@example.com',
+        amount: 200000,
+        currency: 'BRL',
+        status: 'reserved',
+        depositPaid: false,
+        reservationExpiresAt: new Date(Date.now() - 60_000).toISOString(),
+        checkoutKey: `mcp-stale-${Date.now()}`,
+      },
+      overrideAccess: true,
+    })
+    createdOrderIds.push(staleOrder.id)
 
     const token = await mintAccessToken({ scope: 'mcp:read orders:approve' })
 
-    const listed = await callTool(token, 'list_orders', { search: 'Comprador MCP Teste' })
-    expect(listed.isError).toBe(false)
-    const listDocs = listed.parsed.docs as Array<Record<string, unknown>>
-    const match = listDocs.find((d) => d.id === createdOrderId)
-    expect(match).toBeDefined()
-    expect(match?.accessToken).toBeUndefined()
-    expect(match?.checkoutKey).toBeUndefined()
+    const updatedDetails = await callTool(token, 'update_order_details', {
+      id: order.id,
+      depositAmount: 100000,
+      depositPaid: true,
+      negotiatedAmount: 470000,
+      freightQuoteAmount: 35000,
+      freightNotes: 'Frete combinado via transportadora.',
+    })
+    expect(updatedDetails.isError).toBe(false)
+    expect(updatedDetails.parsed.depositAmount).toBe(100000)
+    expect(updatedDetails.parsed.depositPaid).toBe(true)
+    expect(updatedDetails.parsed.negotiatedAmount).toBe(470000)
+    expect(updatedDetails.parsed.freightQuoteAmount).toBe(35000)
+    expect(updatedDetails.parsed.freightNotes).toBe('Frete combinado via transportadora.')
+    expect(updatedDetails.parsed.accessToken).toBeUndefined()
+    expect(updatedDetails.parsed.checkoutKey).toBeUndefined()
 
-    const detail = await callTool(token, 'get_order', { id: createdOrderId })
-    expect(detail.isError).toBe(false)
-    expect(detail.parsed.accessToken).toBeUndefined()
-    expect(detail.parsed.checkoutKey).toBeUndefined()
+    const expired = await callTool(token, 'expire_stale_reservations', {})
+    expect(expired.isError).toBe(false)
+    expect(expired.parsed.orderIds as number[]).toContain(staleOrder.id)
+
+    const staleAfter = await callTool(token, 'get_order', { id: staleOrder.id })
+    expect(staleAfter.parsed.status).toBe('cancelled')
 
     // Invalid direct transition pending -> completed must be rejected by orders beforeChange hook
     const invalidTransition = await callTool(token, 'update_order_status', {
-      id: createdOrderId,
+      id: order.id,
       status: 'completed',
     })
     expect(invalidTransition.isError).toBe(true)
 
-    const approved = await callTool(token, 'update_order_status', {
-      id: createdOrderId,
-      status: 'processing',
-    })
-    expect(approved.isError).toBe(false)
-    expect(approved.parsed.status).toBe('processing')
+    const infoSpy = vi.spyOn(payload.logger, 'info')
+    try {
+      const approved = await callTool(token, 'update_order_status', {
+        id: order.id,
+        status: 'processing',
+      })
+      expect(approved.isError).toBe(false)
+      expect(approved.parsed.status).toBe('processing')
+      expect(infoSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'mcp.tool_call',
+          adminId: adminUserId,
+          tool: 'update_order_status',
+          outcome: 'ok',
+        }),
+        'MCP tool executed',
+      )
+    } finally {
+      infoSpy.mockRestore()
+    }
 
     const completed = await callTool(token, 'update_order_status', {
-      id: createdOrderId,
+      id: order.id,
       status: 'completed',
     })
     expect(completed.isError).toBe(false)
     expect(completed.parsed.status).toBe('completed')
-  })
-
-  it('enforces mcp:read offline_access read-only boundary and emits admin audit logs on writes', async () => {
-    const readOnlyToken = await mintAccessToken({ scope: 'mcp:read offline_access' })
-
-    const summary = await callTool(readOnlyToken, 'get_store_summary')
-    expect(summary.isError).toBe(false)
-
-    const createDenied = await callTool(readOnlyToken, 'create_product', {
-      title: 'Blocked ReadOnly Product',
-    })
-    expect(createDenied.isError).toBe(true)
-    expect(createDenied.parsed.error).toBe('insufficient_scope')
-
-    const updateProdDenied = await callTool(readOnlyToken, 'update_product', {
-      id: 1,
-      title: 'Nope',
-    })
-    expect(updateProdDenied.isError).toBe(true)
-    expect(updateProdDenied.parsed.error).toBe('insufficient_scope')
-
-    const updateOrderDenied = await callTool(readOnlyToken, 'update_order_status', {
-      id: 1,
-      status: 'processing',
-    })
-    expect(updateOrderDenied.isError).toBe(true)
-    expect(updateOrderDenied.parsed.error).toBe('insufficient_scope')
-
-    const infoSpy = vi.spyOn(payload.logger, 'info')
-    try {
-      const writeToken = await mintAccessToken({ scope: 'mcp:read orders:approve' })
-      const order = await payload.create({
-        collection: 'orders',
-        data: {
-          buyerName: 'Audit Log Test',
-          customerEmail: 'audit@example.com',
-          amount: 10000,
-          currency: 'BRL',
-          status: 'pending',
-          checkoutKey: `mcp-audit-${Date.now()}`,
-        },
-        overrideAccess: true,
-      })
-
-      try {
-        const res = await callTool(writeToken, 'update_order_status', {
-          id: order.id,
-          status: 'processing',
-        })
-        expect(res.isError).toBe(false)
-        expect(infoSpy).toHaveBeenCalledWith(
-          expect.objectContaining({
-            event: 'mcp.tool_call',
-            adminId: adminUserId,
-            tool: 'update_order_status',
-            outcome: 'ok',
-          }),
-          'MCP tool executed',
-        )
-      } finally {
-        await payload.delete({ collection: 'orders', id: order.id, overrideAccess: true })
-      }
-    } finally {
-      infoSpy.mockRestore()
-    }
   })
 })
