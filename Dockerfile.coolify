@@ -12,6 +12,8 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 USER node
 EXPOSE 3000
 ENV NEXT_PUBLIC_SERVER_URL=https://fazendalermen.com.br
+ARG NEXT_PUBLIC_GA_MEASUREMENT_ID=G-787S9H9HV7
+ENV NEXT_PUBLIC_GA_MEASUREMENT_ID=${NEXT_PUBLIC_GA_MEASUREMENT_ID}
 RUN --network=none RAYON_NUM_THREADS=1 SKIP_STATIC_PAGES=1 PAYLOAD_SECRET="$(node -p "require('crypto').randomBytes(32).toString('hex')")" MCP_RESOURCE_URL=https://fazendalermen.com.br/api/mcp pnpm build
 SHELL ["/bin/sh", "-c"]
 HEALTHCHECK --interval=5s --timeout=5s --start-period=45s --retries=4 CMD ["node", "/app/scripts/health.cjs"]

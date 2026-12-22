@@ -3,9 +3,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.coolify
+      args:
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-G-787S9H9HV7}
     environment:
       NEXT_PUBLIC_SERVER_URL: https://fazendalermen.com.br
       PAYLOAD_PUBLIC_SERVER_URL: https://fazendalermen.com.br
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-G-787S9H9HV7}
       MCP_RESOURCE_URL: https://fazendalermen.com.br/api/mcp
       DATABASE_URL: postgres://fazendalermen:${POSTGRES_PASSWORD}@postgres:5432/fazendalermen
       PAYLOAD_SECRET: ${PAYLOAD_SECRET}

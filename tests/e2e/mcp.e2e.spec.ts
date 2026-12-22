@@ -201,9 +201,10 @@ test.describe('Admin-only MCP server', () => {
     await expect(page.getByText('Consultar catálogo, estoque e pedidos via MCP')).toBeVisible()
     await expect(page.getByText('Criar e editar anúncios de animais e lotes')).toBeVisible()
     await expect(page.getByText('Aprovar, atualizar ou cancelar pedidos')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Autorizar somente leitura' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Autorizar acesso' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Recusar' })).toBeVisible()
+    const main = page.getByRole('main')
+    await expect(main.getByRole('button', { name: 'Autorizar somente leitura' })).toBeVisible()
+    await expect(main.getByRole('button', { name: 'Autorizar acesso' })).toBeVisible()
+    await expect(main.getByRole('button', { name: 'Recusar' })).toBeVisible()
 
     const adminToken = await mintAccessToken(
       String(adminUserId),
