@@ -3,11 +3,19 @@ import { APIError, type Payload } from 'payload'
 
 import { sendOrderCreatedEmails } from '@/lib/orderNotifications'
 import { parsePositiveInt } from '@/lib/rateLimit'
-import type { Auction, AuctionBid, User } from '@/payload-types'
-import { auctionTransaction, databaseTime, lockAuction, transactionSession } from './transaction'
+import type { Auction, AuctionBid, Order, User } from '@/payload-types'
+import { getServerSideURL } from '@/utilities/getURL'
+import {
+  auctionTransaction,
+  databaseTime,
+  lockAuction,
+  relatedID,
+  syncLatestProductVersion,
+  transactionSession,
+} from './transaction'
 
-const relatedID = (value: number | { id: number }) => (typeof value === 'number' ? value : value.id)
 const extensionMs = 120_000
+const brlFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
 export async function latestAuction(payload: Payload, product: number) {
   return (
@@ -53,7 +61,32 @@ export async function buyerApproval(payload: Payload, buyer: number) {
 }
 
 export async function auctionSnapshot(payload: Payload, auction: Auction, user: User | null) {
-  const bid = await highestBid(payload, auction.id)
+  const [recentResult, bidCountResult, approval, orderDoc] = await Promise.all([
+    payload.find({
+      collection: 'auction-bids',
+      where: { auction: { equals: auction.id } },
+      sort: '-amount',
+      limit: 5,
+      depth: 0,
+      select: { amount: true, buyer: true, createdAt: true },
+    }),
+    payload.count({
+      collection: 'auction-bids',
+      where: { auction: { equals: auction.id } },
+    }),
+    user ? buyerApproval(payload, user.id) : Promise.resolve(undefined),
+    auction.status === 'sold' && auction.order
+      ? payload.findByID({
+          collection: 'orders',
+          id: relatedID(auction.order),
+          depth: 0,
+          select: { status: true },
+          disableErrors: true,
+        })
+      : Promise.resolve(null),
+  ])
+
+  const bid = recentResult.docs[0] as AuctionBid | undefined
   const now = Date.now()
   const phase: Auction['status'] | 'upcoming' | 'settling' | 'open' =
     auction.status !== 'scheduled'
@@ -63,7 +96,7 @@ export async function auctionSnapshot(payload: Payload, auction: Auction, user: 
         : now >= Date.parse(auction.endsAt)
           ? 'settling'
           : 'open'
-  const approval = user ? await buyerApproval(payload, user.id) : undefined
+
   const leading = Boolean(user && bid && relatedID(bid.buyer) === user.id)
   const ownBid =
     user && !leading
@@ -77,6 +110,15 @@ export async function auctionSnapshot(payload: Payload, auction: Auction, user: 
           })
         ).docs.length > 0
       : leading
+
+  const orderCancelled = orderDoc?.status === 'cancelled' || orderDoc?.status === 'refunded'
+
+  const recentBids = recentResult.docs.map((entry) => ({
+    amount: entry.amount,
+    createdAt: entry.createdAt,
+    isOwn: Boolean(user && entry.buyer && relatedID(entry.buyer) === user.id),
+  }))
+
   return {
     id: auction.id,
     phase,
@@ -84,8 +126,11 @@ export async function auctionSnapshot(payload: Payload, auction: Auction, user: 
     startsAt: auction.startsAt,
     endsAt: auction.endsAt,
     openingBid: auction.openingBid,
+    increment: auction.increment,
     amount: bid?.amount ?? null,
     minimum: minimumBid(auction, bid),
+    bidCount: bidCountResult.totalDocs,
+    recentBids,
     approval: user
       ? user.emailVerified
         ? (approval?.status ?? 'unrequested')
@@ -94,11 +139,59 @@ export async function auctionSnapshot(payload: Payload, auction: Auction, user: 
     leading,
     ownBid,
     cancelReason: auction.cancelReason,
-    order: leading && auction.order ? relatedID(auction.order) : null,
+    orderCancelled,
+    order: leading && auction.order && !orderCancelled ? relatedID(auction.order) : null,
   }
 }
 
 export type AuctionSnapshot = Awaited<ReturnType<typeof auctionSnapshot>>
+
+async function sendOutbidEmail(
+  payload: Payload,
+  params: { auctionId: number; previousLeaderId: number; productId: number | null; newAmount: number },
+) {
+  if (process.env.DISABLE_ORDER_EMAILS === 'true') return
+  if (typeof payload?.sendEmail !== 'function') return
+  try {
+    const [leader, product] = await Promise.all([
+      payload.findByID({
+        collection: 'users',
+        id: params.previousLeaderId,
+        depth: 0,
+        disableErrors: true,
+      }),
+      params.productId !== null
+        ? payload.findByID({
+            collection: 'products',
+            id: params.productId,
+            depth: 0,
+            select: { title: true, slug: true },
+            disableErrors: true,
+          })
+        : Promise.resolve(null),
+    ])
+    if (!leader?.email) return
+    const lotUrl = product?.slug
+      ? `${getServerSideURL().replace(/\/+$/, '')}/produtos/${product.slug}`
+      : `${getServerSideURL().replace(/\/+$/, '')}/loja?auction=true`
+    await payload.sendEmail({
+      to: leader.email,
+      subject: 'Seu lance foi superado — Fazenda Lermen',
+      text: [
+        `Olá, ${leader.name?.trim() || 'comprador'}!`,
+        `Outro comprador cobriu o seu lance${product?.title ? ` em "${product.title}"` : ''}.`,
+        `Novo maior lance: ${brlFormatter.format(params.newAmount / 100)}.`,
+        `Acompanhe o leilão e envie um novo lance em: ${lotUrl}`,
+      ].join('\n\n'),
+    })
+  } catch (error) {
+    payload.logger.warn({
+      event: 'auction.outbid_email_failed',
+      auctionId: params.auctionId,
+      err: error,
+    })
+  }
+}
 
 export async function placeBid(
   payload: Payload,
@@ -107,7 +200,7 @@ export async function placeBid(
   amount: number,
   nonce: string,
 ) {
-  return auctionTransaction(payload, async (req) => {
+  const outcome = await auctionTransaction(payload, async (req) => {
     const { db } = await lockAuction(payload, req, auctionID)
     const requestKey = `${auctionID}/${buyer}/${nonce}`
     const existing = (
@@ -122,7 +215,7 @@ export async function placeBid(
     if (existing) {
       if (existing.amount !== amount)
         throw new APIError('Este envio já foi usado com outro valor.', 409)
-      return
+      return null
     }
     const { rows: eligible } = await db.execute(sql`SELECT a.id FROM auction_approvals a
       JOIN users u ON u.id = a.buyer_id WHERE a.buyer_id = ${buyer}
@@ -140,6 +233,9 @@ export async function placeBid(
       throw new APIError('Este leilão não está aberto para lances.', 409)
     }
     const highest = await highestBid(payload, auction.id, req)
+    if (highest && relatedID(highest.buyer) === buyer) {
+      throw new APIError('Seu lance já é o maior.', 409)
+    }
     const minimum = minimumBid(auction, highest)
     if (amount < minimum)
       throw new APIError('O lance mínimo mudou. Confira o valor atualizado.', 409)
@@ -152,10 +248,32 @@ export async function placeBid(
       await db.execute(sql`UPDATE auctions SET ends_at = ${new Date(now + extensionMs).toISOString()},
         updated_at = clock_timestamp() WHERE id = ${auctionID}`)
     }
+    return {
+      previousLeaderId: highest ? relatedID(highest.buyer) : null,
+      productId: auction.product ? relatedID(auction.product) : null,
+    }
   })
+
+  if (outcome?.previousLeaderId && outcome.previousLeaderId !== buyer) {
+    void sendOutbidEmail(payload, {
+      auctionId: auctionID,
+      previousLeaderId: outcome.previousLeaderId,
+      productId: outcome.productId,
+      newAmount: amount,
+    })
+  }
 }
 
-export async function settleAuction(payload: Payload, id: number) {
+/**
+ * Settles an ended auction.
+ * Accepted bids remain binding even if a bidder's approval is later revoked;
+ * if the farm cancels the transaction, cancel the generated winning order.
+ */
+export async function settleAuction(
+  payload: Payload,
+  id: number,
+  options?: { sendEmails?: boolean },
+): Promise<Order | null> {
   const order = await auctionTransaction(payload, async (req) => {
     const { db, now } = await lockAuction(payload, req, id)
     const auction = await payload.findByID({ collection: 'auctions', id, depth: 0, req })
@@ -218,12 +336,23 @@ export async function settleAuction(payload: Payload, id: number) {
       WHERE id = ${product} AND auction_only AND inventory = 1
       AND COALESCE(availability, 'available') = 'available' RETURNING id`)
     if (!reserved.rows.length) throw new Error('Cannot reserve the auction lot')
+    await syncLatestProductVersion(db, product, {
+      auctionOnly: true,
+      inventory: 0,
+      availability: 'reserved',
+    })
     return order
   })
-  if (order) await sendOrderCreatedEmails(payload, order, { auction: true })
+  if (order && options?.sendEmails !== false) {
+    await sendOrderCreatedEmails(payload, order, { auction: true })
+  }
+  return order
 }
 
-export async function settleDueAuctions(payload: Payload) {
+export async function settleDueAuctions(
+  payload: Payload,
+  options?: { skipIds?: ReadonlySet<number> },
+): Promise<{ settledCount: number; settledIds: number[]; failedIds: number[] }> {
   const due = await payload.find({
     collection: 'auctions',
     sort: 'endsAt',
@@ -234,13 +363,29 @@ export async function settleDueAuctions(payload: Payload) {
       endsAt: { less_than_equal: new Date().toISOString() },
     },
   })
+  const settledIds: number[] = []
+  const failedIds: number[] = []
+  const orders: Order[] = []
+
   for (const { id } of due.docs) {
+    if (options?.skipIds?.has(id)) continue
     try {
-      await settleAuction(payload, id)
+      const order = await settleAuction(payload, id, { sendEmails: false })
+      settledIds.push(id)
+      if (order) orders.push(order)
     } catch (error) {
+      failedIds.push(id)
       payload.logger.error({ event: 'auction.settlement_failed', auctionId: id, err: error })
     }
   }
+
+  if (orders.length) {
+    void Promise.allSettled(
+      orders.map((order) => sendOrderCreatedEmails(payload, order, { auction: true })),
+    )
+  }
+
+  return { settledCount: settledIds.length, settledIds, failedIds }
 }
 
 export async function requestApproval(payload: Payload, buyer: number, phone: string) {
@@ -250,19 +395,29 @@ export async function requestApproval(payload: Payload, buyer: number, phone: st
       sql`SELECT id FROM users WHERE id = ${buyer} AND email_verified FOR UPDATE`,
     )
     if (!rows.length) throw new APIError('Confirme seu e-mail antes de solicitar habilitação.', 403)
-    const existing = await payload.find({
-      collection: 'auction-approvals',
-      where: { buyer: { equals: buyer } },
-      limit: 1,
-      depth: 0,
-      req,
-    })
-    if (!existing.docs.length) {
-      await payload.create({
+    const existing = (
+      await payload.find({
         collection: 'auction-approvals',
+        where: { buyer: { equals: buyer } },
+        limit: 1,
+        depth: 0,
         req,
-        data: { buyer, phone, status: 'pending' },
       })
+    ).docs[0]
+    if (existing) {
+      if (existing.status === 'pending') return
+      if (existing.status === 'approved') {
+        throw new APIError('Sua conta já está habilitada para dar lances.', 409)
+      }
+      if (existing.status === 'declined') {
+        throw new APIError('Sua solicitação foi recusada. Fale com a Fazenda pelo WhatsApp.', 409)
+      }
+      throw new APIError('Sua habilitação foi revogada. Fale com a Fazenda pelo WhatsApp.', 409)
     }
+    await payload.create({
+      collection: 'auction-approvals',
+      req,
+      data: { buyer, phone, status: 'pending' },
+    })
   })
 }

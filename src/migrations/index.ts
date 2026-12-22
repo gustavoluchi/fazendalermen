@@ -2,10 +2,10 @@ import * as migration_20261218_181724_initial from './20261218_181724_initial';
 import * as migration_20261218_193000_update_home_story from './20261218_193000_update_home_story';
 import * as migration_20261219_022406_livestock_reservations_herd_groups from './20261219_022406_livestock_reservations_herd_groups';
 import * as migration_20261222_181340_online_auctions from './20261222_181340_online_auctions';
-
-import * as migration_20261222_195000_add_farm_history from './20261222_195000_add_farm_history';
 import * as migration_20261222_184813_add_renato_story from './20261222_184813_add_renato_story';
-import * as migration_20261222_210000_revise_farm_content from './20261222_210000_revise_farm_content';
+import * as migration_20261222_193126_auction_improvements from './20261222_193126_auction_improvements';
+import * as migration_20261222_195000_add_farm_history from './20261222_195000_add_farm_history';
+import * as migration_20261222_210000_revise_farm_content from './20261222_210000_revise_farm_content'
 
 export const migrations = [
   {
@@ -26,12 +26,17 @@ export const migrations = [
   {
     up: migration_20261222_181340_online_auctions.up,
     down: migration_20261222_181340_online_auctions.down,
-    name: '20261222_181340_online_auctions'
+    name: '20261222_181340_online_auctions',
   },
   {
     up: migration_20261222_184813_add_renato_story.up,
     down: migration_20261222_184813_add_renato_story.down,
-    name: '20261222_184813_add_renato_story'
+    name: '20261222_184813_add_renato_story',
+  },
+  {
+    up: migration_20261222_193126_auction_improvements.up,
+    down: migration_20261222_193126_auction_improvements.down,
+    name: '20261222_193126_auction_improvements',
   },
   {
     up: migration_20261222_195000_add_farm_history.up,
@@ -41,6 +46,6 @@ export const migrations = [
   {
     up: migration_20261222_210000_revise_farm_content.up,
     down: migration_20261222_210000_revise_farm_content.down,
-    name: '20261222_210000_revise_farm_content'
+    name: '20261222_210000_revise_farm_content',
   },
-];
+]

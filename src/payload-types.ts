@@ -309,6 +309,9 @@ export interface Order {
  */
 export interface Product {
   id: number;
+  /**
+   * Marcado automaticamente em leilões. Só pode ser desmarcado quando não houver leilão ativo ou pedido vencedor em andamento.
+   */
   auctionOnly?: boolean | null;
   title: string;
   description?: {
@@ -1127,10 +1130,17 @@ export interface Address {
  */
 export interface Auction {
   id: number;
+  label?: string | null;
   product?: (number | null) | Product;
   startsAt: string;
   endsAt: string;
+  /**
+   * Em centavos. Ex.: 150000 = R$ 1.500,00.
+   */
   openingBid: number;
+  /**
+   * Em centavos. Ex.: 5000 = R$ 50,00.
+   */
   increment: number;
   /**
    * Preencha para cancelar o leilão ao salvar.
@@ -1147,6 +1157,7 @@ export interface Auction {
  */
 export interface AuctionApproval {
   id: number;
+  label?: string | null;
   buyer: number | User;
   phone: string;
   status: 'pending' | 'approved' | 'declined' | 'revoked';
@@ -2035,6 +2046,7 @@ export interface MediaSelect<T extends boolean = true> {
  * via the `definition` "auctions_select".
  */
 export interface AuctionsSelect<T extends boolean = true> {
+  label?: T;
   product?: T;
   startsAt?: T;
   endsAt?: T;
@@ -2051,6 +2063,7 @@ export interface AuctionsSelect<T extends boolean = true> {
  * via the `definition` "auction-approvals_select".
  */
 export interface AuctionApprovalsSelect<T extends boolean = true> {
+  label?: T;
   buyer?: T;
   phone?: T;
   status?: T;

@@ -3,6 +3,7 @@ import { APIError, type RequiredDataFromCollectionSlug, type Where } from 'paylo
 import { z } from 'zod'
 
 import { ALLOWED_MEDIA_MIME_TYPES } from '@/collections/Media'
+import { settleDueAuctions } from '@/lib/auctions/service'
 import type { McpScope } from '@/lib/auth/options'
 import { expireStaleReservations } from '@/lib/expireReservations'
 import { AVAILABILITY_VALUES, PREGNANCY_VALUES, SEX_VALUES } from '@/lib/livestock'
@@ -300,6 +301,7 @@ function serializeProductSummary(doc: Product) {
     priceInBRLEnabled: doc.priceInBRLEnabled ?? false,
     inventory: doc.inventory ?? null,
     availability: doc.availability ?? 'available',
+    auctionOnly: doc.auctionOnly ?? false,
     featured: doc.featured ?? false,
     negotiablePrice: doc.negotiablePrice ?? false,
     soldAt: doc.soldAt ?? null,
@@ -418,9 +420,7 @@ function serializeFormSubmission(submission: FormSubmission) {
   return {
     id: submission.id,
     form:
-      typeof form === 'object' && form !== null
-        ? { id: form.id, title: form.title }
-        : { id: form },
+      typeof form === 'object' && form !== null ? { id: form.id, title: form.title } : { id: form },
     submissionData: (submission.submissionData ?? []).map((entry) => ({
       field: entry.field,
       value: entry.value,
@@ -1210,7 +1210,9 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         base64: z
           .string()
           .optional()
-          .describe('Base64 file payload or data:<mime>;base64,... URI (mutually exclusive with sourceUrl)'),
+          .describe(
+            'Base64 file payload or data:<mime>;base64,... URI (mutually exclusive with sourceUrl)',
+          ),
         sourceUrl: z
           .string()
           .optional()
@@ -1339,7 +1341,9 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
 
           return jsonToolResult({
             media: serializeMedia(createdMedia),
-            ...(attachedProduct ? { attachedProduct: serializeProductSummary(attachedProduct) } : {}),
+            ...(attachedProduct
+              ? { attachedProduct: serializeProductSummary(attachedProduct) }
+              : {}),
           })
         } catch (error) {
           return errorToolResult(error, 'Failed to upload media.')
@@ -2394,6 +2398,236 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         return jsonToolResult(result)
       } catch (error) {
         return errorToolResult(error, 'Failed to expire stale reservations.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'list_auctions',
+    {
+      description:
+        '[scope: mcp:read] List online livestock auctions with highest bid and bid count. Prices are in BRL centavos.',
+      annotations: READ_TOOL_ANNOTATIONS,
+      inputSchema: {
+        status: z
+          .enum(['scheduled', 'sold', 'noBids', 'cancelled'])
+          .optional()
+          .describe('Filter by auction status'),
+        productId: z.number().int().positive().optional().describe('Filter by product ID'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Max docs per page (default 20)'),
+        page: z.number().int().min(1).optional().describe('Page number (default 1)'),
+      },
+    },
+    withAuditLog('list_auctions', async ({ status, productId, limit = 20, page = 1 }) => {
+      const denied = requireScope(scopes, 'mcp:read')
+      if (denied) return denied
+
+      try {
+        const conditions: Where[] = []
+        if (status) conditions.push({ status: { equals: status } })
+        if (productId !== undefined) conditions.push({ product: { equals: productId } })
+
+        const result = await payload.find({
+          collection: 'auctions',
+          where: conditions.length > 0 ? { and: conditions } : undefined,
+          depth: 1,
+          limit,
+          page,
+          sort: '-createdAt',
+          user,
+          overrideAccess: false,
+        })
+
+        const docs = await Promise.all(
+          result.docs.map(async (auction) => {
+            const [highest, count] = await Promise.all([
+              payload.find({
+                collection: 'auction-bids',
+                where: { auction: { equals: auction.id } },
+                sort: '-amount',
+                limit: 1,
+                depth: 0,
+                user,
+                overrideAccess: false,
+              }),
+              payload.count({
+                collection: 'auction-bids',
+                where: { auction: { equals: auction.id } },
+                user,
+                overrideAccess: false,
+              }),
+            ])
+            return {
+              id: auction.id,
+              label: auction.label ?? null,
+              product:
+                typeof auction.product === 'object' && auction.product !== null
+                  ? {
+                      id: auction.product.id,
+                      title: auction.product.title,
+                      slug: auction.product.slug,
+                    }
+                  : auction.product,
+              status: auction.status,
+              startsAt: auction.startsAt,
+              endsAt: auction.endsAt,
+              openingBid: auction.openingBid,
+              increment: auction.increment,
+              highestBid: highest.docs[0]?.amount ?? null,
+              bidCount: count.totalDocs,
+              order: extractNumericId(auction.order),
+              cancelReason: auction.cancelReason ?? null,
+              createdAt: auction.createdAt,
+              updatedAt: auction.updatedAt,
+            }
+          }),
+        )
+
+        return jsonToolResult({
+          totalDocs: result.totalDocs,
+          page: result.page,
+          totalPages: result.totalPages,
+          docs,
+        })
+      } catch (error) {
+        return errorToolResult(error, 'Failed to list auctions.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'list_auction_approvals',
+    {
+      description: '[scope: mcp:read] List buyer approval requests for online auctions.',
+      annotations: READ_TOOL_ANNOTATIONS,
+      inputSchema: {
+        status: z
+          .enum(['pending', 'approved', 'declined', 'revoked'])
+          .optional()
+          .describe('Filter by approval status'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Max docs per page (default 20)'),
+        page: z.number().int().min(1).optional().describe('Page number (default 1)'),
+      },
+    },
+    withAuditLog('list_auction_approvals', async ({ status, limit = 20, page = 1 }) => {
+      const denied = requireScope(scopes, 'mcp:read')
+      if (denied) return denied
+
+      try {
+        const result = await payload.find({
+          collection: 'auction-approvals',
+          where: status ? { status: { equals: status } } : undefined,
+          depth: 1,
+          limit,
+          page,
+          sort: '-createdAt',
+          user,
+          overrideAccess: false,
+        })
+
+        return jsonToolResult({
+          totalDocs: result.totalDocs,
+          page: result.page,
+          totalPages: result.totalPages,
+          docs: result.docs.map((doc) => ({
+            id: doc.id,
+            label: doc.label ?? null,
+            buyer:
+              typeof doc.buyer === 'object' && doc.buyer !== null
+                ? {
+                    id: doc.buyer.id,
+                    name: doc.buyer.name ?? null,
+                    email: doc.buyer.email,
+                  }
+                : { id: doc.buyer },
+            phone: doc.phone,
+            status: doc.status,
+            createdAt: doc.createdAt,
+            updatedAt: doc.updatedAt,
+          })),
+        })
+      } catch (error) {
+        return errorToolResult(error, 'Failed to list auction approvals.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'review_auction_approval',
+    {
+      description:
+        '[scope: orders:approve] SENSITIVE WRITE: Approve, decline, or revoke a buyer auction approval request.',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      inputSchema: {
+        id: z.number().int().positive().describe('Auction approval ID'),
+        status: z.enum(['approved', 'declined', 'revoked']).describe('New approval status'),
+      },
+    },
+    withAuditLog('review_auction_approval', async ({ id, status }) => {
+      const denied = requireScope(scopes, 'orders:approve')
+      if (denied) return denied
+
+      try {
+        const updated = await payload.update({
+          collection: 'auction-approvals',
+          id,
+          data: { status },
+          depth: 1,
+          user,
+          overrideAccess: false,
+        })
+        return jsonToolResult({
+          id: updated.id,
+          label: updated.label ?? null,
+          phone: updated.phone,
+          status: updated.status,
+          updatedAt: updated.updatedAt,
+        })
+      } catch (error) {
+        return errorToolResult(error, 'Failed to review auction approval.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'settle_due_auctions',
+    {
+      description:
+        '[scope: orders:approve] SENSITIVE WRITE: Settle all ended auctions that are still scheduled and create winning orders.',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      inputSchema: {},
+    },
+    withAuditLog('settle_due_auctions', async () => {
+      const denied = requireScope(scopes, 'orders:approve')
+      if (denied) return denied
+
+      try {
+        const result = await settleDueAuctions(payload)
+        return jsonToolResult(result)
+      } catch (error) {
+        return errorToolResult(error, 'Failed to settle due auctions.')
       }
     }),
   )

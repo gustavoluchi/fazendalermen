@@ -22,6 +22,8 @@
     "seed": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/seed.ts",
     "admin:create": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/create-admin.ts",
     "orders:expire-reservations": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/expire-reservations.ts",
+    "auctions:worker": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/close-auctions.ts",
+    "auctions:settle": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/close-auctions.ts --once",
     "reinstall": "cross-env NODE_OPTIONS=--no-deprecation rm -rf node_modules && rm pnpm-lock.yaml && pnpm --ignore-workspace install",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
     "stripe-webhooks": "stripe listen --forward-to localhost:3000/api/payments/stripe/webhooks",
@@ -124,9 +126,7 @@
     "node": "^22.23.5 || ^24.22.3 || >=26.13.1"
   },
   "pnpm": {
-    "onlyBuiltDependencies": [
-      "sharp"
-    ],
+    "onlyBuiltDependencies": ["sharp"],
     "patchedDependencies": {
       "@delmaredigital/payload-better-auth": "patches/@delmaredigital__payload-better-auth.patch"
     }

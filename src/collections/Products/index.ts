@@ -16,10 +16,11 @@ import {
 } from '@payloadcms/richtext-lexical'
 import type { DefaultDocumentIDType, Where } from 'payload'
 import { APIError, slugField } from 'payload'
+import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
 import { CallToAction } from '@/blocks/CallToAction/config'
 import { Content } from '@/blocks/Content/config'
 import { MediaBlock } from '@/blocks/MediaBlock/config'
-import { transactionSession } from '@/lib/auctions/transaction'
+import { relatedID, transactionSession } from '@/lib/auctions/transaction'
 import { generatePreviewPath } from '@/utilities/generatePreviewPath'
 
 export const ProductsCollection: CollectionOverride = ({ defaultCollection }) => ({
@@ -75,6 +76,10 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
         )
         if (rows[0]?.auction_only)
           throw new APIError('O histórico do leilão precisa ser preservado.', 409)
+        const { rows: history } = await db.execute(
+          sql`SELECT id FROM auctions WHERE product_id = ${id} LIMIT 1`,
+        )
+        if (history.length) throw new APIError('O histórico do leilão precisa ser preservado.', 409)
       },
     ],
     beforeChange: [
@@ -94,7 +99,6 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
           sql`SELECT auction_only FROM products WHERE id = ${originalDoc.id} FOR UPDATE`,
         )
         if (!rows[0]?.auction_only) return data
-        data.auctionOnly = true
         const auction = await req.payload.find({
           collection: 'auctions',
           where: { product: { equals: originalDoc.id }, status: { equals: 'scheduled' } },
@@ -102,7 +106,45 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
           limit: 1,
           req,
         })
-        if (!auction.docs.length) return data
+        if (!auction.docs.length) {
+          if (data.auctionOnly === false) {
+            const sold = await req.payload.find({
+              collection: 'auctions',
+              where: { product: { equals: originalDoc.id }, status: { equals: 'sold' } },
+              sort: '-id',
+              depth: 0,
+              limit: 1,
+              req,
+            })
+            const winningOrder = sold.docs[0]?.order
+            if (winningOrder) {
+              const order = await req.payload.findByID({
+                collection: 'orders',
+                id: relatedID(winningOrder),
+                depth: 0,
+                select: { status: true },
+                disableErrors: true,
+                req,
+              })
+              if (order && order.status !== 'cancelled' && order.status !== 'refunded') {
+                throw new APIError(
+                  'Cancele o pedido do leilão antes de retirar o lote do modo leilão.',
+                  409,
+                )
+              }
+            }
+            return data
+          }
+          data.auctionOnly = true
+          return data
+        }
+        if (data.auctionOnly === false) {
+          throw new APIError(
+            'Cancele o leilão antes de alterar a publicação ou o estoque do lote.',
+            409,
+          )
+        }
+        data.auctionOnly = true
         const current = await req.payload.findByID({
           collection: 'products',
           id: originalDoc.id,
@@ -140,8 +182,12 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
       type: 'checkbox',
       label: 'Venda por leilão',
       defaultValue: false,
-      admin: { readOnly: true },
-      access: { create: () => false, update: () => false },
+      admin: {
+        readOnly: false,
+        description:
+          'Marcado automaticamente em leilões. Só pode ser desmarcado quando não houver leilão ativo ou pedido vencedor em andamento.',
+      },
+      access: { create: () => false, update: adminOnlyFieldAccess },
     },
     { name: 'title', type: 'text', label: 'Título', required: true },
     {

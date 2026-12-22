@@ -8,6 +8,7 @@ import { createUrl } from '@/utilities/createUrl'
 const availabilityOptions = [
   { value: '', label: 'Todos' },
   { value: 'available', label: 'Disponíveis' },
+  { value: 'auction', label: 'Leilões online' },
   { value: 'reserved', label: 'Reservados' },
   { value: 'featured', label: 'Destaques' },
   { value: 'sold', label: 'Histórico de vendidos' },
@@ -27,7 +28,11 @@ export function ShopFilterControls({
   const availability = availabilityOptions.find(
     ({ value }) =>
       value ===
-      (searchParams.get('featured') === 'true' ? 'featured' : searchParams.get('availability')),
+      (searchParams.get('auction') === 'true'
+        ? 'auction'
+        : searchParams.get('featured') === 'true'
+          ? 'featured'
+          : searchParams.get('availability')),
   )
   const sort = sorting.find(({ slug }) => slug === searchParams.get('sort'))
   const activeLabels = [
@@ -39,8 +44,12 @@ export function ShopFilterControls({
   function updateFilter(field: 'availability' | 'category' | 'sort', value: string) {
     const params = new URLSearchParams(searchParams)
     params.delete(field)
-    if (field === 'availability') params.delete('featured')
+    if (field === 'availability') {
+      params.delete('featured')
+      params.delete('auction')
+    }
     if (value === 'featured' && field === 'availability') params.set('featured', 'true')
+    else if (value === 'auction' && field === 'availability') params.set('auction', 'true')
     else if (value) params.set(field, value)
     router.push(createUrl('/loja', params), { scroll: false })
   }

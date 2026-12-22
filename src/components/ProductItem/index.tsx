@@ -8,6 +8,7 @@ type Props = {
   style?: 'compact' | 'default'
   variant?: Variant
   quantity?: number
+  priceOverride?: number
   /**
    * Force all formatting to a particular currency.
    */
@@ -18,6 +19,7 @@ export const ProductItem: React.FC<Props> = ({
   product,
   quantity,
   variant,
+  priceOverride,
   currencyCode,
 }) => {
   const { title } = product
@@ -51,7 +53,7 @@ export const ProductItem: React.FC<Props> = ({
     }
   }
 
-  const itemPrice = variant?.priceInBRL || product.priceInBRL
+  const itemPrice = priceOverride ?? (variant?.priceInBRL || product.priceInBRL)
   const itemURL = `/produtos/${product.slug}${variant ? `?variant=${variant.id}` : ''}`
 
   return (

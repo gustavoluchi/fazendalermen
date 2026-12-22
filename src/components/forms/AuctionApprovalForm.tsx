@@ -49,6 +49,7 @@ export function AuctionApprovalForm() {
         name="phone"
         type="tel"
         autoComplete="tel"
+        placeholder="(51) 99999-1234"
         required
         maxLength={25}
       />

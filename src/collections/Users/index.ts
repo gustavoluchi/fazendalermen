@@ -1,5 +1,5 @@
 import { betterAuthStrategy } from '@delmaredigital/payload-better-auth'
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 
 import { adminOnly } from '@/access/adminOnly'
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
@@ -30,6 +30,31 @@ export const Users: CollectionConfig = {
     strategies: [betterAuthStrategy()],
   },
   hooks: {
+    beforeDelete: [
+      async ({ id, req }) => {
+        const [approvals, bids] = await Promise.all([
+          req.payload.find({
+            collection: 'auction-approvals',
+            where: { buyer: { equals: id } },
+            limit: 1,
+            depth: 0,
+            select: {},
+            req,
+          }),
+          req.payload.find({
+            collection: 'auction-bids',
+            where: { buyer: { equals: id } },
+            limit: 1,
+            depth: 0,
+            select: {},
+            req,
+          }),
+        ])
+        if (approvals.docs.length || bids.docs.length) {
+          throw new APIError('Não é possível excluir um usuário com histórico de leilões.', 409)
+        }
+      },
+    ],
     beforeChange: [
       ({ data, originalDoc }) => {
         if (originalDoc && data.email && data.email !== originalDoc.email)

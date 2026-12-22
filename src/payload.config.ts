@@ -33,7 +33,7 @@ import { betterAuthOptions, buildBetterAuthOptions, getAuthBaseURL } from '@/lib
 import { createEmailAdapter } from '@/lib/emailAdapter'
 import { isFirstUserAdminAllowed } from '@/lib/security'
 import { createPayloadLogger } from '@/utilities/logger'
-import { auctionStatus, auctionWrite } from './endpoints/auction'
+import { auctionStatus, auctionWrite, settleDueAuctionsEndpoint } from './endpoints/auction'
 import { expireReservations } from './endpoints/expireReservations'
 import { requestOrder } from './endpoints/requestOrder'
 import { plugins } from './plugins'
@@ -128,7 +128,13 @@ export default buildConfig({
     },
   }),
   email: createEmailAdapter(),
-  endpoints: [requestOrder, expireReservations, auctionStatus, auctionWrite],
+  endpoints: [
+    requestOrder,
+    expireReservations,
+    auctionStatus,
+    auctionWrite,
+    settleDueAuctionsEndpoint,
+  ],
   globals: [Header, Footer],
   i18n: {
     fallbackLanguage: 'pt',

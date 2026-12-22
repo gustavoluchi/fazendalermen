@@ -59,7 +59,9 @@ export function productToGAItem(
   const rawPrice =
     options?.priceInCentavos !== undefined
       ? options.priceInCentavos
-      : (variant?.priceInBRL ?? getOffers(product).low ?? product.priceInBRL)
+      : product.auctionOnly
+        ? undefined
+        : (variant?.priceInBRL ?? getOffers(product).low ?? product.priceInBRL)
 
   const price = centavosToBRL(rawPrice)
   const itemVariant = getVariantLabel(variant)
@@ -134,10 +136,7 @@ export function trackViewItemList(params: {
   })
 }
 
-export function trackSelectItem(params: {
-  listName: string
-  product: Partial<Product>
-}): void {
+export function trackSelectItem(params: { listName: string; product: Partial<Product> }): void {
   trackEvent('select_item', {
     item_list_name: params.listName,
     items: [productToGAItem(params.product)],
@@ -252,11 +251,7 @@ export function trackContactFormSubmit(params: {
 
 export type ContactChannel = 'whatsapp' | 'phone' | 'email'
 export type ContactPlacement =
-  | 'home_cta'
-  | 'contact_section'
-  | 'footer'
-  | 'checkout_confirmation'
-  | 'product_detail'
+  'home_cta' | 'contact_section' | 'footer' | 'checkout_confirmation' | 'product_detail'
 
 export function trackContactClick(params: {
   channel: ContactChannel

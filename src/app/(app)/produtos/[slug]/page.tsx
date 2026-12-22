@@ -1,3 +1,4 @@
+import { auctionSnapshot, latestAuction } from '@/lib/auctions/service'
 import { getOffers, structuredOffer } from '@/lib/offers'
 import { getServerSideURL } from '@/utilities/getURL'
 import type { Media, Product } from '@/payload-types'
@@ -95,6 +96,15 @@ export default async function ProductPage({ params }: Args) {
   const relatedProducts =
     product.relatedProducts?.filter((relatedProduct) => typeof relatedProduct === 'object') ?? []
 
+  let initialAuctionSnapshot: Awaited<ReturnType<typeof auctionSnapshot>> | undefined
+  if (product.auctionOnly) {
+    const payload = await getPayload({ config: configPromise })
+    const auction = await latestAuction(payload, product.id)
+    if (auction) {
+      initialAuctionSnapshot = await auctionSnapshot(payload, auction, null)
+    }
+  }
+
   return (
     <React.Fragment>
       <script
@@ -123,7 +133,7 @@ export default async function ProductPage({ params }: Args) {
           </div>
 
           <div className="basis-full lg:basis-1/2">
-            <ProductDescription product={product} />
+            <ProductDescription product={product} initialAuctionSnapshot={initialAuctionSnapshot} />
           </div>
         </div>
       </div>
@@ -159,7 +169,8 @@ function RelatedProducts({ products }: { products: Product[] }) {
             >
               <GridTileImage
                 label={{
-                  amount: getOffers(product).low ?? 0,
+                  amount: product.auctionOnly ? undefined : (getOffers(product).low ?? 0),
+                  badge: product.auctionOnly ? 'Leilão online' : undefined,
                   title: product.title,
                 }}
                 media={product.meta?.image as Media}

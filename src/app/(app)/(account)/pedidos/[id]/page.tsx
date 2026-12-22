@@ -218,12 +218,18 @@ export default async function Order({ params, searchParams }: PageProps) {
                 const variant =
                   item.variant && typeof item.variant === 'object' ? item.variant : undefined
 
+                const isSingleAuctionItem =
+                  Boolean(item.product.auctionOnly) &&
+                  order.items?.length === 1 &&
+                  order.amount != null
+
                 return (
                   <li key={item.id}>
                     <ProductItem
                       product={item.product}
                       quantity={item.quantity}
                       variant={variant}
+                      priceOverride={isSingleAuctionItem ? (order.amount ?? undefined) : undefined}
                     />
                   </li>
                 )

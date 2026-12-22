@@ -7,6 +7,7 @@ import { Price } from '@/components/Price'
 import { StockIndicator } from '@/components/product/StockIndicator'
 import { RichText } from '@/components/RichText'
 import { trackViewItem } from '@/lib/analytics'
+import type { AuctionSnapshot } from '@/lib/auctions/service'
 import { AVAILABILITY_LABELS, formatAnimalAge, PREGNANCY_LABELS, SEX_LABELS } from '@/lib/livestock'
 import { getOffers } from '@/lib/offers'
 import type { Media, Product } from '@/payload-types'
@@ -31,7 +32,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   'terneiro-lote': 'Terneiro / Lote Bovino',
 }
 
-export function ProductDescription({ product }: { product: Product }) {
+export function ProductDescription({
+  product,
+  initialAuctionSnapshot,
+}: {
+  product: Product
+  initialAuctionSnapshot?: AuctionSnapshot
+}) {
   const trackedProductId = useRef<number | string | null>(null)
 
   useEffect(() => {
@@ -224,7 +231,16 @@ export function ProductDescription({ product }: { product: Product }) {
       ) : null}
       <hr />
       {product.auctionOnly ? (
-        <AuctionPanel product={product.id} slug={product.slug ?? ''} />
+        <div className="space-y-4">
+          <AuctionPanel
+            product={product.id}
+            slug={product.slug ?? ''}
+            initialSnapshot={initialAuctionSnapshot}
+          />
+          <Suspense fallback={null}>
+            <ProductWhatsAppButton product={product} />
+          </Suspense>
+        </div>
       ) : (
         <>
           {hasVariants ? (

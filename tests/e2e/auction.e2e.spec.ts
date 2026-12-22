@@ -61,6 +61,7 @@ test('requests approval on mobile, bids after farm approval and opens the winnin
   const { payload, product, auction } = await createLot(slug)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/produtos/${slug}`)
+  await expect(page.getByRole('link', { name: 'Falar no WhatsApp' })).toBeVisible()
   await page.getByRole('link', { name: 'Solicitar aprovação para dar lances' }).click()
   await page.getByRole('link', { name: 'Criar conta' }).click()
   await page.getByLabel('Nome').fill('Comprador Leilão')
@@ -110,60 +111,124 @@ test('requests approval on mobile, bids after farm approval and opens the winnin
     await payload.find({ collection: 'auction-approvals', where: { buyer: { equals: buyer.id } } })
   ).docs[0]
 
+  // Create and approve a second buyer to compete on the same lot
+  const rivalEmail = `rival-${slug}@example.com`
+  const rivalContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const rivalPage = await rivalContext.newPage()
+
   await seedTestUser()
   const admin = await browser.newPage()
   try {
+    await rivalPage.goto(`/habilitacao-leilao?lote=${encodeURIComponent(slug)}`)
+    await rivalPage.getByRole('link', { name: 'Criar conta' }).click()
+    await rivalPage.getByLabel('Nome').fill('Segundo Comprador')
+    await rivalPage.getByLabel('E-mail').fill(rivalEmail)
+    await rivalPage.getByLabel('Nova senha', { exact: true }).fill('Lote-Teste-2026')
+    await rivalPage.getByLabel('Confirmar senha').fill('Lote-Teste-2026')
+    await rivalPage.getByRole('button', { name: 'Criar conta', exact: true }).click()
+    await expect(rivalPage.getByText('Confirme seu e-mail', { exact: true })).toBeVisible()
+    const rivalUser = (
+      await payload.find({ collection: 'users', where: { email: { equals: rivalEmail } } })
+    ).docs[0]
+    await payload.update({ collection: 'users', id: rivalUser.id, data: { emailVerified: true } })
+    await rivalPage.reload()
+    await rivalPage.getByLabel('Número de WhatsApp com DDD').fill('(51) 98888-5678')
+    await rivalPage.getByRole('button', { name: 'Enviar solicitação' }).click()
+    await expect(rivalPage.getByText('Sua solicitação está em análise.')).toBeVisible()
+    const rivalApproval = (
+      await payload.find({
+        collection: 'auction-approvals',
+        where: { buyer: { equals: rivalUser.id } },
+      })
+    ).docs[0]
+
     await login({ page: admin, user: testUser })
     const review = await admin.request.patch(`/api/auction-approvals/${approval.id}`, {
       data: { status: 'approved' },
     })
     expect(review.ok(), await review.text()).toBeTruthy()
+    const rivalReview = await admin.request.patch(`/api/auction-approvals/${rivalApproval.id}`, {
+      data: { status: 'approved' },
+    })
+    expect(rivalReview.ok(), await rivalReview.text()).toBeTruthy()
   } finally {
     await admin.close()
     await cleanupTestUser()
   }
 
-  await page.getByRole('link', { name: 'Voltar ao leilão' }).click()
-  await page.getByLabel('Seu lance em reais').fill('1000')
-  await page.getByRole('button', { name: 'Revisar lance' }).click()
-  await page.getByRole('button', { name: 'Confirmar lance' }).click()
-  await expect(page.getByText('Seu lance está na frente.')).toBeVisible()
-  await deadline(auction.id, 75_000)
-  const bids = [bidData, { ...bidData, nonce: crypto.randomUUID() }]
-  const racing = await Promise.all(bids.map((data) => api.post('/api/auction-action', { data })))
-  expect(racing.map((res) => res.status()).sort()).toStrictEqual([200, 409])
-  const winner = bids[racing[0].ok() ? 0 : 1]
-  expect((await api.post('/api/auction-action', { data: winner })).status()).toBe(200)
-  const extended = await payload.findByID({ collection: 'auctions', id: auction.id })
-  expect(Date.parse(extended.endsAt) - Date.now()).toBeGreaterThan(100_000)
+  try {
+    // First bidder submits using pt-BR currency formatting
+    await page.getByRole('link', { name: 'Voltar ao leilão' }).click()
+    await page.getByLabel('Seu lance em reais').fill('1.000,00')
+    await page.getByRole('button', { name: 'Revisar lance' }).click()
+    await page.getByRole('button', { name: 'Confirmar lance' }).click()
+    await expect(page.getByText('Seu lance está na frente.')).toBeVisible()
 
-  await deadline(auction.id, -1000)
-  expect(
-    (
-      await api.post('/api/auction-action', {
-        data: { ...bidData, amount: 110_000, nonce: crypto.randomUUID() },
-      })
-    ).status(),
-  ).toBe(409)
-  await Promise.all([settleAuction(payload, auction.id), settleAuction(payload, auction.id)])
-  await page.reload()
-  await expect(page.getByText('Você venceu o leilão.', { exact: false })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Falar no WhatsApp' })).toBeVisible()
-  await page.getByRole('link', { name: 'Ver pedido' }).click()
-  await expect(page).toHaveURL(/\/pedidos\/\d+$/)
-  await expect(page.getByText('R$ 1.050,00', { exact: true })).toBeVisible()
-  const orders = await payload.find({
-    collection: 'orders',
-    where: { checkoutKey: { equals: `auction/${auction.id}` } },
-  })
-  expect(orders.totalDocs).toBe(1)
-  const reserved = await payload.findByID({ collection: 'products', id: product.id })
-  expect(reserved).toMatchObject({ inventory: 0, availability: 'reserved' })
+    // Leading bidder cannot outbid themselves
+    expect((await api.post('/api/auction-action', { data: bidData })).status()).toBe(409)
+
+    // Second bidder races two concurrent bids for 105_000 (one succeeds, one conflicts)
+    await deadline(auction.id, 75_000)
+    const bids = [
+      { ...bidData, nonce: crypto.randomUUID() },
+      { ...bidData, nonce: crypto.randomUUID() },
+    ]
+    const racing = await Promise.all(
+      bids.map((data) => rivalPage.request.post('/api/auction-action', { data })),
+    )
+    expect(racing.map((res) => res.status()).sort()).toStrictEqual([200, 409])
+    const winner = bids[racing[0].ok() ? 0 : 1]
+    // Idempotent retry returns 200
+    expect((await rivalPage.request.post('/api/auction-action', { data: winner })).status()).toBe(
+      200,
+    )
+    const extended = await payload.findByID({ collection: 'auctions', id: auction.id })
+    expect(Date.parse(extended.endsAt) - Date.now()).toBeGreaterThan(100_000)
+
+    // First bidder sees they were outbid
+    await page.reload()
+    await expect(page.getByText('Seu lance foi superado.')).toBeVisible()
+
+    await deadline(auction.id, -1000)
+    expect(
+      (
+        await api.post('/api/auction-action', {
+          data: { ...bidData, amount: 110_000, nonce: crypto.randomUUID() },
+        })
+      ).status(),
+    ).toBe(409)
+    await Promise.all([settleAuction(payload, auction.id), settleAuction(payload, auction.id)])
+
+    await rivalPage.goto(`/produtos/${slug}`)
+    await expect(rivalPage.getByText('Você venceu o leilão.', { exact: false })).toBeVisible()
+    await expect(
+      rivalPage.locator('section').getByRole('link', { name: 'Falar no WhatsApp' }),
+    ).toBeVisible()
+    await rivalPage.getByRole('link', { name: 'Ver pedido' }).click()
+    await expect(rivalPage).toHaveURL(/\/pedidos\/\d+$/)
+    await expect(rivalPage.getByText('R$ 1.050,00')).toHaveCount(2)
+    await expect(rivalPage.getByText('R$ 900,00')).toHaveCount(0)
+
+    const orders = await payload.find({
+      collection: 'orders',
+      where: { checkoutKey: { equals: `auction/${auction.id}` } },
+    })
+    expect(orders.totalDocs).toBe(1)
+    const reserved = await payload.findByID({ collection: 'products', id: product.id })
+    expect(reserved).toMatchObject({ inventory: 0, availability: 'reserved' })
+  } finally {
+    await rivalContext.close()
+  }
 })
 
-test('closes without bids and displays cancellation on a relisted lot', async ({ page }) => {
+test('closes without bids, lists in auction filter, and displays cancellation on a relisted lot', async ({
+  page,
+}) => {
   const slug = `leilao-sem-lances-${crypto.randomUUID()}`
   const { payload, product, auction, cart } = await createLot(slug)
+  await page.goto('/loja?auction=true')
+  await expect(page.locator(`a[href="/produtos/${slug}"]`)).toBeVisible()
+
   const checkout = await page.request.post('/api/request-order', {
     data: {
       name: 'Comprador',

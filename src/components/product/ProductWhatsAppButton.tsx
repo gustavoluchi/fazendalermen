@@ -22,11 +22,13 @@ export function ProductWhatsAppButton({ product }: { product: Product }) {
       .filter(Boolean)
       .join(', ') || selectedVariant?.title
 
-  const priceInBRL = selectedVariant?.priceInBRL ?? getOffers(product).low ?? product.priceInBRL
+  const priceInBRL = product.auctionOnly
+    ? undefined
+    : (selectedVariant?.priceInBRL ?? getOffers(product).low ?? product.priceInBRL)
 
   const href = whatsappLink(
     productInquiryMessage({
-      title: product.title,
+      title: product.auctionOnly ? `${product.title} (leilão online)` : product.title,
       tattoo: product.livestock?.tattoo,
       variantLabel,
       priceInBRL,

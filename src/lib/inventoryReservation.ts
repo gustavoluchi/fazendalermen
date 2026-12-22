@@ -3,7 +3,10 @@ import type { Payload, PayloadRequest } from 'payload'
 type QueryResultRow = Record<string, unknown>
 
 type PgPoolLike = {
-  query: (text: string, values?: unknown[]) => Promise<{ rowCount?: number | null; rows: QueryResultRow[] }>
+  query: (
+    text: string,
+    values?: unknown[],
+  ) => Promise<{ rowCount?: number | null; rows: QueryResultRow[] }>
 }
 
 function getPool(payload: Payload): PgPoolLike | null {
@@ -27,9 +30,7 @@ type AppliedDeduction =
   | { kind: 'variant'; variantId: number | string; quantity: number }
   | { kind: 'product'; productId: number | string; quantity: number; markedReserved: boolean }
 
-export type ReserveResult =
-  | { ok: true; deducted: boolean }
-  | { ok: false; reason: 'out_of_stock' }
+export type ReserveResult = { ok: true; deducted: boolean } | { ok: false; reason: 'out_of_stock' }
 
 async function rollbackDeductions(pool: PgPoolLike, applied: AppliedDeduction[]): Promise<void> {
   for (let i = applied.length - 1; i >= 0; i -= 1) {
@@ -41,15 +42,21 @@ async function rollbackDeductions(pool: PgPoolLike, applied: AppliedDeduction[])
         entry.herdGroupId,
       ])
     } else if (entry.kind === 'variant') {
-      await pool.query('UPDATE variants SET inventory = COALESCE(inventory, 0) + $1 WHERE id = $2', [
-        entry.quantity,
-        entry.variantId,
-      ])
+      await pool.query(
+        'UPDATE variants SET inventory = COALESCE(inventory, 0) + $1 WHERE id = $2',
+        [entry.quantity, entry.variantId],
+      )
     } else {
       await pool.query(
         entry.markedReserved
           ? "UPDATE products SET inventory = COALESCE(inventory, 0) + $1, availability = 'available' WHERE id = $2"
           : 'UPDATE products SET inventory = COALESCE(inventory, 0) + $1 WHERE id = $2',
+        [entry.quantity, entry.productId],
+      )
+      await pool.query(
+        entry.markedReserved
+          ? "UPDATE _products_v SET version_inventory = COALESCE(version_inventory, 0) + $1, version_availability = 'available'::enum__products_v_version_availability WHERE parent_id = $2 AND latest = true"
+          : 'UPDATE _products_v SET version_inventory = COALESCE(version_inventory, 0) + $1 WHERE parent_id = $2 AND latest = true',
         [entry.quantity, entry.productId],
       )
     }
@@ -128,6 +135,14 @@ export async function reserveOrderItems(
         }
 
         const remaining = Number(productRes.rows[0]?.inventory ?? 0)
+        const nextAvailability = productRes.rows[0]?.availability
+        await pool.query(
+          `UPDATE _products_v
+           SET version_inventory = $1,
+               version_availability = $2::enum__products_v_version_availability
+           WHERE parent_id = $3 AND latest = true`,
+          [remaining, nextAvailability ?? 'available', item.productId],
+        )
         applied.push({
           kind: 'product',
           productId: item.productId,
@@ -145,7 +160,15 @@ export async function reserveOrderItems(
 }
 
 export type OrderItemRef = {
-  product?: number | string | { id: number | string; herdGroup?: number | string | { id: number | string } | null; headCount?: number | null } | null
+  product?:
+    | number
+    | string
+    | {
+        id: number | string
+        herdGroup?: number | string | { id: number | string } | null
+        headCount?: number | null
+      }
+    | null
   variant?: number | string | { id: number | string; headCount?: number | null } | null
   quantity?: number | null
 }
@@ -184,14 +207,20 @@ async function resolveOrderItemRefs(
         disableErrors: true,
       })
       if (prodDoc) {
-        const rawHerd = (prodDoc as { herdGroup?: number | string | { id: number | string } | null }).herdGroup
+        const rawHerd = (
+          prodDoc as { herdGroup?: number | string | { id: number | string } | null }
+        ).herdGroup
         herdGroupId = rawHerd ? (typeof rawHerd === 'object' ? rawHerd.id : rawHerd) : null
         headCount = (prodDoc as { headCount?: number | null }).headCount ?? 1
       }
     }
 
     if (variantId !== null) {
-      if (item.variant && typeof item.variant === 'object' && typeof item.variant.headCount === 'number') {
+      if (
+        item.variant &&
+        typeof item.variant === 'object' &&
+        typeof item.variant.headCount === 'number'
+      ) {
         headCount = item.variant.headCount
       } else {
         const varDoc = await payload.findByID({
@@ -237,16 +266,23 @@ export async function restoreOrderItems(
         item.herdGroupId,
       ])
     } else if (item.variantId !== null && item.variantId !== undefined) {
-      await pool.query('UPDATE variants SET inventory = COALESCE(inventory, 0) + $1 WHERE id = $2', [
-        item.quantity,
-        item.variantId,
-      ])
+      await pool.query(
+        'UPDATE variants SET inventory = COALESCE(inventory, 0) + $1 WHERE id = $2',
+        [item.quantity, item.variantId],
+      )
     } else {
       await pool.query(
         `UPDATE products
          SET inventory = COALESCE(inventory, 0) + $1,
              availability = CASE WHEN availability = 'reserved' THEN 'available' ELSE availability END
          WHERE id = $2`,
+        [item.quantity, item.productId],
+      )
+      await pool.query(
+        `UPDATE _products_v
+         SET version_inventory = COALESCE(version_inventory, 0) + $1,
+             version_availability = CASE WHEN version_availability = 'reserved'::enum__products_v_version_availability THEN 'available'::enum__products_v_version_availability ELSE version_availability END
+         WHERE parent_id = $2 AND latest = true`,
         [item.quantity, item.productId],
       )
     }
@@ -266,25 +302,45 @@ export async function markOrderItemsSold(
 
   for (const item of resolved) {
     if (item.herdGroupId !== null && item.herdGroupId !== undefined) {
-      await pool.query(
+      const soldHerdRes = await pool.query(
         `UPDATE products p
          SET availability = 'sold',
              sold_at = COALESCE(sold_at, $1)
          FROM herd_groups h
          WHERE p.id = $2
            AND p.herd_group_id = h.id
-           AND h.total_heads = 0`,
+           AND h.total_heads = 0
+         RETURNING p.sold_at`,
         [nowIso, item.productId],
       )
+      if (soldHerdRes.rowCount && soldHerdRes.rowCount > 0) {
+        await pool.query(
+          `UPDATE _products_v
+           SET version_availability = 'sold'::enum__products_v_version_availability,
+               version_sold_at = COALESCE(version_sold_at, $1)
+           WHERE parent_id = $2 AND latest = true`,
+          [nowIso, item.productId],
+        )
+      }
     } else if (item.variantId === null || item.variantId === undefined) {
-      await pool.query(
+      const soldProductRes = await pool.query(
         `UPDATE products
          SET availability = 'sold',
              sold_at = COALESCE(sold_at, $1)
          WHERE id = $2
-           AND COALESCE(inventory, 0) = 0`,
+           AND COALESCE(inventory, 0) = 0
+         RETURNING sold_at`,
         [nowIso, item.productId],
       )
+      if (soldProductRes.rowCount && soldProductRes.rowCount > 0) {
+        await pool.query(
+          `UPDATE _products_v
+           SET version_availability = 'sold'::enum__products_v_version_availability,
+               version_sold_at = COALESCE(version_sold_at, $1)
+           WHERE parent_id = $2 AND latest = true`,
+          [nowIso, item.productId],
+        )
+      }
     }
   }
 }

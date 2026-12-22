@@ -49,12 +49,13 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function ShopPage({ searchParams }: Props) {
   const { q: searchValue, ...filters } = await searchParams
-  const { sort, category, availability, featured } = filters
+  const { sort, category, availability, featured, auction } = filters
   const payload = await getPayload({ config: configPromise })
 
   const searchQuery = Array.isArray(searchValue) ? searchValue[0] : searchValue
   const availabilityValue = Array.isArray(availability) ? availability[0] : availability
   const featuredValue = Array.isArray(featured) ? featured[0] : featured
+  const auctionValue = Array.isArray(auction) ? auction[0] : auction
 
   const products = await payload.find({
     collection: 'products',
@@ -87,6 +88,7 @@ export default async function ShopPage({ searchParams }: Props) {
           ? [{ availability: { equals: availabilityValue } }]
           : []),
         ...(featuredValue === 'true' ? [{ featured: { equals: true } }] : []),
+        ...(auctionValue === 'true' ? [{ auctionOnly: { equals: true } }] : []),
         ...(searchQuery
           ? [
               {

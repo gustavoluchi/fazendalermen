@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/button'
 export default async function ConfirmationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; lote?: string }>
+  searchParams: Promise<{ error?: string; lote?: string; origem?: string }>
 }) {
-  const { error, lote } = await searchParams
-  const approval =
-    typeof lote === 'string' && /^[\p{L}\p{N}_-]{1,200}$/u.test(lote)
-      ? `/habilitacao-leilao?lote=${encodeURIComponent(lote)}`
-      : '/habilitacao-leilao'
+  const { error, lote, origem } = await searchParams
+  const hasValidLot = typeof lote === 'string' && /^[\p{L}\p{N}_-]{1,200}$/u.test(lote)
+  const isAuction = origem === 'leilao' || hasValidLot
+  const approval = hasValidLot
+    ? `/habilitacao-leilao?lote=${encodeURIComponent(lote)}`
+    : '/habilitacao-leilao'
   return (
     <main className="container mx-auto max-w-lg space-y-5 py-20 text-center">
       <h1 className="text-3xl font-medium">
@@ -24,7 +25,7 @@ export default async function ConfirmationPage({
       <Button asChild>
         <Link href="/minha-conta">Minha conta</Link>
       </Button>
-      {!error && (
+      {!error && isAuction && (
         <div>
           <Link className="underline" href={approval}>
             Continuar habilitação para leilões

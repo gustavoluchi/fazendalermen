@@ -1,16 +1,63 @@
 import { APIError, type Endpoint } from 'payload'
 
-import { auctionSnapshot, latestAuction, placeBid, requestApproval } from '@/lib/auctions/service'
+import { checkRole } from '@/access/utilities'
+import {
+  auctionSnapshot,
+  latestAuction,
+  placeBid,
+  requestApproval,
+  settleDueAuctions,
+} from '@/lib/auctions/service'
 import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
-import { createRateLimiter } from '@/lib/rateLimit'
+import { createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
+import { getServerSideURL } from '@/utilities/getURL'
 
 const writes = createRateLimiter()
+const reads = createRateLimiter()
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
+
+function isAllowedOrigin(headers: Headers): boolean {
+  const secFetchSite = headers.get('sec-fetch-site')
+  if (secFetchSite === 'cross-site') return false
+  if (secFetchSite) return true
+
+  const origin = headers.get('origin')
+  if (!origin) return true
+
+  try {
+    const parsedOrigin = new URL(origin).origin
+    const serverOrigin = new URL(getServerSideURL()).origin
+    if (parsedOrigin === serverOrigin) return true
+    const host = headers.get('x-forwarded-host') || headers.get('host')
+    if (host && new URL(origin).host === host) return true
+    return false
+  } catch {
+    return false
+  }
+}
 
 export const auctionStatus: Endpoint = {
   path: '/auction-status/:product',
   method: 'get',
   handler: async (req) => {
+    if (req.headers && process.env.DISABLE_AUCTION_RATE_LIMIT !== 'true') {
+      const ip = getClientIpFromHeaders(req.headers)
+      const maxRequests = process.env.NODE_ENV === 'production' ? 120 : 600
+      const rate = reads.check(`auction-status:${ip}`, maxRequests, 60_000)
+      if (!rate.allowed) {
+        return Response.json(
+          { error: 'Muitas consultas. Aguarde um instante.' },
+          {
+            status: 429,
+            headers: {
+              ...privateHeaders,
+              'Retry-After': String(rate.retryAfterSeconds),
+            },
+          },
+        )
+      }
+    }
+
     const id = Number(req.routeParams?.product)
     if (!Number.isSafeInteger(id) || id < 1) return new Response(null, { status: 404 })
     const product = await req.payload.findByID({
@@ -35,24 +82,24 @@ export const auctionWrite: Endpoint = {
   handler: async (req) => {
     if (!req.user) return Response.json({ error: 'Entre na sua conta.' }, { status: 401 })
     if (
-      req.headers.get('sec-fetch-site') === 'cross-site' ||
+      !isAllowedOrigin(req.headers) ||
       !req.headers.get('content-type')?.startsWith('application/json')
     ) {
       return Response.json({ error: 'Solicitação inválida.' }, { status: 403 })
     }
-    const rate = writes.check(`auction:${req.user.id}`, 30, 60_000)
-    if (!rate.allowed) {
-      return Response.json(
-        { error: 'Muitas solicitações. Aguarde um instante.' },
-        {
-          status: 429,
-          headers: { 'Retry-After': String(rate.retryAfterSeconds) },
-        },
-      )
-    }
     try {
       const data = await req.json?.()
       if (data?.action === 'approval') {
+        const rate = writes.check(`auction:approval:${req.user.id}`, 10, 60_000)
+        if (!rate.allowed) {
+          return Response.json(
+            { error: 'Muitas solicitações. Aguarde um instante.' },
+            {
+              status: 429,
+              headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+            },
+          )
+        }
         const phone = typeof data.phone === 'string' && normalizeBuyerPhone(data.phone)
         if (!phone) throw new APIError(phoneError, 400)
         await requestApproval(req.payload, req.user.id, phone)
@@ -66,6 +113,16 @@ export const auctionWrite: Endpoint = {
         typeof data.nonce === 'string' &&
         /^[a-f0-9-]{36}$/i.test(data.nonce)
       ) {
+        const rate = writes.check(`auction:bid:${req.user.id}`, 30, 60_000)
+        if (!rate.allowed) {
+          return Response.json(
+            { error: 'Muitas solicitações. Aguarde um instante.' },
+            {
+              status: 429,
+              headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+            },
+          )
+        }
         await placeBid(req.payload, data.auction, req.user.id, data.amount, data.nonce)
       } else {
         throw new APIError('Confira os dados enviados.', 400)
@@ -81,5 +138,17 @@ export const auctionWrite: Endpoint = {
         return Response.json({ error: 'Solicitação inválida.' }, { status: 400 })
       throw error
     }
+  },
+}
+
+export const settleDueAuctionsEndpoint: Endpoint = {
+  path: '/auctions/settle-due',
+  method: 'post',
+  handler: async (req) => {
+    if (!req.user || !checkRole(['admin'], req.user)) {
+      return Response.json({ error: 'Acesso negado.' }, { status: 403 })
+    }
+    const result = await settleDueAuctions(req.payload)
+    return Response.json(result, { headers: privateHeaders })
   },
 }

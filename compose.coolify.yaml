@@ -13,7 +13,7 @@ services:
       SITE_NAME: Fazenda Lermen
       COMPANY_NAME: Fazenda Lermen
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-    expose: ["3000"]
+    expose: [ "3000" ]
     depends_on:
       postgres:
         condition: service_healthy
@@ -22,10 +22,14 @@ services:
     restart: unless-stopped
   auction-worker:
     <<: *app
-    command: ["pnpm", "exec", "tsx", "scripts/close-auctions.ts"]
+    command: [ "pnpm", "exec", "tsx", "scripts/close-auctions.ts" ]
     expose: []
     healthcheck:
-      disable: true
+      test: [ "CMD", "node", "/app/scripts/auction-worker-health.cjs" ]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     depends_on:
       app:
         condition: service_healthy
@@ -38,7 +42,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fazendalermen -d fazendalermen"]
+      test: [ "CMD-SHELL", "pg_isready -U fazendalermen -d fazendalermen" ]
       interval: 5s
       timeout: 3s
       retries: 15

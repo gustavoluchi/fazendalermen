@@ -3,24 +3,35 @@ export function auctionVerificationCallback(approvalPath: string) {
   const path = new URL(approvalPath, 'https://localhost')
   const lot = path.searchParams.get('lote')
   return lot && /^[\p{L}\p{N}_-]{1,200}$/u.test(lot)
-    ? `/confirmar-email?lote=${encodeURIComponent(lot)}`
-    : '/confirmar-email'
+    ? `/confirmar-email?origem=leilao&lote=${encodeURIComponent(lot)}`
+    : '/confirmar-email?origem=leilao'
+}
+
+function parseCallbackParams(baseURL: string, verificationURL?: string) {
+  if (!verificationURL) return { isAuction: false, lot: null }
+  try {
+    const callback = new URL(verificationURL, baseURL).searchParams.get('callbackURL')
+    if (!callback || !/^\/confirmar-email\?/.test(callback)) return { isAuction: false, lot: null }
+    const parsed = new URL(callback, baseURL)
+    const lot = parsed.searchParams.get('lote')
+    const validLot = lot && /^[\p{L}\p{N}_-]{1,200}$/u.test(lot) ? lot : null
+    const isAuction = parsed.searchParams.get('origem') === 'leilao' || Boolean(validLot)
+    return { isAuction, lot: validLot }
+  } catch {
+    return { isAuction: false, lot: null }
+  }
 }
 
 export function verificationEmail(baseURL: string, token: string, verificationURL?: string) {
   const link = new URL('/api/auth/verify-email', baseURL)
   link.searchParams.set('token', token)
-  const callback = verificationURL && new URL(verificationURL).searchParams.get('callbackURL')
-  const lot =
-    callback && /^\/confirmar-email\?/.test(callback)
-      ? new URL(callback, baseURL).searchParams.get('lote')
-      : null
-  link.searchParams.set(
-    'callbackURL',
-    lot && /^[\p{L}\p{N}_-]{1,200}$/u.test(lot)
-      ? `/confirmar-email?lote=${encodeURIComponent(lot)}`
-      : '/confirmar-email',
-  )
+  const { isAuction, lot } = parseCallbackParams(baseURL, verificationURL)
+  const callbackURL = lot
+    ? `/confirmar-email?origem=leilao&lote=${encodeURIComponent(lot)}`
+    : isAuction
+      ? '/confirmar-email?origem=leilao'
+      : '/confirmar-email'
+  link.searchParams.set('callbackURL', callbackURL)
   const href = link.href.replaceAll('&', '&amp;')
   const subject = 'Confirme seu e-mail — Fazenda Lermen'
   const intro =

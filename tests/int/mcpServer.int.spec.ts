@@ -201,7 +201,7 @@ describe('Admin MCP server tools', () => {
     }
   })
 
-  it('lists all 28 admin tools with read/write/destructive annotations via tools/list', async () => {
+  it('lists all 32 admin tools with read/write/destructive annotations via tools/list', async () => {
     const token = await mintAccessToken({ scope: 'mcp:read' })
     const { status, body } = await rpcCall(token, 'tools/list')
     expect(status).toBe(200)
@@ -221,6 +221,8 @@ describe('Admin MCP server tools', () => {
       'get_order',
       'get_product',
       'get_store_summary',
+      'list_auction_approvals',
+      'list_auctions',
       'list_categories',
       'list_form_submissions',
       'list_herd_groups',
@@ -228,6 +230,8 @@ describe('Admin MCP server tools', () => {
       'list_orders',
       'list_products',
       'list_variant_types',
+      'review_auction_approval',
+      'settle_due_auctions',
       'update_category',
       'update_herd_group',
       'update_media',
@@ -252,6 +256,8 @@ describe('Admin MCP server tools', () => {
       'get_order',
       'list_form_submissions',
       'get_store_summary',
+      'list_auctions',
+      'list_auction_approvals',
     ]) {
       expect(byName.get(readTool)?.annotations?.readOnlyHint).toBe(true)
       expect(byName.get(readTool)?.annotations?.destructiveHint).toBe(false)
@@ -430,9 +436,9 @@ describe('Admin MCP server tools', () => {
       items: [{ mediaId: media2.id }],
     })
     expect(removed.isError).toBe(false)
-    expect((removed.parsed.gallery as Array<{ image: { id: number } }>).map((g) => g.image.id)).toStrictEqual([
-      media1.id,
-    ])
+    expect(
+      (removed.parsed.gallery as Array<{ image: { id: number } }>).map((g) => g.image.id),
+    ).toStrictEqual([media1.id])
 
     // Verify get_product includes descriptionText, gallery, and meta image
     const fetchedProduct = await callTool(token, 'get_product', { id: productId })
