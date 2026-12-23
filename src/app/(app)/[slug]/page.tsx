@@ -79,7 +79,13 @@ export default async function Page({ params }: Args) {
     })
 
   return (
-    <article className="pt-16 pb-24">
+    <article
+      className={
+        isFarm
+          ? 'flow-root pb-24 [&_.my-16]:my-12 [&_.prose_h3:not(:first-child)]:mt-7'
+          : 'pt-16 pb-24'
+      }
+    >
       <RenderHero {...hero} type={isFarm ? 'lowImpact' : hero.type} />
       {slug === 'contato' && <FarmContact />}
       <RenderBlocks blocks={blocks} />

@@ -4,10 +4,19 @@ import { useRouter } from 'next/navigation'
 import { type FormEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { trackAuctionApprovalRequested } from '@/lib/analytics'
+import { useAuth } from '@/providers/Auth'
 
-export function AuctionApprovalForm({ lotSlug }: { lotSlug?: string } = {}) {
+export function AuctionApprovalForm({
+  lotSlug,
+  initialPhone = '',
+}: {
+  lotSlug?: string
+  initialPhone?: string
+} = {}) {
   const phoneId = useId()
   const router = useRouter()
+  const { user, setUser } = useAuth()
+  const [phone, setPhone] = useState(initialPhone)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -15,7 +24,6 @@ export function AuctionApprovalForm({ lotSlug }: { lotSlug?: string } = {}) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const phone = new FormData(event.currentTarget).get('phone')
     setBusy(true)
     setError('')
     try {
@@ -28,6 +36,10 @@ export function AuctionApprovalForm({ lotSlug }: { lotSlug?: string } = {}) {
         const data = await response.json()
         setError(data.error ?? 'Não foi possível enviar a solicitação.')
       } else {
+        const data = (await response.json()) as { ok?: boolean; phone?: string }
+        if (user && data.phone && user.phone !== data.phone) {
+          setUser({ ...user, phone: data.phone })
+        }
         trackAuctionApprovalRequested({ lotSlug })
         setSubmitted(true)
         router.refresh()
@@ -52,6 +64,8 @@ export function AuctionApprovalForm({ lotSlug }: { lotSlug?: string } = {}) {
         type="tel"
         autoComplete="tel"
         placeholder="(51) 99999-1234"
+        value={phone}
+        onChange={(event) => setPhone(event.target.value)}
         required
         maxLength={25}
       />

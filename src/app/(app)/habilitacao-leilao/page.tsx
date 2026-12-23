@@ -65,7 +65,10 @@ export default async function ApprovalPage({
           )}
         </div>
       ) : (
-        <AuctionApprovalForm lotSlug={back === '/loja' ? undefined : lote} />
+        <AuctionApprovalForm
+          lotSlug={back === '/loja' ? undefined : lote}
+          initialPhone={user.phone ?? ''}
+        />
       )}
       <Link className="inline-block underline" href={back}>
         {back === '/loja' ? 'Ver a loja' : 'Voltar ao leilão'}

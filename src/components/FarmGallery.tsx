@@ -11,15 +11,18 @@ export async function FarmGallery() {
   const { docs } = await payload.find({
     collection: 'media',
     where: { filename: { in: filenames } },
-    sort: 'filename',
     limit: filenames.length,
     depth: 0,
     select: { filename: true, url: true, alt: true },
     overrideAccess: false,
   })
 
-  const photos = docs.flatMap(({ id, filename, url, alt }) => {
-    if (!url || !filename) return []
+  // Follow the curated order in farmPhotos.json, even when some uploads are missing.
+  const byFilename = new Map(docs.map((doc) => [doc.filename, doc]))
+  const photos = filenames.flatMap((filename) => {
+    const photo = byFilename.get(filename)
+    if (!photo?.url) return []
+    const { id, url, alt } = photo
 
     // The original import used numbered placeholders. Keep edited descriptions from Payload.
     const description = alt?.trim()

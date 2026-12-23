@@ -2674,7 +2674,9 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
                     email: doc.buyer.email,
                   }
                 : { id: doc.buyer },
-            phone: doc.phone,
+            phone:
+              (typeof doc.buyer === 'object' && doc.buyer !== null ? doc.buyer.phone : doc.phone) ??
+              null,
             status: doc.status,
             createdAt: doc.createdAt,
             updatedAt: doc.updatedAt,
@@ -2718,7 +2720,10 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         return jsonToolResult({
           id: updated.id,
           label: updated.label ?? null,
-          phone: updated.phone,
+          phone:
+            (typeof updated.buyer === 'object' && updated.buyer !== null
+              ? updated.buyer.phone
+              : updated.phone) ?? null,
           status: updated.status,
           updatedAt: updated.updatedAt,
         })

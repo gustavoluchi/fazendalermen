@@ -300,7 +300,7 @@ test('logs in as an existing approved buyer and places a bid', async ({ page }) 
   await payload.update({
     collection: 'users',
     id: existingUser.id,
-    data: { emailVerified: true },
+    data: { emailVerified: true, phone: '(51) 99999-4321' },
     overrideAccess: true,
   })
 
@@ -308,7 +308,6 @@ test('logs in as an existing approved buyer and places a bid', async ({ page }) 
     collection: 'auction-approvals',
     data: {
       buyer: existingUser.id,
-      phone: '(51) 99999-4321',
       status: 'approved',
     },
     overrideAccess: true,
@@ -442,4 +441,109 @@ test('hides read-only outcome fields on admin create and receives live SSE updat
   expect(statusResponses.every((status) => status === 200)).toBe(true)
   expect(statusResponses.length).toBeLessThanOrEqual(2)
   await expect(page.getByText('Não foi possível atualizar o leilão')).toHaveCount(0)
+})
+
+test('integrates optional WhatsApp phone across signup, account, and auction approval', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000)
+  const payload = await getPayload({ config })
+  const password = 'Lote-Teste-2026'
+
+  // 1) User signs up WITH optional phone -> pre-filled on /habilitacao-leilao
+  const emailWithPhone = `phone-signup-${crypto.randomUUID()}@example.com`
+  await page.goto('/criar-conta')
+  await page.getByLabel('Nome', { exact: true }).fill('Comprador Com Telefone')
+  await page.getByLabel('Endereço de e-mail').fill(emailWithPhone)
+  await page.getByLabel('WhatsApp com DDD (opcional)').fill('51998887766')
+  await page.getByLabel('Nova senha', { exact: true }).fill(password)
+  await page.getByLabel('Confirmar senha').fill(password)
+  await page.getByRole('button', { name: 'Criar conta', exact: true }).click()
+  await page.waitForURL(/\/minha-conta/)
+  await expect(page.getByLabel('WhatsApp com DDD (opcional)')).toHaveValue('(51) 99888-7766')
+
+  const userWithPhone = (
+    await payload.find({
+      collection: 'users',
+      where: { email: { equals: emailWithPhone } },
+      limit: 1,
+      overrideAccess: true,
+    })
+  ).docs[0]
+  await payload.update({
+    collection: 'users',
+    id: userWithPhone.id,
+    data: { emailVerified: true },
+    overrideAccess: true,
+  })
+
+  await page.goto('/habilitacao-leilao')
+  await expect(page.getByLabel('Número de WhatsApp com DDD')).toHaveValue('(51) 99888-7766')
+  await page.getByRole('button', { name: 'Enviar solicitação' }).click()
+  await expect(page.getByText('Sua solicitação está em análise.')).toBeVisible()
+
+  const approvalWithPhone = (
+    await payload.find({
+      collection: 'auction-approvals',
+      where: { buyer: { equals: userWithPhone.id } },
+      limit: 1,
+      depth: 1,
+      overrideAccess: true,
+    })
+  ).docs[0]
+  expect(approvalWithPhone.phone).toBe('(51) 99888-7766')
+
+  // Verify admin approval view displays virtual phone live from users.phone
+  await seedTestUser()
+  const adminPage = await browser.newPage()
+  try {
+    await login({ page: adminPage, user: testUser })
+    await adminPage.goto(`/admin/collections/auction-approvals/${approvalWithPhone.id}`)
+    await expect(adminPage.locator('#field-phone')).toHaveValue('(51) 99888-7766')
+  } finally {
+    await adminPage.close()
+    await cleanupTestUser()
+  }
+
+  // 2) User signs up WITHOUT phone -> submits on /habilitacao-leilao -> synced to /minha-conta
+  const emailWithoutPhone = `no-phone-signup-${crypto.randomUUID()}@example.com`
+  const secondContext = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  const secondPage = await secondContext.newPage()
+  try {
+    await secondPage.goto('/criar-conta')
+    await secondPage.getByLabel('Nome', { exact: true }).fill('Comprador Sem Telefone')
+    await secondPage.getByLabel('Endereço de e-mail').fill(emailWithoutPhone)
+    await secondPage.getByLabel('Nova senha', { exact: true }).fill(password)
+    await secondPage.getByLabel('Confirmar senha').fill(password)
+    await secondPage.getByRole('button', { name: 'Criar conta', exact: true }).click()
+    await secondPage.waitForURL(/\/minha-conta/)
+    await expect(secondPage.getByLabel('WhatsApp com DDD (opcional)')).toHaveValue('')
+
+    const userWithoutPhone = (
+      await payload.find({
+        collection: 'users',
+        where: { email: { equals: emailWithoutPhone } },
+        limit: 1,
+        overrideAccess: true,
+      })
+    ).docs[0]
+    await payload.update({
+      collection: 'users',
+      id: userWithoutPhone.id,
+      data: { emailVerified: true },
+      overrideAccess: true,
+    })
+
+    await secondPage.goto('/habilitacao-leilao')
+    await expect(secondPage.getByLabel('Número de WhatsApp com DDD')).toHaveValue('')
+    await secondPage.getByLabel('Número de WhatsApp com DDD').fill('(51) 99777-6655')
+    await secondPage.getByRole('button', { name: 'Enviar solicitação' }).click()
+    await expect(secondPage.getByText('Sua solicitação está em análise.')).toBeVisible()
+
+    await secondPage.goto('/minha-conta')
+    await expect(secondPage.getByLabel('WhatsApp com DDD (opcional)')).toHaveValue('(51) 99777-6655')
+  } finally {
+    await secondContext.close()
+  }
 })

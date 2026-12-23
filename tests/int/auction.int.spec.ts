@@ -437,4 +437,124 @@ describe('Online auctions integration', () => {
     const body = (await adminRes.json()) as { settledCount: number }
     expect(typeof body.settledCount).toBe('number')
   })
+
+  it('normalizes user phone on Users.beforeChange and enforces registered phone for auctions', async () => {
+    const user = await createTestUser('phone-sync')
+    expect(user.phone ?? null).toBeNull()
+
+    // Cannot request approval without a phone argument or registered user phone
+    await expect(requestApproval(payload, user.id)).rejects.toThrow('celular')
+
+    // Invalid phone rejected on Users collection update
+    await expect(
+      payload.update({
+        collection: 'users',
+        id: user.id,
+        data: { phone: '12345' },
+        overrideAccess: true,
+      }),
+    ).rejects.toThrow()
+
+    // Valid phone normalized and blank clears phone when no active approval exists
+    const updated = await payload.update({
+      collection: 'users',
+      id: user.id,
+      data: { phone: '+55 51 98765-4321' },
+      overrideAccess: true,
+    })
+    expect(updated.phone).toBe('(51) 98765-4321')
+
+    const cleared = await payload.update({
+      collection: 'users',
+      id: user.id,
+      data: { phone: '   ' },
+      overrideAccess: true,
+    })
+    expect(cleared.phone ?? null).toBeNull()
+
+    // Requesting approval syncs normalized phone to users.phone and resolves virtual phone
+    const saved = await requestApproval(payload, user.id, '51998887766')
+    expect(saved).toBe('(51) 99888-7766')
+    const afterApproval = await payload.findByID({
+      collection: 'users',
+      id: user.id,
+      overrideAccess: true,
+    })
+    expect(afterApproval.phone).toBe('(51) 99888-7766')
+
+    const approval = (
+      await payload.find({
+        collection: 'auction-approvals',
+        where: { buyer: { equals: user.id } },
+        limit: 1,
+        depth: 1,
+        overrideAccess: true,
+      })
+    ).docs[0]
+    expect(approval.phone).toBe('(51) 99888-7766')
+
+    // Clearing phone blocked while approval is pending/approved
+    await expect(
+      payload.update({
+        collection: 'users',
+        id: user.id,
+        data: { phone: '' },
+        overrideAccess: true,
+      }),
+    ).rejects.toThrow('Mantenha um WhatsApp')
+
+    // Updating to another valid phone is allowed
+    const replaced = await payload.update({
+      collection: 'users',
+      id: user.id,
+      data: { phone: '51991112233' },
+      overrideAccess: true,
+    })
+    expect(replaced.phone).toBe('(51) 99111-2233')
+
+    // Second user with pre-registered phone can request approval with NO phone argument
+    const preRegistered = await createTestUser('phone-pre')
+    await payload.update({
+      collection: 'users',
+      id: preRegistered.id,
+      data: { phone: '51992223344' },
+      overrideAccess: true,
+    })
+    const reused = await requestApproval(payload, preRegistered.id)
+    expect(reused).toBe('(51) 99222-3344')
+
+    // Approve and verify placeBid rejects if users.phone is removed in DB
+    const product = await createTestProduct('phone-guard')
+    const auction = await payload.create({
+      collection: 'auctions',
+      data: {
+        product: product.id,
+        status: 'scheduled',
+        startsAt: new Date(Date.now() - 10_000).toISOString(),
+        endsAt: new Date(Date.now() + 300_000).toISOString(),
+        openingBid: 100_000,
+        increment: 5_000,
+      },
+      overrideAccess: true,
+    })
+    auctionIds.push(auction.id)
+    const preApproval = (
+      await payload.find({
+        collection: 'auction-approvals',
+        where: { buyer: { equals: preRegistered.id } },
+        limit: 1,
+        overrideAccess: true,
+      })
+    ).docs[0]
+    await payload.update({
+      collection: 'auction-approvals',
+      id: preApproval.id,
+      data: { status: 'approved' },
+      overrideAccess: true,
+    })
+    await execSQL(sql`UPDATE users SET phone = NULL WHERE id = ${preRegistered.id}`)
+    await expect(
+      placeBid(payload, auction.id, preRegistered.id, 100_000, crypto.randomUUID()),
+    ).rejects.toThrow('WhatsApp cadastrado')
+  })
 })

@@ -17,9 +17,6 @@ export function farmHistory(): ContentBlock {
           paragraph(
             'Para concretizar a compra, o casal vendeu o apartamento na capital e financiou parte do valor pela Caixa Econômica Estadual, com o incentivo do gerente Zely Trindade. O negócio foi fechado em 26 de outubro de 1970. Arno e Gilda saíram do Hotel Jacu e se instalaram na antiga casa da fazenda. Renato e o irmão se juntaram a eles ao fim do ano letivo.',
           ),
-          paragraph(
-            'Com a compra da primeira propriedade, Arno transferiu a Álvaro Lewis o arrendamento da Fazenda do Cedro.',
-          ),
           heading('h3', 'Fazenda Lermen II — Pantano Grande'),
           paragraph(
             'Em abril de 1986, a convite do pai, Renato voltou a Cachoeira do Sul para administrar a fazenda. Na mesma época, Arno buscava uma segunda propriedade para ampliar a criação de gado. A abertura de capital da Recrusul permitiu que ele vendesse sua participação na empresa e investisse os recursos na expansão da fazenda.',

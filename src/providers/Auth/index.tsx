@@ -16,6 +16,7 @@ type ForgotPassword = (args: { email: string }) => Promise<void>
 type Create = (args: {
   email: string
   name: string
+  phone?: string
   password: string
   passwordConfirm: string
   callbackURL?: string
@@ -73,13 +74,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: args.name.trim(),
         password: args.password,
         callbackURL: args.callbackURL,
+        ...(args.phone ? { phone: args.phone } : {}),
       })
 
       if (error) {
         throw new Error(
           error.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL'
             ? 'Este e-mail já está cadastrado.'
-            : 'Ocorreu um erro ao criar sua conta.',
+            : error.message || 'Ocorreu um erro ao criar sua conta.',
         )
       }
 

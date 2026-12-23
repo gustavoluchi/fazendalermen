@@ -235,6 +235,7 @@ export interface User {
   email: string;
   emailVerified?: boolean | null;
   name?: string | null;
+  phone?: string | null;
   image?: string | null;
   roles?: ('admin' | 'customer')[] | null;
   orders?: {
@@ -1161,7 +1162,7 @@ export interface AuctionApproval {
   id: number;
   label?: string | null;
   buyer: number | User;
-  phone: string;
+  phone?: string | null;
   status: 'pending' | 'approved' | 'declined' | 'revoked';
   updatedAt: string;
   createdAt: string;
@@ -1823,6 +1824,7 @@ export interface UsersSelect<T extends boolean = true> {
   email?: T;
   emailVerified?: T;
   name?: T;
+  phone?: T;
   image?: T;
   roles?: T;
   orders?: T;

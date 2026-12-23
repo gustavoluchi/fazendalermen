@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth/client'
+import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import type { User } from '@/payload-types'
 import { useAuth } from '@/providers/Auth'
 import { EmailVerification } from './EmailVerification'
@@ -19,6 +20,7 @@ type FormData = {
   currentPassword: string
   email: string
   name: User['name']
+  phone: string
   password: string
   passwordConfirm: string
 }
@@ -84,16 +86,22 @@ export const AccountForm: React.FC = () => {
           currentPassword: '',
           name: user.name,
           email: user.email,
+          phone: user.phone ?? '',
           password: '',
           passwordConfirm: '',
         })
         return
       }
 
+      const phone = data.phone.trim()
+        ? (normalizeBuyerPhone(data.phone) ?? data.phone.trim())
+        : null
+
       const response = await fetch(`/api/users/${user.id}`, {
         body: JSON.stringify({
           name: data.name,
           email: data.email,
+          phone,
         }),
         credentials: 'include',
         headers: {
@@ -110,6 +118,7 @@ export const AccountForm: React.FC = () => {
           currentPassword: '',
           name: json.doc.name,
           email: json.doc.email,
+          phone: json.doc.phone ?? '',
           password: '',
           passwordConfirm: '',
         })
@@ -172,6 +181,7 @@ export const AccountForm: React.FC = () => {
         currentPassword: '',
         name: user.name,
         email: user.email,
+        phone: user.phone ?? '',
         password: '',
         passwordConfirm: '',
       })
@@ -225,6 +235,24 @@ export const AccountForm: React.FC = () => {
                   type="text"
                 />
                 {errors.name ? <FormError message={errors.name.message} /> : null}
+              </FormItem>
+
+              <FormItem>
+                <Label htmlFor={`${fieldId}-phone`} className="mb-2">
+                  WhatsApp com DDD (opcional)
+                </Label>
+                <Input
+                  id={`${fieldId}-phone`}
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="(51) 99999-1234"
+                  maxLength={25}
+                  {...register('phone', {
+                    validate: (value) =>
+                      !value?.trim() || Boolean(normalizeBuyerPhone(value)) || phoneError,
+                  })}
+                />
+                {errors.phone ? <FormError message={errors.phone.message} /> : null}
               </FormItem>
             </div>
           </Fragment>

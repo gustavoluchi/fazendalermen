@@ -14,11 +14,13 @@ import { Input } from '@/components/ui/input'
 import { auctionVerificationCallback } from '@/lib/auth/verificationEmail'
 import { Label } from '@/components/ui/label'
 import { trackSignUp } from '@/lib/analytics'
+import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import { useAuth } from '@/providers/Auth'
 
 type FormData = {
   name: string
   email: string
+  phone?: string
   password: string
   passwordConfirm: string
 }
@@ -52,7 +54,10 @@ export const CreateAccountForm: React.FC = () => {
 
       setLoading(true)
       try {
-        await create({ ...data, callbackURL: auctionVerificationCallback(redirect) })
+        const phone = data.phone?.trim()
+          ? (normalizeBuyerPhone(data.phone) ?? data.phone.trim())
+          : undefined
+        await create({ ...data, phone, callbackURL: auctionVerificationCallback(redirect) })
         trackSignUp('email')
         router.push(redirect)
       } catch (err) {
@@ -106,6 +111,24 @@ export const CreateAccountForm: React.FC = () => {
             type="email"
           />
           {errors.email ? <FormError message={errors.email.message} /> : null}
+        </FormItem>
+
+        <FormItem>
+          <Label htmlFor={`${fieldId}-phone`} className="mb-2">
+            WhatsApp com DDD (opcional)
+          </Label>
+          <Input
+            id={`${fieldId}-phone`}
+            type="tel"
+            autoComplete="tel"
+            placeholder="(51) 99999-1234"
+            maxLength={25}
+            {...register('phone', {
+              validate: (value) =>
+                !value?.trim() || Boolean(normalizeBuyerPhone(value)) || phoneError,
+            })}
+          />
+          {errors.phone ? <FormError message={errors.phone.message} /> : null}
         </FormItem>
 
         <FormItem>

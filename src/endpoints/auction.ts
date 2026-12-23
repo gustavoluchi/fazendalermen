@@ -8,7 +8,6 @@ import {
   requestApproval,
   settleDueAuctions,
 } from '@/lib/auctions/service'
-import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import { parseGAClientId } from '@/lib/ga4MeasurementProtocol'
 import { createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
 import { getServerSideURL } from '@/utilities/getURL'
@@ -101,9 +100,12 @@ export const auctionWrite: Endpoint = {
             },
           )
         }
-        const phone = typeof data.phone === 'string' && normalizeBuyerPhone(data.phone)
-        if (!phone) throw new APIError(phoneError, 400)
-        await requestApproval(req.payload, req.user.id, phone)
+        const rawPhone =
+          typeof data.phone === 'string' && data.phone.trim()
+            ? data.phone
+            : (req.user.phone ?? '')
+        const savedPhone = await requestApproval(req.payload, req.user.id, rawPhone)
+        return Response.json({ ok: true, phone: savedPhone }, { headers: privateHeaders })
       } else if (
         data?.action === 'bid' &&
         Number.isSafeInteger(data.auction) &&

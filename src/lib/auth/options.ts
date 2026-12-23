@@ -7,6 +7,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { jwt } from 'better-auth/plugins'
 import type { BasePayload } from 'payload'
 import { verificationEmail } from './verificationEmail'
+import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import { createRateLimiter, getClientIpFromHeaders, parsePositiveInt } from '@/lib/rateLimit'
 
 const authRateLimiter = createRateLimiter()
@@ -139,6 +140,11 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
     trustedOrigins: [baseURL],
     user: {
       additionalFields: {
+        phone: {
+          type: 'string',
+          required: false,
+          input: true,
+        },
         roles: {
           type: 'string[]',
           defaultValue: ['customer'],
@@ -199,7 +205,13 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
           before: async (user) => {
             const name = user.name?.trim()
             if (!name) throw new APIError('BAD_REQUEST', { message: 'O nome é obrigatório.' })
-            return { data: { ...user, name } }
+            const rawPhone = typeof user.phone === 'string' ? user.phone.trim() : ''
+            if (rawPhone) {
+              const normalized = normalizeBuyerPhone(rawPhone)
+              if (!normalized) throw new APIError('BAD_REQUEST', { message: phoneError })
+              return { data: { ...user, name, phone: normalized } }
+            }
+            return { data: { ...user, name, phone: undefined } }
           },
         },
       },

@@ -245,7 +245,13 @@ export const AuctionApprovals: CollectionConfig = {
       required: true,
       admin: { readOnly: true },
     },
-    { name: 'phone', label: 'WhatsApp', type: 'text', required: true, admin: { readOnly: true } },
+    {
+      name: 'phone',
+      label: 'WhatsApp',
+      type: 'text',
+      virtual: 'buyer.phone',
+      admin: { readOnly: true },
+    },
     {
       name: 'status',
       label: 'Situação',
@@ -268,7 +274,6 @@ export const AuctionApprovals: CollectionConfig = {
             ...data,
             label: originalDoc.label ?? data.label,
             buyer: originalDoc.buyer,
-            phone: originalDoc.phone,
           }
         }
         const buyerId = relatedID(data.buyer)
@@ -283,7 +288,7 @@ export const AuctionApprovals: CollectionConfig = {
         return {
           ...data,
           buyer: buyerId,
-          label: `${displayName} — ${data.phone}`,
+          label: buyer?.phone ? `${displayName} — ${buyer.phone}` : displayName,
         }
       },
     ],
@@ -317,7 +322,7 @@ export const AuctionApprovals: CollectionConfig = {
                 'Um comprador solicitou habilitação para dar lances nos leilões online.',
                 `Comprador: ${buyer.name?.trim() || buyer.email}`,
                 `E-mail: ${buyer.email}`,
-                `WhatsApp: ${doc.phone}`,
+                `WhatsApp: ${buyer.phone ?? 'não informado'}`,
                 `Revisar no painel: ${adminURL}`,
               ].join('\n'),
             })

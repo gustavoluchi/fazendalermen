@@ -5,6 +5,7 @@ import { adminOnly } from '@/access/adminOnly'
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
 import { adminOrSelf } from '@/access/adminOrSelf'
 import { checkRole } from '@/access/utilities'
+import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -18,7 +19,7 @@ export const Users: CollectionConfig = {
   },
   admin: {
     group: 'Usuários',
-    defaultColumns: ['name', 'email', 'roles'],
+    defaultColumns: ['name', 'email', 'phone', 'roles'],
     useAsTitle: 'name',
   },
   labels: {
@@ -56,9 +57,39 @@ export const Users: CollectionConfig = {
       },
     ],
     beforeChange: [
-      ({ data, originalDoc }) => {
+      async ({ data, originalDoc, req }) => {
         if (originalDoc && data.email && data.email !== originalDoc.email)
           data.emailVerified = false
+        if ('phone' in data) {
+          if (data.phone == null || (typeof data.phone === 'string' && data.phone.trim() === '')) {
+            data.phone = null
+          } else if (typeof data.phone === 'string') {
+            const normalized = normalizeBuyerPhone(data.phone)
+            if (!normalized) throw new APIError(phoneError, 400)
+            data.phone = normalized
+          }
+          if (originalDoc?.phone && data.phone === null) {
+            const activeApproval = await req.payload.find({
+              collection: 'auction-approvals',
+              where: {
+                and: [
+                  { buyer: { equals: originalDoc.id } },
+                  { status: { in: ['pending', 'approved'] } },
+                ],
+              },
+              limit: 1,
+              depth: 0,
+              select: {},
+              req,
+            })
+            if (activeApproval.docs.length) {
+              throw new APIError(
+                'Mantenha um WhatsApp cadastrado enquanto sua habilitação para leilões estiver ativa.',
+                409,
+              )
+            }
+          }
+        }
         return data
       },
     ],
@@ -83,6 +114,15 @@ export const Users: CollectionConfig = {
       name: 'name',
       type: 'text',
       label: 'Nome',
+    },
+    {
+      name: 'phone',
+      type: 'text',
+      label: 'WhatsApp',
+      validate: (value: string | null | undefined) => {
+        if (value == null || value.trim() === '') return true
+        return normalizeBuyerPhone(value) ? true : phoneError
+      },
     },
     {
       name: 'image',

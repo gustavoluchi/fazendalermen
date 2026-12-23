@@ -1,6 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Payload } from 'payload'
 
+import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import { sendServerAuctionWon } from '@/lib/ga4MeasurementProtocol'
 import { sendOrderCreatedEmails } from '@/lib/orderNotifications'
 import { parsePositiveInt } from '@/lib/rateLimit'
@@ -223,9 +224,13 @@ export async function placeBid(
     }
     const { rows: eligible } = await db.execute(sql`SELECT a.id FROM auction_approvals a
       JOIN users u ON u.id = a.buyer_id WHERE a.buyer_id = ${buyer}
-      AND a.status = 'approved' AND u.email_verified = true FOR UPDATE OF a, u`)
+      AND a.status = 'approved' AND u.email_verified = true
+      AND u.phone IS NOT NULL AND btrim(u.phone) <> '' FOR UPDATE OF a, u`)
     if (!eligible.length)
-      throw new APIError('Sua conta precisa estar habilitada para dar lances.', 403)
+      throw new APIError(
+        'Sua conta precisa estar habilitada e com WhatsApp cadastrado para dar lances.',
+        403,
+      )
     const auction = await payload.findByID({ collection: 'auctions', id: auctionID, depth: 0, req })
     const { rows } = await db.execute(sql`SELECT clock_timestamp() AS now`)
     const now = databaseTime(rows[0].now).getTime()
@@ -315,15 +320,6 @@ export async function settleAuction(
       depth: 0,
       req,
     })
-    const approval = (
-      await payload.find({
-        collection: 'auction-approvals',
-        where: { buyer: { equals: buyer.id } },
-        limit: 1,
-        depth: 0,
-        req,
-      })
-    ).docs[0]
     const ttlHours = parsePositiveInt(process.env.RESERVATION_TTL_HOURS, 48)
     const order = await payload.create({
       collection: 'orders',
@@ -333,7 +329,7 @@ export async function settleAuction(
         customer: buyer.id,
         customerEmail: buyer.email,
         buyerName: buyer.name,
-        buyerPhone: approval?.phone,
+        buyerPhone: buyer.phone ?? undefined,
         items: [{ product, quantity: 1 }],
         amount: bid.amount,
         currency: 'BRL',
@@ -416,13 +412,25 @@ export async function settleDueAuctions(
   return { settledCount: settledIds.length, settledIds, failedIds }
 }
 
-export async function requestApproval(payload: Payload, buyer: number, phone: string) {
-  await auctionTransaction(payload, async (req) => {
+export async function requestApproval(
+  payload: Payload,
+  buyer: number,
+  phone?: string | null,
+): Promise<string> {
+  const rawPhone = typeof phone === 'string' ? phone.trim() : ''
+  const providedNormalized = rawPhone ? normalizeBuyerPhone(rawPhone) : null
+  if (rawPhone && !providedNormalized) throw new APIError(phoneError, 400)
+
+  return auctionTransaction(payload, async (req) => {
     const db = await transactionSession(payload, req.transactionID)
     const { rows } = await db.execute(
-      sql`SELECT id FROM users WHERE id = ${buyer} AND email_verified FOR UPDATE`,
+      sql`SELECT id, phone FROM users WHERE id = ${buyer} AND email_verified FOR UPDATE`,
     )
     if (!rows.length) throw new APIError('Confirme seu e-mail antes de solicitar habilitação.', 403)
+    const existingPhone = normalizeBuyerPhone(String(rows[0].phone ?? ''))
+    const effectivePhone = providedNormalized ?? existingPhone
+    if (!effectivePhone) throw new APIError(phoneError, 400)
+
     const existing = (
       await payload.find({
         collection: 'auction-approvals',
@@ -433,7 +441,7 @@ export async function requestApproval(payload: Payload, buyer: number, phone: st
       })
     ).docs[0]
     if (existing) {
-      if (existing.status === 'pending') return
+      if (existing.status === 'pending') return effectivePhone
       if (existing.status === 'approved') {
         throw new APIError('Sua conta já está habilitada para dar lances.', 409)
       }
@@ -442,10 +450,16 @@ export async function requestApproval(payload: Payload, buyer: number, phone: st
       }
       throw new APIError('Sua habilitação foi revogada. Fale com a Fazenda pelo WhatsApp.', 409)
     }
+    if (rows[0].phone !== effectivePhone) {
+      await db.execute(
+        sql`UPDATE users SET phone = ${effectivePhone}, updated_at = clock_timestamp() WHERE id = ${buyer}`,
+      )
+    }
     await payload.create({
       collection: 'auction-approvals',
       req,
-      data: { buyer, phone, status: 'pending' },
+      data: { buyer, status: 'pending' },
     })
+    return effectivePhone
   })
 }
