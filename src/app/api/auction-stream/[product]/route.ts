@@ -3,7 +3,7 @@ import { getPayload } from 'payload'
 
 import { getAuctionEventHub } from '@/lib/auctions/realtime'
 import { latestAuction } from '@/lib/auctions/service'
-import { createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
+import { checkSharedRateLimit, createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -33,8 +33,16 @@ export async function GET(
   const ip = getClientIpFromHeaders(request.headers)
   const isProd = process.env.NODE_ENV === 'production'
 
+  const payload = await getPayload({ config })
+
   if (rateLimitEnabled) {
-    const rate = streamConnectLimiter.check(`auction-stream:${ip}`, isProd ? 30 : 600, 60_000)
+    const rate = await checkSharedRateLimit(
+      payload,
+      streamConnectLimiter,
+      `auction-stream:${ip}`,
+      isProd ? 30 : 600,
+      60_000,
+    )
     if (!rate.allowed) {
       return Response.json(
         { error: 'Muitas conexões. Aguarde um instante.' },
@@ -63,7 +71,6 @@ export async function GET(
     return new Response(null, { status: 404, headers: privateNoStore })
   }
 
-  const payload = await getPayload({ config })
   const productDoc = await payload.findByID({
     collection: 'products',
     id,

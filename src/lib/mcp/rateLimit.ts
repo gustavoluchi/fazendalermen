@@ -1,10 +1,9 @@
-type RateLimitBucket = {
-  count: number
-  resetAt: number
-}
+import type { Payload } from 'payload'
 
-const buckets = new Map<string, RateLimitBucket>()
-const MAX_BUCKETS_BEFORE_PRUNE = 1000
+import { checkSharedRateLimit, createRateLimiter, resetSharedRateLimit } from '@/lib/rateLimit'
+
+const fallbackLimiter = createRateLimiter()
+let lastPayload: Payload | undefined
 
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback
@@ -19,49 +18,25 @@ export function getMcpRateLimitConfig() {
   return { windowMs, adminMax, unauthMax }
 }
 
-function pruneExpiredBuckets(now: number): void {
-  if (buckets.size < MAX_BUCKETS_BEFORE_PRUNE) return
-  for (const [key, bucket] of buckets) {
-    if (bucket.resetAt <= now) {
-      buckets.delete(key)
-    }
-  }
-}
-
 export function checkMcpRateLimit(
   key: string,
   maxRequests: number,
   windowMs: number,
 ): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
-  const now = Date.now()
-  pruneExpiredBuckets(now)
-
-  const existing = buckets.get(key)
-  if (!existing || existing.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs })
-    return {
-      allowed: true,
-      remaining: Math.max(0, maxRequests - 1),
-      retryAfterSeconds: Math.ceil(windowMs / 1000),
-    }
-  }
-
-  if (existing.count >= maxRequests) {
-    return {
-      allowed: false,
-      remaining: 0,
-      retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-    }
-  }
-
-  existing.count += 1
-  return {
-    allowed: true,
-    remaining: Math.max(0, maxRequests - existing.count),
-    retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-  }
+  return fallbackLimiter.check(`mcp:${key}`, maxRequests, windowMs)
 }
 
-export function resetMcpRateLimit(): void {
-  buckets.clear()
+export async function checkMcpRateLimitShared(
+  payload: Payload | undefined | null,
+  key: string,
+  maxRequests: number,
+  windowMs: number,
+): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  if (payload) lastPayload = payload
+  return checkSharedRateLimit(payload, fallbackLimiter, `mcp:${key}`, maxRequests, windowMs)
+}
+
+export async function resetMcpRateLimit(payload?: Payload): Promise<void> {
+  fallbackLimiter.reset()
+  await resetSharedRateLimit(payload ?? lastPayload, 'mcp:')
 }

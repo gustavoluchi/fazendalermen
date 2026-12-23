@@ -8,7 +8,12 @@ import { jwt } from 'better-auth/plugins'
 import type { BasePayload } from 'payload'
 import { verificationEmail } from './verificationEmail'
 import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
-import { createRateLimiter, getClientIpFromHeaders, parsePositiveInt } from '@/lib/rateLimit'
+import {
+  checkSharedRateLimit,
+  createRateLimiter,
+  getClientIpFromHeaders,
+  parsePositiveInt,
+} from '@/lib/rateLimit'
 
 const authRateLimiter = createRateLimiter()
 const AUTH_RATE_LIMITED_PATHS = [
@@ -162,7 +167,13 @@ export function buildBetterAuthOptions(payload?: BasePayload): BetterAuthOptions
           const maxRequests = parsePositiveInt(process.env.AUTH_RATE_LIMIT_MAX, defaultMax)
           const windowMs = parsePositiveInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS, 60_000)
           const ip = getClientIpFromHeaders(ctx.headers)
-          const rate = authRateLimiter.check(`auth:${ip}`, maxRequests, windowMs)
+          const rate = await checkSharedRateLimit(
+            payload,
+            authRateLimiter,
+            `auth:${ip}`,
+            maxRequests,
+            windowMs,
+          )
           if (!rate.allowed) {
             throw new APIError('TOO_MANY_REQUESTS', {
               message: 'Muitas tentativas. Aguarde um instante e tente novamente.',

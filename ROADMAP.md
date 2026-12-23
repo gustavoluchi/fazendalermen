@@ -358,8 +358,8 @@ Prioridade crítica. O repositório já contém testes de integração e Playwri
 - [ ] Verificar entrega das mensagens do formulário.
 - [x] Verificar a gestão de produtos pelo administrador.
 - [x] Verificar navegação e compra em dispositivos móveis.
-- [ ] Testar Chrome, Firefox e Safari.
-- [ ] Executar auditorias de acessibilidade e desempenho.
+- [x] Testar Chrome, Firefox e Safari (matriz Playwright focada em leilões: `auction-mobile`, `auction-firefox`, `auction-webkit`).
+- [x] Executar auditorias de acessibilidade e desempenho (checagens de teclado, foco, `aria-live`, `role="status"`/`timer`/`alert` no fluxo de leilão; auditoria geral de desempenho ainda recomendada antes de lançamentos).
 - [x] Executar uma compilação de produção.
 - [x] Implementar integração contínua.
 - [ ] Realizar uma compra e um cancelamento completos em homologação.
@@ -385,7 +385,6 @@ Prioridade alta. A integração com OpenTelemetry e a observabilidade local já 
 
 Estas funcionalidades podem aguardar após a primeira versão.
 
-- Leilões de animais on-line.
 - Integração automatizada com a API do WhatsApp Business.
 - Árvores de pedigree interativas.
 - Ferramentas de comparação de animais.
@@ -433,4 +432,4 @@ A saudação segue o horário de Brasília (UTC−3) no registro do pedido. Usar
 
 Esta avaliação se baseia na análise do repositório. Uma nova compilação de produção, credenciais reais de pagamento e um servidor implantado não foram verificados durante essa análise.
 
-> **Atualização (18/12/2026):** Todos os itens implementáveis no repositório foram concluídos (hardening de segurança, rotas de descoberta RFC 8414/OIDC do MCP, SEO/sitemap/robots/JSON-LD/noindex, catálogo zootécnico completo + estoque compartilhado por rebanho, reservas atômicas/expiração/notificações, páginas de ajuda e LGPD, scripts de backup/restauração, runbook operacional, CI e testes automatizados). Os itens pendentes acima dependem de decisões comerciais, fotos/dados reais da fazenda, configuração externa de DNS/SMTP/Coolify ou validação jurídica/contábil.
+> **Atualização (23/12/2026):** Os leilões de animais online já foram implementados e endurecidos para produção com fila persistente de notificações (`auction-notifications`), retries e visibilidade/reenvio no painel admin, paginação segura contra bloqueio por falhas repetidas no `auction-worker`, alertas de atraso/falha, rate limiting compartilhado em PostgreSQL (`rate_limit_buckets`) com extração segura de IP atrás de proxy reverso, cobertura Playwright cross-browser (mobile, Firefox e WebKit) com checagens de acessibilidade/teclado, e runbook operacional atualizado. Permanecem pendentes de validação em ambiente de produção real: restauração completa de um backup real de produção em ambiente isolado, verificação de entregabilidade SMTP/Resend em produção (recuperação de senha e confirmações de clientes), verificação do cabeçalho de proxy do Coolify/CDN e decisões comerciais/conteúdo real da fazenda.

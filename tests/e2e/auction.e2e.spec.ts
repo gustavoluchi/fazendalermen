@@ -547,3 +547,55 @@ test('integrates optional WhatsApp phone across signup, account, and auction app
     await secondContext.close()
   }
 })
+
+test('shows failed auction notifications alert in admin dashboard and allows manual retry', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  const slug = `lote-notif-admin-${crypto.randomUUID()}`
+  const { payload, auction } = await createLot(slug)
+
+  const notification = await payload.create({
+    collection: 'auction-notifications',
+    overrideAccess: true,
+    context: { auctionNotificationWorker: true },
+    data: {
+      dedupeKey: `e2e-failed:${auction.id}:${crypto.randomUUID()}`,
+      kind: 'won_buyer',
+      status: 'failed',
+      recipient: `${slug}@example.com`,
+      subject: `Falha simulada leilão #${auction.id}`,
+      body: 'Mensagem de teste para reenvio manual.',
+      auction: auction.id,
+      attempts: 5,
+      maxAttempts: 5,
+      nextAttemptAt: new Date().toISOString(),
+      lastError: 'SMTP 550 mailbox unavailable',
+    },
+  })
+
+  await seedTestUser()
+  try {
+    await login({ page, user: testUser })
+    await page.goto('/admin')
+    await expect(page.getByText('Atenção operacional nos leilões online')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Revisar e reenviar' })).toBeVisible()
+
+    await page.goto(`/admin/collections/auction-notifications/${notification.id}`)
+    await expect(page.locator('#field-lastError')).toHaveValue('SMTP 550 mailbox unavailable')
+
+    // Admin transitions failed -> pending via Payload REST API (same hook path as saving in admin UI)
+    const retryRes = await page.request.patch(`/api/auction-notifications/${notification.id}`, {
+      data: { status: 'pending' },
+    })
+    expect(retryRes.ok(), await retryRes.text()).toBeTruthy()
+    const updated = (await retryRes.json()) as {
+      doc: { status: string; attempts: number; lastError: string | null }
+    }
+    expect(updated.doc.status).toBe('pending')
+    expect(updated.doc.attempts).toBe(0)
+    expect(updated.doc.lastError ?? null).toBeNull()
+  } finally {
+    await cleanupTestUser()
+  }
+})

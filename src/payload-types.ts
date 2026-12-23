@@ -94,6 +94,7 @@ export interface Config {
     auctions: Auction;
     'auction-approvals': AuctionApproval;
     'auction-bids': AuctionBid;
+    'auction-notifications': AuctionNotification;
     sessions: Session;
     accounts: Account;
     verifications: Verification;
@@ -143,6 +144,7 @@ export interface Config {
     auctions: AuctionsSelect<false> | AuctionsSelect<true>;
     'auction-approvals': AuctionApprovalsSelect<false> | AuctionApprovalsSelect<true>;
     'auction-bids': AuctionBidsSelect<false> | AuctionBidsSelect<true>;
+    'auction-notifications': AuctionNotificationsSelect<false> | AuctionNotificationsSelect<true>;
     sessions: SessionsSelect<false> | SessionsSelect<true>;
     accounts: AccountsSelect<false> | AccountsSelect<true>;
     verifications: VerificationsSelect<false> | VerificationsSelect<true>;
@@ -1182,6 +1184,31 @@ export interface AuctionBid {
   createdAt: string;
 }
 /**
+ * Fila persistente de e-mails de leilão (superação de lance, arrematação e habilitação). Altere itens em "Falha definitiva" para "Pendente" para reenviar manualmente.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auction-notifications".
+ */
+export interface AuctionNotification {
+  id: number;
+  dedupeKey: string;
+  kind: 'outbid' | 'won_buyer' | 'won_farm' | 'approval_requested' | 'approval_decision';
+  status: 'pending' | 'processing' | 'sent' | 'failed';
+  recipient: string;
+  subject: string;
+  body: string;
+  auction?: (number | null) | Auction;
+  order?: (number | null) | Order;
+  buyer?: (number | null) | User;
+  attempts: number;
+  maxAttempts: number;
+  nextAttemptAt: string;
+  sentAt?: string | null;
+  lastError?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Gerado automaticamente pelo esquema de autenticação (session)
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1687,6 +1714,10 @@ export interface PayloadLockedDocument {
         value: number | AuctionBid;
       } | null)
     | ({
+        relationTo: 'auction-notifications';
+        value: number | AuctionNotification;
+      } | null)
+    | ({
         relationTo: 'sessions';
         value: number | Session;
       } | null)
@@ -2085,6 +2116,28 @@ export interface AuctionBidsSelect<T extends boolean = true> {
   amount?: T;
   requestKey?: T;
   gaClientId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auction-notifications_select".
+ */
+export interface AuctionNotificationsSelect<T extends boolean = true> {
+  dedupeKey?: T;
+  kind?: T;
+  status?: T;
+  recipient?: T;
+  subject?: T;
+  body?: T;
+  auction?: T;
+  order?: T;
+  buyer?: T;
+  attempts?: T;
+  maxAttempts?: T;
+  nextAttemptAt?: T;
+  sentAt?: T;
+  lastError?: T;
   updatedAt?: T;
   createdAt?: T;
 }

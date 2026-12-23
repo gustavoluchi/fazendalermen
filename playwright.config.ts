@@ -38,6 +38,21 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
+    {
+      name: 'auction-mobile',
+      testMatch: /auction-cross-browser\.e2e\.spec\.ts/,
+      use: { ...devices['Pixel 5'] },
+    },
+    {
+      name: 'auction-firefox',
+      testMatch: /auction-cross-browser\.e2e\.spec\.ts/,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'auction-webkit',
+      testMatch: /auction-cross-browser\.e2e\.spec\.ts/,
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
   webServer: {
     command: 'pnpm dev',

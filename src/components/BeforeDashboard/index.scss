@@ -9,6 +9,15 @@
     }
   }
 
+  &__auction-alert {
+    margin: base(0.75) 0;
+  }
+
+  &__auction-alert-list {
+    margin: base(0.25) 0 0;
+    padding-left: base(1);
+  }
+
   &__instructions {
     list-style: decimal;
     margin-bottom: base(0.5);

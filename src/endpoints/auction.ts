@@ -2,6 +2,10 @@ import { APIError, type Endpoint } from 'payload'
 
 import { checkRole } from '@/access/utilities'
 import {
+  drainAuctionNotifications,
+  requeueFailedAuctionNotifications,
+} from '@/lib/auctions/notifications'
+import {
   auctionSnapshot,
   latestAuction,
   placeBid,
@@ -9,7 +13,7 @@ import {
   settleDueAuctions,
 } from '@/lib/auctions/service'
 import { parseGAClientId } from '@/lib/ga4MeasurementProtocol'
-import { createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
+import { checkSharedRateLimit, createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
 import { getServerSideURL } from '@/utilities/getURL'
 
 const writes = createRateLimiter()
@@ -43,7 +47,13 @@ export const auctionStatus: Endpoint = {
     if (req.headers && process.env.DISABLE_AUCTION_RATE_LIMIT !== 'true') {
       const ip = getClientIpFromHeaders(req.headers)
       const maxRequests = process.env.NODE_ENV === 'production' ? 120 : 600
-      const rate = reads.check(`auction-status:${ip}`, maxRequests, 60_000)
+      const rate = await checkSharedRateLimit(
+        req.payload,
+        reads,
+        `auction-status:${ip}`,
+        maxRequests,
+        60_000,
+      )
       if (!rate.allowed) {
         return Response.json(
           { error: 'Muitas consultas. Aguarde um instante.' },
@@ -90,7 +100,13 @@ export const auctionWrite: Endpoint = {
     try {
       const data = await req.json?.()
       if (data?.action === 'approval') {
-        const rate = writes.check(`auction:approval:${req.user.id}`, 10, 60_000)
+        const rate = await checkSharedRateLimit(
+          req.payload,
+          writes,
+          `auction:approval:${req.user.id}`,
+          10,
+          60_000,
+        )
         if (!rate.allowed) {
           return Response.json(
             { error: 'Muitas solicitações. Aguarde um instante.' },
@@ -116,7 +132,13 @@ export const auctionWrite: Endpoint = {
         typeof data.nonce === 'string' &&
         /^[a-f0-9-]{36}$/i.test(data.nonce)
       ) {
-        const rate = writes.check(`auction:bid:${req.user.id}`, 30, 60_000)
+        const rate = await checkSharedRateLimit(
+          req.payload,
+          writes,
+          `auction:bid:${req.user.id}`,
+          30,
+          60_000,
+        )
         if (!rate.allowed) {
           return Response.json(
             { error: 'Muitas solicitações. Aguarde um instante.' },
@@ -160,5 +182,41 @@ export const settleDueAuctionsEndpoint: Endpoint = {
     }
     const result = await settleDueAuctions(req.payload)
     return Response.json(result, { headers: privateHeaders })
+  },
+}
+
+export const processAuctionNotificationsEndpoint: Endpoint = {
+  path: '/auctions/notifications/process',
+  method: 'post',
+  handler: async (req) => {
+    if (!req.user || !checkRole(['admin'], req.user)) {
+      return Response.json({ error: 'Acesso negado.' }, { status: 403 })
+    }
+    const result = await drainAuctionNotifications(req.payload)
+    return Response.json(result, { headers: privateHeaders })
+  },
+}
+
+export const retryAuctionNotificationsEndpoint: Endpoint = {
+  path: '/auctions/notifications/retry',
+  method: 'post',
+  handler: async (req) => {
+    if (!req.user || !checkRole(['admin'], req.user)) {
+      return Response.json({ error: 'Acesso negado.' }, { status: 403 })
+    }
+    let ids: number[] | undefined
+    try {
+      const body = await req.json?.()
+      if (Array.isArray(body?.ids)) {
+        ids = body.ids.filter(
+          (id: unknown): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+        )
+      }
+    } catch {
+      // Optional JSON body
+    }
+    const requeued = await requeueFailedAuctionNotifications(req.payload, { ids })
+    const result = await drainAuctionNotifications(req.payload)
+    return Response.json({ requeued, ...result }, { headers: privateHeaders })
   },
 }

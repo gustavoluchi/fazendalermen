@@ -2,6 +2,12 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError, type CollectionConfig } from 'payload'
 
 import { adminOnly } from '@/access/adminOnly'
+import {
+  buildApprovalDecisionBuyerNotification,
+  buildApprovalRequestedFarmNotification,
+  enqueueAuctionNotification,
+  processPendingAuctionNotifications,
+} from '@/lib/auctions/notifications'
 import { notifyAuctionEvent } from '@/lib/auctions/notify'
 import {
   databaseTime,
@@ -10,8 +16,6 @@ import {
   syncLatestProductVersion,
   transactionSession,
 } from '@/lib/auctions/transaction'
-import { email as farmEmail } from '@/lib/farmContact'
-import { getServerSideURL } from '@/utilities/getURL'
 
 const money = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 1_000_000_000
@@ -314,21 +318,23 @@ export const AuctionApprovals: CollectionConfig = {
               depth: 0,
               req,
             })
-            const adminURL = `${getServerSideURL().replace(/\/+$/, '')}/admin/collections/auction-approvals/${doc.id}`
-            await req.payload.sendEmail({
-              to: farmEmail,
-              subject: 'Nova solicitação de habilitação para leilão — Fazenda Lermen',
-              text: [
-                'Um comprador solicitou habilitação para dar lances nos leilões online.',
-                `Comprador: ${buyer.name?.trim() || buyer.email}`,
-                `E-mail: ${buyer.email}`,
-                `WhatsApp: ${buyer.phone ?? 'não informado'}`,
-                `Revisar no painel: ${adminURL}`,
-              ].join('\n'),
-            })
+            await enqueueAuctionNotification(
+              req.payload,
+              buildApprovalRequestedFarmNotification({
+                approvalId: doc.id,
+                buyerId: buyer.id,
+                buyerName: buyer.name,
+                buyerEmail: buyer.email,
+                buyerPhone: buyer.phone,
+              }),
+              req,
+            )
+            setTimeout(() => {
+              void processPendingAuctionNotifications(req.payload).catch(() => undefined)
+            }, 250).unref?.()
           } catch (error) {
             req.payload.logger.warn({
-              event: 'auction.approval_farm_email_failed',
+              event: 'auction.approval_farm_email_enqueue_failed',
               approvalId: doc.id,
               err: error,
             })
@@ -348,17 +354,23 @@ export const AuctionApprovals: CollectionConfig = {
             id: typeof doc.buyer === 'object' ? doc.buyer.id : doc.buyer,
             req,
           })
-          const status = { approved: 'aprovada', declined: 'recusada', revoked: 'revogada' }[
-            doc.status as 'approved' | 'declined' | 'revoked'
-          ]
-          await req.payload.sendEmail({
-            to: buyer.email,
-            subject: 'Habilitação para leilões — Fazenda Lermen',
-            text: `Sua habilitação para dar lances foi ${status}. Acompanhe a situação em Minha conta na Fazenda Lermen.`,
-          })
+          await enqueueAuctionNotification(
+            req.payload,
+            buildApprovalDecisionBuyerNotification({
+              approvalId: doc.id,
+              buyerId: buyer.id,
+              buyerEmail: buyer.email,
+              status: doc.status as 'approved' | 'declined' | 'revoked',
+              updatedAt: doc.updatedAt,
+            }),
+            req,
+          )
+          setTimeout(() => {
+            void processPendingAuctionNotifications(req.payload).catch(() => undefined)
+          }, 250).unref?.()
         } catch (error) {
           req.payload.logger.warn({
-            event: 'auction.approval_email_failed',
+            event: 'auction.approval_email_enqueue_failed',
             approvalId: doc.id,
             err: error,
           })
@@ -396,5 +408,200 @@ export const AuctionBids: CollectionConfig = {
     { name: 'amount', label: 'Valor (centavos)', type: 'number', required: true },
     { name: 'requestKey', type: 'text', required: true, unique: true, hidden: true },
     { name: 'gaClientId', type: 'text', hidden: true },
+  ],
+}
+
+export const AuctionNotifications: CollectionConfig = {
+  slug: 'auction-notifications',
+  labels: { singular: 'Notificação de leilão', plural: 'Notificações de leilão' },
+  admin: {
+    group: 'Loja',
+    useAsTitle: 'subject',
+    defaultColumns: [
+      'kind',
+      'recipient',
+      'status',
+      'attempts',
+      'nextAttemptAt',
+      'lastError',
+      'updatedAt',
+    ],
+    description:
+      'Fila persistente de e-mails de leilão (superação de lance, arrematação e habilitação). Altere itens em "Falha definitiva" para "Pendente" para reenviar manualmente.',
+  },
+  access: { read: adminOnly, create: () => false, update: adminOnly, delete: () => false },
+  indexes: [
+    { fields: ['status', 'nextAttemptAt'] },
+    { fields: ['auction', 'status'] },
+  ],
+  hooks: {
+    beforeChange: [
+      ({ data, operation, originalDoc, context }) => {
+        if (context.auctionNotificationWorker) return data
+        if (operation === 'update') {
+          const nextData = {
+            ...data,
+            dedupeKey: originalDoc.dedupeKey,
+            kind: originalDoc.kind,
+            recipient: originalDoc.recipient,
+            subject: originalDoc.subject,
+            body: originalDoc.body,
+            auction: originalDoc.auction,
+            order: originalDoc.order,
+            buyer: originalDoc.buyer,
+            maxAttempts: originalDoc.maxAttempts,
+          }
+          if (data.status !== originalDoc.status) {
+            if (originalDoc.status === 'failed' && data.status === 'pending') {
+              return {
+                ...nextData,
+                status: 'pending',
+                attempts: 0,
+                nextAttemptAt: new Date().toISOString(),
+                lastError: null,
+                sentAt: null,
+              }
+            }
+            throw new APIError(
+              'Somente notificações com falha definitiva podem ser reenviadas.',
+              409,
+            )
+          }
+          return {
+            ...nextData,
+            attempts: originalDoc.attempts,
+            nextAttemptAt: originalDoc.nextAttemptAt,
+            sentAt: originalDoc.sentAt,
+            lastError: originalDoc.lastError,
+          }
+        }
+        return data
+      },
+    ],
+  },
+  fields: [
+    {
+      name: 'dedupeKey',
+      label: 'Chave de deduplicação',
+      type: 'text',
+      required: true,
+      unique: true,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'kind',
+      label: 'Tipo',
+      type: 'select',
+      required: true,
+      admin: { readOnly: true },
+      options: [
+        { value: 'outbid', label: 'Lance superado' },
+        { value: 'won_buyer', label: 'Arrematação (comprador)' },
+        { value: 'won_farm', label: 'Arrematação (fazenda)' },
+        { value: 'approval_requested', label: 'Solicitação de habilitação' },
+        { value: 'approval_decision', label: 'Decisão de habilitação' },
+      ],
+    },
+    {
+      name: 'status',
+      label: 'Situação',
+      type: 'select',
+      required: true,
+      defaultValue: 'pending',
+      index: true,
+      options: [
+        { value: 'pending', label: 'Pendente' },
+        { value: 'processing', label: 'Enviando' },
+        { value: 'sent', label: 'Enviada' },
+        { value: 'failed', label: 'Falha definitiva' },
+      ],
+    },
+    {
+      name: 'recipient',
+      label: 'Destinatário',
+      type: 'text',
+      required: true,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'subject',
+      label: 'Assunto',
+      type: 'text',
+      required: true,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'body',
+      label: 'Mensagem',
+      type: 'textarea',
+      required: true,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'auction',
+      label: 'Leilão',
+      type: 'relationship',
+      relationTo: 'auctions',
+      index: true,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'order',
+      label: 'Pedido',
+      type: 'relationship',
+      relationTo: 'orders',
+      admin: { readOnly: true },
+    },
+    {
+      name: 'buyer',
+      label: 'Comprador',
+      type: 'relationship',
+      relationTo: 'users',
+      admin: { readOnly: true },
+    },
+    {
+      name: 'attempts',
+      label: 'Tentativas',
+      type: 'number',
+      required: true,
+      defaultValue: 0,
+      min: 0,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'maxAttempts',
+      label: 'Máximo de tentativas',
+      type: 'number',
+      required: true,
+      defaultValue: 5,
+      min: 1,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'nextAttemptAt',
+      label: 'Próxima tentativa',
+      type: 'date',
+      required: true,
+      index: true,
+      admin: {
+        date: { pickerAppearance: 'dayAndTime' },
+        readOnly: true,
+      },
+    },
+    {
+      name: 'sentAt',
+      label: 'Enviada em',
+      type: 'date',
+      admin: {
+        date: { pickerAppearance: 'dayAndTime' },
+        readOnly: true,
+      },
+    },
+    {
+      name: 'lastError',
+      label: 'Último erro',
+      type: 'textarea',
+      admin: { readOnly: true },
+    },
   ],
 }

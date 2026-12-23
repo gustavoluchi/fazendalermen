@@ -201,12 +201,12 @@ describe('MCP OAuth 2.1 security checklist', () => {
     signingKid = String(jwksRow.id)
   })
 
-  beforeEach(() => {
-    resetMcpRateLimit()
+  beforeEach(async () => {
+    await resetMcpRateLimit(payload)
   })
 
-  afterEach(() => {
-    resetMcpRateLimit()
+  afterEach(async () => {
+    await resetMcpRateLimit(payload)
   })
 
   afterAll(async () => {
@@ -549,7 +549,7 @@ describe('MCP OAuth 2.1 security checklist', () => {
     const prevMax = process.env.MCP_RATE_LIMIT_MAX
     try {
       process.env.MCP_RATE_LIMIT_MAX = '2'
-      resetMcpRateLimit()
+      await resetMcpRateLimit(payload)
 
       const token = await mintAccessToken({
         sub: String(adminUserId),
@@ -576,7 +576,7 @@ describe('MCP OAuth 2.1 security checklist', () => {
       } else {
         process.env.MCP_RATE_LIMIT_MAX = prevMax
       }
-      resetMcpRateLimit()
+      await resetMcpRateLimit(payload)
     }
   })
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { POST as seedPost } from '@/app/(app)/next/seed/route'
 import { ALLOWED_MEDIA_MIME_TYPES } from '@/collections/Media'
-import { createRateLimiter } from '@/lib/rateLimit'
+import { createRateLimiter, getClientIpFromHeaders } from '@/lib/rateLimit'
 import { isDestructiveSeedAllowed, isFirstUserAdminAllowed } from '@/lib/security'
 
 describe('Security hardening', () => {
@@ -59,5 +59,30 @@ describe('Security hardening', () => {
     expect(ALLOWED_MEDIA_MIME_TYPES).toContain('application/pdf')
     expect(ALLOWED_MEDIA_MIME_TYPES).not.toContain('text/html')
     expect(ALLOWED_MEDIA_MIME_TYPES).not.toContain('image/svg+xml')
+  })
+
+  it('extracts client IPs safely from the right of X-Forwarded-For and supports explicit proxy headers', () => {
+    const spoofed = new Headers({
+      'x-forwarded-for': '198.51.100.1, 203.0.113.5',
+      'x-real-ip': '203.0.113.5',
+    })
+    expect(getClientIpFromHeaders(spoofed, { RATE_LIMIT_TRUSTED_PROXY_HOPS: '1' })).toBe(
+      '203.0.113.5',
+    )
+
+    const behindCdn = new Headers({
+      'x-forwarded-for': '198.51.100.1, 203.0.113.5, 172.68.1.10',
+      'cf-connecting-ip': '203.0.113.5',
+    })
+    expect(getClientIpFromHeaders(behindCdn, { RATE_LIMIT_TRUSTED_PROXY_HOPS: '2' })).toBe(
+      '203.0.113.5',
+    )
+    expect(
+      getClientIpFromHeaders(behindCdn, { RATE_LIMIT_IP_HEADER: 'cf-connecting-ip' }),
+    ).toBe('203.0.113.5')
+
+    expect(
+      getClientIpFromHeaders(spoofed, { RATE_LIMIT_TRUSTED_PROXY_HOPS: '0' }),
+    ).toBe('203.0.113.5')
   })
 })

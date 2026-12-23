@@ -34,7 +34,10 @@ class VideoReporter implements Reporter {
       .replace(/\.e2e\.spec\.[jt]sx?$/, '')
       .replace(/\.spec\.[jt]sx?$/, '')
 
-    const slug = slugify(test.title) || 'test'
+    const projectName = test.parent.project()?.name
+    const projectSuffix =
+      projectName && projectName !== 'chromium' ? `-${slugify(projectName)}` : ''
+    const slug = `${slugify(test.title) || 'test'}${projectSuffix}`
     const ext = path.extname(videoAttachment.path) || '.webm'
     const targetDir = path.join(this.videosDir, slugify(specName) || 'e2e')
     const targetPath = path.join(targetDir, `${slug}${ext}`)
@@ -43,7 +46,7 @@ class VideoReporter implements Reporter {
     fs.copyFileSync(videoAttachment.path, targetPath)
 
     this.recorded.set(targetPath, {
-      title: `${specName} › ${test.title}`,
+      title: `${projectName ? `[${projectName}] ` : ''}${specName} › ${test.title}`,
       status: result.status,
       videoPath: targetPath,
     })

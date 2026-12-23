@@ -10,7 +10,8 @@ import {
   isAllowedMcpAdmin,
   type McpScope,
 } from '@/lib/auth/options'
-import { checkMcpRateLimit, getMcpRateLimitConfig } from '@/lib/mcp/rateLimit'
+import { checkMcpRateLimitShared, getMcpRateLimitConfig } from '@/lib/mcp/rateLimit'
+import { getClientIpFromHeaders } from '@/lib/rateLimit'
 import type { User } from '@/payload-types'
 
 export type McpAuthenticatedContext = {
@@ -102,16 +103,6 @@ function buildRateLimitedResponse(retryAfterSeconds: number): Response {
   )
 }
 
-function getClientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')
-  if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim()
-    if (first) return first
-  }
-  const realIp = request.headers.get('x-real-ip')?.trim()
-  return realIp || 'unknown'
-}
-
 export function getBetterAuth(payload: Payload) {
   const auth = (payload as PayloadWithAuth).betterAuth
   if (!auth) {
@@ -142,8 +133,15 @@ export function requireMcpAdminAuth(
     const hasQueryToken = url.searchParams.has('access_token') || url.searchParams.has('token')
     const hasAuthHeader = Boolean(request.headers.get('authorization')?.trim())
 
+    const payload = await getPayload({ config: configPromise })
+
     if (hasQueryToken || !hasAuthHeader) {
-      const rate = checkMcpRateLimit(`unauth:${getClientIp(request)}`, unauthMax, windowMs)
+      const rate = await checkMcpRateLimitShared(
+        payload,
+        `unauth:${getClientIpFromHeaders(request.headers)}`,
+        unauthMax,
+        windowMs,
+      )
       if (!rate.allowed) {
         return buildRateLimitedResponse(rate.retryAfterSeconds)
       }
@@ -153,7 +151,6 @@ export function requireMcpAdminAuth(
       return buildUnauthorizedChallenge('Bearer tokens must be sent in the Authorization header.')
     }
 
-    const payload = await getPayload({ config: configPromise })
     const auth = getBetterAuth(payload)
     const resource = getMcpResourceURL()
 
@@ -200,7 +197,7 @@ export function requireMcpAdminAuth(
           return buildForbiddenResponse('Admin role is required for this MCP endpoint.')
         }
 
-        const adminRate = checkMcpRateLimit(`admin:${user.id}`, adminMax, windowMs)
+        const adminRate = await checkMcpRateLimitShared(payload, `admin:${user.id}`, adminMax, windowMs)
         if (!adminRate.allowed) {
           payload.logger.warn(
             { event: 'mcp.rate_limited', adminId: user.id },

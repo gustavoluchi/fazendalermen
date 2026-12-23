@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 
 import { isDestructiveSeedAllowed } from '@/lib/security'
 import { AnalyticsSummaryCard } from './AnalyticsSummaryCard'
+import { AuctionHealthAlert } from './AuctionHealthAlert'
 import { SeedButton } from './SeedButton'
 import './index.scss'
 
@@ -15,6 +16,9 @@ export const BeforeDashboard: React.FC = () => {
       <Banner className="before-dashboard__banner" type="success">
         <h4>Bem-vindo ao painel da Fazenda Lermen!</h4>
       </Banner>
+      <Suspense fallback={null}>
+        <AuctionHealthAlert />
+      </Suspense>
       <Suspense fallback={null}>
         <AnalyticsSummaryCard />
       </Suspense>

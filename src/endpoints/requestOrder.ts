@@ -10,7 +10,12 @@ import {
 import { effectiveInventory } from '@/lib/livestock'
 import { orderMessage, type OrderLine } from '@/lib/orderMessage'
 import { sendOrderCreatedEmails } from '@/lib/orderNotifications'
-import { createRateLimiter, getClientIpFromHeaders, parsePositiveInt } from '@/lib/rateLimit'
+import {
+  checkSharedRateLimit,
+  createRateLimiter,
+  getClientIpFromHeaders,
+  parsePositiveInt,
+} from '@/lib/rateLimit'
 import type { Order } from '@/payload-types'
 
 const orderRateLimiter = createRateLimiter()
@@ -26,7 +31,13 @@ export const requestOrder: Endpoint = {
       const maxRequests = parsePositiveInt(process.env.ORDER_RATE_LIMIT_MAX, defaultMax)
       const windowMs = parsePositiveInt(process.env.ORDER_RATE_LIMIT_WINDOW_MS, 60_000)
       const ip = getClientIpFromHeaders(req.headers)
-      const rate = orderRateLimiter.check(`order:${ip}`, maxRequests, windowMs)
+      const rate = await checkSharedRateLimit(
+        req.payload,
+        orderRateLimiter,
+        `order:${ip}`,
+        maxRequests,
+        windowMs,
+      )
       if (!rate.allowed) {
         return Response.json(
           { error: 'Muitas solicitações. Aguarde um instante.' },

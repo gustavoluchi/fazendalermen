@@ -1,12 +1,28 @@
 import { sql } from '@payloadcms/db-postgres'
 import { getPayload, type Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { settleDueAuctionsEndpoint } from '@/endpoints/auction'
+import {
+  processAuctionNotificationsEndpoint,
+  retryAuctionNotificationsEndpoint,
+  settleDueAuctionsEndpoint,
+} from '@/endpoints/auction'
 import { productToGAItem } from '@/lib/analytics'
 import { formatAuctionCountdown, parseBRLInput } from '@/lib/auctions/format'
-import { auctionSnapshot, placeBid, requestApproval, settleAuction } from '@/lib/auctions/service'
+import {
+  processPendingAuctionNotifications,
+  requeueFailedAuctionNotifications,
+} from '@/lib/auctions/notifications'
+import {
+  auctionSnapshot,
+  placeBid,
+  requestApproval,
+  settleAuction,
+  settleDueAuctions,
+} from '@/lib/auctions/service'
 import { auctionTransaction, transactionSession } from '@/lib/auctions/transaction'
+import { createAuctionWorkerCycle } from '@/lib/auctions/worker'
+import { checkSharedRateLimit, createRateLimiter, resetSharedRateLimit } from '@/lib/rateLimit'
 import config from '@/payload.config'
 
 let payload: Payload
@@ -125,6 +141,7 @@ describe('Online auctions integration', () => {
 
   afterAll(async () => {
     for (const id of auctionIds) {
+      await execSQL(sql`DELETE FROM auction_notifications WHERE auction_id = ${id}`).catch(() => {})
       await execSQL(sql`DELETE FROM auction_bids WHERE auction_id = ${id}`).catch(() => {})
       await execSQL(sql`DELETE FROM auctions WHERE id = ${id}`).catch(() => {})
     }
@@ -556,5 +573,250 @@ describe('Online auctions integration', () => {
     await expect(
       placeBid(payload, auction.id, preRegistered.id, 100_000, crypto.randomUUID()),
     ).rejects.toThrow('WhatsApp cadastrado')
+  })
+
+  it('enqueues durable outbid and winning-order notifications, retries transient failures, surfaces permanent failures, and allows manual retry', async () => {
+    const product = await createTestProduct('durable-notif')
+    const { buyer: buyerA } = await createApprovedBuyer('notif-a')
+    const { buyer: buyerB } = await createApprovedBuyer('notif-b')
+
+    const auction = await payload.create({
+      collection: 'auctions',
+      data: {
+        product: product.id,
+        status: 'scheduled',
+        startsAt: new Date(Date.now() - 10_000).toISOString(),
+        endsAt: new Date(Date.now() + 300_000).toISOString(),
+        openingBid: 100_000,
+        increment: 5_000,
+      },
+      overrideAccess: true,
+    })
+    auctionIds.push(auction.id)
+
+    await placeBid(payload, auction.id, buyerA.id, 100_000, crypto.randomUUID())
+    await placeBid(payload, auction.id, buyerB.id, 105_000, crypto.randomUUID())
+
+    // Outbid notification is durably queued even with DISABLE_ORDER_EMAILS=true
+    const outbidDocs = await payload.find({
+      collection: 'auction-notifications',
+      where: {
+        and: [{ auction: { equals: auction.id } }, { kind: { equals: 'outbid' } }],
+      },
+      overrideAccess: true,
+    })
+    expect(outbidDocs.totalDocs).toBe(1)
+    expect(outbidDocs.docs[0]).toMatchObject({
+      recipient: buyerA.email,
+      status: 'pending',
+    })
+
+    // Settle auction -> won_farm and won_buyer are durably queued
+    await execSQL(
+      sql`UPDATE auctions SET ends_at = ${new Date(Date.now() - 1000).toISOString()} WHERE id = ${auction.id}`,
+    )
+    const order = await settleAuction(payload, auction.id, { sendEmails: false })
+    expect(order).toBeTruthy()
+    if (order) orderIds.push(order.id)
+
+    const queued = await payload.find({
+      collection: 'auction-notifications',
+      where: { auction: { equals: auction.id } },
+      overrideAccess: true,
+    })
+    expect(queued.docs.map((doc) => doc.kind).sort()).toStrictEqual([
+      'outbid',
+      'won_buyer',
+      'won_farm',
+    ])
+
+    // Temporarily enable emails and force maxAttempts=2 on the outbid notification
+    const outbidId = outbidDocs.docs[0].id
+    await execSQL(sql`UPDATE auction_notifications SET max_attempts = 2 WHERE id = ${outbidId}`)
+
+    const originalSendEmail = payload.sendEmail
+    const originalDisable = process.env.DISABLE_ORDER_EMAILS
+    process.env.DISABLE_ORDER_EMAILS = 'false'
+    let failCount = 0
+    payload.sendEmail = vi.fn(async (msg) => {
+      if (msg.subject === 'Seu lance foi superado — Fazenda Lermen' && failCount < 2) {
+        failCount += 1
+        throw new Error(`Simulated SMTP error #${failCount}`)
+      }
+      return { ok: true }
+    }) as typeof payload.sendEmail
+
+    try {
+      // Attempt 1: outbid fails transiently (retried), won_farm + won_buyer succeed
+      const pass1 = await processPendingAuctionNotifications(payload, {
+        auctionId: auction.id,
+        retryBaseMs: 100,
+      })
+      expect(pass1).toMatchObject({ claimed: 3, sent: 2, retried: 1, failed: 0 })
+
+      const afterPass1 = await payload.findByID({
+        collection: 'auction-notifications',
+        id: outbidId,
+        overrideAccess: true,
+      })
+      expect(afterPass1.status).toBe('pending')
+      expect(afterPass1.attempts).toBe(1)
+      expect(afterPass1.lastError).toContain('Simulated SMTP error #1')
+
+      // Attempt 2: make it due immediately -> reaches maxAttempts=2 -> permanently failed
+      await execSQL(
+        sql`UPDATE auction_notifications SET next_attempt_at = clock_timestamp() - interval '1 second' WHERE id = ${outbidId}`,
+      )
+      const pass2 = await processPendingAuctionNotifications(payload, {
+        auctionId: auction.id,
+        retryBaseMs: 100,
+      })
+      expect(pass2).toMatchObject({ claimed: 1, sent: 0, retried: 0, failed: 1 })
+
+      const afterPass2 = await payload.findByID({
+        collection: 'auction-notifications',
+        id: outbidId,
+        overrideAccess: true,
+      })
+      expect(afterPass2.status).toBe('failed')
+      expect(afterPass2.attempts).toBe(2)
+
+      // Admin-only endpoint guards
+      const nonAdminProcess = await processAuctionNotificationsEndpoint.handler({
+        user: buyerA,
+        payload,
+      } as unknown as Parameters<typeof processAuctionNotificationsEndpoint.handler>[0])
+      expect(nonAdminProcess.status).toBe(403)
+
+      const nonAdminRetry = await retryAuctionNotificationsEndpoint.handler({
+        user: buyerA,
+        payload,
+      } as unknown as Parameters<typeof retryAuctionNotificationsEndpoint.handler>[0])
+      expect(nonAdminRetry.status).toBe(403)
+
+      // Requeue and deliver successfully
+      const requeued = await requeueFailedAuctionNotifications(payload, { ids: [outbidId] })
+      expect(requeued).toBe(1)
+
+      const pass3 = await processPendingAuctionNotifications(payload, {
+        ids: [outbidId],
+      })
+      expect(pass3).toMatchObject({ claimed: 1, sent: 1, retried: 0, failed: 0 })
+
+      const afterPass3 = await payload.findByID({
+        collection: 'auction-notifications',
+        id: outbidId,
+        overrideAccess: true,
+      })
+      expect(afterPass3.status).toBe('sent')
+      expect(afterPass3.sentAt).toBeTruthy()
+      expect(afterPass3.lastError ?? null).toBeNull()
+    } finally {
+      payload.sendEmail = originalSendEmail
+      if (originalDisable === undefined) {
+        delete process.env.DISABLE_ORDER_EMAILS
+      } else {
+        process.env.DISABLE_ORDER_EMAILS = originalDisable
+      }
+    }
+  })
+
+  it('filters skipIds before limit, paginates past failing auctions, and alerts on delayed settlement', async () => {
+    const prodBroken = await createTestProduct('settle-broken')
+    const prodGood1 = await createTestProduct('settle-good-1')
+    const prodGood2 = await createTestProduct('settle-good-2')
+
+    const makeDueAuction = async (productId: number, endsAtOffsetMs: number) => {
+      const created = await payload.create({
+        collection: 'auctions',
+        data: {
+          product: productId,
+          status: 'scheduled',
+          startsAt: new Date(Date.now() - 600_000).toISOString(),
+          endsAt: new Date(Date.now() + 300_000).toISOString(),
+          openingBid: 100_000,
+          increment: 5_000,
+        },
+        overrideAccess: true,
+      })
+      auctionIds.push(created.id)
+      await execSQL(
+        sql`UPDATE auctions SET ends_at = ${new Date(Date.now() + endsAtOffsetMs).toISOString()} WHERE id = ${created.id}`,
+      )
+      return created
+    }
+
+    const brokenAuction = await makeDueAuction(prodBroken.id, -300_000)
+    const goodAuction1 = await makeDueAuction(prodGood1.id, -200_000)
+    const goodAuction2 = await makeDueAuction(prodGood2.id, -180_000)
+
+    // Sabotage broken auction's product availability so settlement fails with a real DB error
+    const { buyer } = await createApprovedBuyer('broken-winner')
+    await execSQL(
+      sql`UPDATE auctions SET starts_at = ${new Date(Date.now() - 600_000).toISOString()}, ends_at = ${new Date(Date.now() + 60_000).toISOString()} WHERE id = ${brokenAuction.id}`,
+    )
+    await placeBid(payload, brokenAuction.id, buyer.id, 100_000, crypto.randomUUID())
+    await execSQL(
+      sql`UPDATE auctions SET ends_at = ${new Date(Date.now() - 300_000).toISOString()} WHERE id = ${brokenAuction.id}`,
+    )
+    await execSQL(sql`UPDATE products SET inventory = 0 WHERE id = ${prodBroken.id}`)
+
+    const webhookCalls: Array<{ url: string; body: string }> = []
+    const worker = createAuctionWorkerCycle(payload, {
+      batchSize: 1,
+      delayedThresholdMs: 60_000,
+      repeatedFailureThreshold: 1,
+      alertWebhookUrl: 'https://alerts.example.test/hook',
+      fetchFn: (async (url: string | URL | Request, init?: RequestInit) => {
+        webhookCalls.push({ url: String(url), body: String(init?.body ?? '') })
+        return new Response('ok', { status: 200 })
+      }) as typeof fetch,
+    })
+
+    // First cycle: brokenAuction fails and enters backoff, while goodAuction1 and goodAuction2 MUST still settle!
+    const cycle1 = await worker.runCycle()
+    expect(cycle1.failedIds).toContain(brokenAuction.id)
+    expect(cycle1.settledIds).toContain(goodAuction1.id)
+    expect(cycle1.settledIds).toContain(goodAuction2.id)
+    expect(cycle1.delayedCount).toBeGreaterThanOrEqual(1)
+    expect(cycle1.oldestDelaySeconds).toBeGreaterThanOrEqual(200)
+    expect(webhookCalls.length).toBeGreaterThanOrEqual(1)
+
+    // With skipIds passed directly, settleDueAuctions with limit=1 must not return brokenAuction
+    const skipResult = await settleDueAuctions(payload, {
+      skipIds: new Set([brokenAuction.id]),
+      batchSize: 1,
+      delayedThresholdMs: 60_000,
+      processNotifications: false,
+    })
+    expect(skipResult.failedIds).not.toContain(brokenAuction.id)
+    expect(skipResult.delayedCount).toBeGreaterThanOrEqual(1)
+
+    // Restore product inventory and run settleAuction cleanly so afterAll cleanup works smoothly
+    await execSQL(
+      sql`UPDATE products SET inventory = 1, availability = 'available' WHERE id = ${prodBroken.id}`,
+    )
+    const recoveredOrder = await settleAuction(payload, brokenAuction.id, { sendEmails: false })
+    expect(recoveredOrder).toBeTruthy()
+    if (recoveredOrder) orderIds.push(recoveredOrder.id)
+  })
+
+  it('persists shared rate limit counters in Postgres across independent limiter instances', async () => {
+    const key = `int-shared:${crypto.randomUUID()}`
+    const limiterA = createRateLimiter()
+    const limiterB = createRateLimiter()
+    try {
+      const first = await checkSharedRateLimit(payload, limiterA, key, 2, 30_000)
+      const second = await checkSharedRateLimit(payload, limiterB, key, 2, 30_000)
+      const third = await checkSharedRateLimit(payload, limiterA, key, 2, 30_000)
+
+      expect(first.allowed).toBe(true)
+      expect(second.allowed).toBe(true)
+      expect(second.remaining).toBe(0)
+      expect(third.allowed).toBe(false)
+      expect(third.retryAfterSeconds).toBeGreaterThanOrEqual(1)
+    } finally {
+      await resetSharedRateLimit(payload, key)
+    }
   })
 })

@@ -48,6 +48,8 @@ export function AuctionPanel({
 }) {
   const titleId = useId()
   const amountId = useId()
+  const minBidHintId = useId()
+  const errorId = useId()
   const [snapshot, setSnapshot] = useState<AuctionSnapshot | undefined>(initialSnapshot)
   const [seconds, setSeconds] = useState(0)
   const [pollError, setPollError] = useState('')
@@ -59,6 +61,8 @@ export function AuctionPanel({
   }>()
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
+  const confirmationRef = useRef<HTMLElement | null>(null)
+  const amountInputRef = useRef<HTMLInputElement | null>(null)
   const snapshotRef = useRef<AuctionSnapshot | undefined>(initialSnapshot)
   const serverOffset = useRef(initialSnapshot ? initialSnapshot.now - Date.now() : 0)
   const lastZeroRefreshKey = useRef('')
@@ -289,6 +293,20 @@ export function AuctionPanel({
     return () => window.clearInterval(interval)
   }, [phase, startsAt, endsAt, hasSnapshot, refresh])
 
+  const hasConfirmation = confirmation !== undefined
+  useEffect(() => {
+    if (hasConfirmation) {
+      confirmationRef.current?.focus()
+    }
+  }, [hasConfirmation])
+
+  function cancelConfirmation() {
+    setConfirmation(undefined)
+    window.requestAnimationFrame(() => {
+      amountInputRef.current?.focus()
+    })
+  }
+
   function prepareAmount(amount: number | null) {
     if (!snapshot || amount === null) {
       setBidError('Informe o valor em reais, por exemplo 1.200,50.')
@@ -366,7 +384,7 @@ export function AuctionPanel({
       </h2>
       {snapshot ? (
         <>
-          <p role="status" className="font-medium">
+          <p role="status" aria-live="polite" aria-atomic="true" className="font-medium">
             {labels[snapshot.phase]}
           </p>
           {Boolean(snapshot.cancelReason) && <p>{snapshot.cancelReason}</p>}
@@ -391,7 +409,10 @@ export function AuctionPanel({
                   <p>Início em {date.format(new Date(snapshot.startsAt))}</p>
                   {seconds > 0 && (
                     <p>
-                      Abre em <span role="timer">{countdown}</span>
+                      Abre em{' '}
+                      <span role="timer" aria-live="off">
+                        {countdown}
+                      </span>
                     </p>
                   )}
                 </>
@@ -399,7 +420,10 @@ export function AuctionPanel({
               <p>Encerramento em {date.format(new Date(snapshot.endsAt))} (horário de Brasília)</p>
               {snapshot.phase === 'open' && (
                 <p>
-                  Tempo restante: <span role="timer">{countdown}</span>
+                  Tempo restante:{' '}
+                  <span role="timer" aria-live="off">
+                    {countdown}
+                  </span>
                 </p>
               )}
               <p>Um lance nos últimos 2 minutos reinicia a contagem em 2 minutos.</p>
@@ -437,17 +461,28 @@ export function AuctionPanel({
           {snapshot.phase === 'open' && snapshot.approval === 'approved' && (
             <div className="space-y-3">
               {Boolean(snapshot.ownBid) && (
-                <p role="status" className="font-medium">
+                <p role="status" aria-live="polite" aria-atomic="true" className="font-medium">
                   {snapshot.leading ? 'Seu lance está na frente.' : 'Seu lance foi superado.'}
                 </p>
               )}
               {!snapshot.leading && (
                 <>
-                  <p>
+                  <p id={minBidHintId}>
                     Próximo lance mínimo <strong>{currency.format(snapshot.minimum / 100)}</strong>
                   </p>
                   {confirmation ? (
-                    <div className="space-y-2">
+                    <section
+                      ref={confirmationRef}
+                      aria-label="Confirmação de lance"
+                      tabIndex={-1}
+                      className="focus-visible:ring-ring space-y-2 rounded-md outline-none focus-visible:ring-2"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && !busy) {
+                          event.preventDefault()
+                          cancelConfirmation()
+                        }
+                      }}
+                    >
                       <p>Confirme seu lance de {currency.format(confirmation.amount / 100)}.</p>
                       {confirmationOutdated && (
                         <p role="alert" className="text-sm font-medium text-amber-700">
@@ -472,11 +507,11 @@ export function AuctionPanel({
                         type="button"
                         disabled={busy}
                         variant="outline"
-                        onClick={() => setConfirmation(undefined)}
+                        onClick={cancelConfirmation}
                       >
                         Voltar
                       </Button>
-                    </div>
+                    </section>
                   ) : (
                     <div className="space-y-3">
                       <Button
@@ -492,10 +527,13 @@ export function AuctionPanel({
                           Seu lance em reais
                         </label>
                         <input
+                          ref={amountInputRef}
                           className="bg-background max-w-full rounded-md border px-3 py-2"
                           id={amountId}
                           name="amount"
                           inputMode="decimal"
+                          aria-describedby={error ? `${minBidHintId} ${errorId}` : minBidHintId}
+                          aria-invalid={Boolean(bidError)}
                           placeholder={String(snapshot.minimum / 100).replace('.', ',')}
                           required
                         />{' '}
@@ -559,7 +597,11 @@ export function AuctionPanel({
       ) : (
         <p>Carregando leilão…</p>
       )}
-      {Boolean(error) && <p role="alert">{error}</p>}
+      {Boolean(error) && (
+        <p id={errorId} role="alert" aria-live="assertive">
+          {error}
+        </p>
+      )}
     </section>
   )
 }

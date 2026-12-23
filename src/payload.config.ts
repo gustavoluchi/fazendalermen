@@ -21,7 +21,7 @@ import { pt } from '@payloadcms/translations/languages/pt'
 import { betterAuth } from 'better-auth'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
-import { AuctionApprovals, AuctionBids, Auctions } from '@/collections/Auctions'
+import { AuctionApprovals, AuctionBids, AuctionNotifications, Auctions } from '@/collections/Auctions'
 import { Categories } from '@/collections/Categories'
 import { HerdGroups } from '@/collections/HerdGroups'
 import { Media } from '@/collections/Media'
@@ -34,7 +34,13 @@ import { brandIcons } from '@/lib/brandIcons'
 import { createEmailAdapter } from '@/lib/emailAdapter'
 import { isFirstUserAdminAllowed } from '@/lib/security'
 import { createPayloadLogger } from '@/utilities/logger'
-import { auctionStatus, auctionWrite, settleDueAuctionsEndpoint } from './endpoints/auction'
+import {
+  auctionStatus,
+  auctionWrite,
+  processAuctionNotificationsEndpoint,
+  retryAuctionNotificationsEndpoint,
+  settleDueAuctionsEndpoint,
+} from './endpoints/auction'
 import { expireReservations } from './endpoints/expireReservations'
 import { requestOrder } from './endpoints/requestOrder'
 import { plugins } from './plugins'
@@ -88,8 +94,10 @@ export default buildConfig({
     Auctions,
     AuctionApprovals,
     AuctionBids,
+    AuctionNotifications,
   ],
   db: postgresAdapter({
+    tablesFilter: ['!rate_limit_buckets'],
     pool: {
       connectionString: process.env.DATABASE_URL || '',
     },
@@ -136,6 +144,8 @@ export default buildConfig({
     auctionStatus,
     auctionWrite,
     settleDueAuctionsEndpoint,
+    processAuctionNotificationsEndpoint,
+    retryAuctionNotificationsEndpoint,
   ],
   globals: [Header, Footer],
   i18n: {

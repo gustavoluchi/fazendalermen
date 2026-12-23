@@ -3,10 +3,17 @@ import { APIError, type Payload } from 'payload'
 
 import { normalizeBuyerPhone, phoneError } from '@/lib/buyerPhone'
 import { sendServerAuctionWon } from '@/lib/ga4MeasurementProtocol'
-import { sendOrderCreatedEmails } from '@/lib/orderNotifications'
 import { parsePositiveInt } from '@/lib/rateLimit'
 import type { Auction, AuctionBid, Order, User } from '@/payload-types'
-import { getServerSideURL } from '@/utilities/getURL'
+import {
+  buildOutbidNotification,
+  buildWinningOrderBuyerNotification,
+  buildWinningOrderFarmNotification,
+  drainAuctionNotifications,
+  enqueueAuctionNotification,
+  type ProcessNotificationsResult,
+  processPendingAuctionNotifications,
+} from './notifications'
 import { notifyAuctionEventInTx } from './notify'
 import {
   auctionTransaction,
@@ -18,7 +25,6 @@ import {
 } from './transaction'
 
 const extensionMs = 120_000
-const brlFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
 export async function latestAuction(payload: Payload, product: number) {
   return (
@@ -150,53 +156,6 @@ export async function auctionSnapshot(payload: Payload, auction: Auction, user: 
 
 export type AuctionSnapshot = Awaited<ReturnType<typeof auctionSnapshot>>
 
-async function sendOutbidEmail(
-  payload: Payload,
-  params: { auctionId: number; previousLeaderId: number; productId: number | null; newAmount: number },
-) {
-  if (process.env.DISABLE_ORDER_EMAILS === 'true') return
-  if (typeof payload?.sendEmail !== 'function') return
-  try {
-    const [leader, product] = await Promise.all([
-      payload.findByID({
-        collection: 'users',
-        id: params.previousLeaderId,
-        depth: 0,
-        disableErrors: true,
-      }),
-      params.productId !== null
-        ? payload.findByID({
-            collection: 'products',
-            id: params.productId,
-            depth: 0,
-            select: { title: true, slug: true },
-            disableErrors: true,
-          })
-        : Promise.resolve(null),
-    ])
-    if (!leader?.email) return
-    const lotUrl = product?.slug
-      ? `${getServerSideURL().replace(/\/+$/, '')}/produtos/${product.slug}`
-      : `${getServerSideURL().replace(/\/+$/, '')}/loja?auction=true`
-    await payload.sendEmail({
-      to: leader.email,
-      subject: 'Seu lance foi superado — Fazenda Lermen',
-      text: [
-        `Olá, ${leader.name?.trim() || 'comprador'}!`,
-        `Outro comprador cobriu o seu lance${product?.title ? ` em "${product.title}"` : ''}.`,
-        `Novo maior lance: ${brlFormatter.format(params.newAmount / 100)}.`,
-        `Acompanhe o leilão e envie um novo lance em: ${lotUrl}`,
-      ].join('\n\n'),
-    })
-  } catch (error) {
-    payload.logger.warn({
-      event: 'auction.outbid_email_failed',
-      auctionId: params.auctionId,
-      err: error,
-    })
-  }
-}
-
 export async function placeBid(
   payload: Payload,
   auctionID: number,
@@ -248,7 +207,7 @@ export async function placeBid(
     const minimum = minimumBid(auction, highest)
     if (amount < minimum)
       throw new APIError('O lance mínimo mudou. Confira o valor atualizado.', 409)
-    await payload.create({
+    const createdBid = await payload.create({
       collection: 'auction-bids',
       req,
       data: {
@@ -267,19 +226,55 @@ export async function placeBid(
     if (productId !== null) {
       await notifyAuctionEventInTx(db, { type: 'bid', productId, auctionId: auctionID })
     }
-    return {
-      previousLeaderId: highest ? relatedID(highest.buyer) : null,
-      productId,
+
+    let notificationId: number | null = null
+    const previousLeaderId = highest ? relatedID(highest.buyer) : null
+    if (previousLeaderId && previousLeaderId !== buyer) {
+      const [leader, product] = await Promise.all([
+        payload.findByID({
+          collection: 'users',
+          id: previousLeaderId,
+          depth: 0,
+          disableErrors: true,
+          req,
+        }),
+        productId !== null
+          ? payload.findByID({
+              collection: 'products',
+              id: productId,
+              depth: 0,
+              select: { title: true, slug: true },
+              disableErrors: true,
+              req,
+            })
+          : Promise.resolve(null),
+      ])
+      if (leader?.email) {
+        notificationId = await enqueueAuctionNotification(
+          payload,
+          buildOutbidNotification({
+            auctionId: auctionID,
+            bidId: createdBid.id,
+            recipientEmail: leader.email,
+            recipientName: leader.name,
+            buyerId: leader.id,
+            productTitle: product?.title,
+            productSlug: product?.slug,
+            newAmount: amount,
+          }),
+          req,
+        )
+      }
     }
+
+    return { notificationId }
   })
 
-  if (outcome?.previousLeaderId && outcome.previousLeaderId !== buyer) {
-    void sendOutbidEmail(payload, {
-      auctionId: auctionID,
-      previousLeaderId: outcome.previousLeaderId,
-      productId: outcome.productId,
-      newAmount: amount,
-    })
+  if (outcome?.notificationId) {
+    // Fast-path delivery after commit; the auction worker retries if this fails or process restarts.
+    void processPendingAuctionNotifications(payload, { ids: [outcome.notificationId] }).catch(
+      () => undefined,
+    )
   }
 }
 
@@ -356,6 +351,11 @@ export async function settleAuction(
       inventory: 0,
       availability: 'reserved',
     })
+    await enqueueAuctionNotification(payload, buildWinningOrderFarmNotification(id, order), req)
+    const buyerNotification = buildWinningOrderBuyerNotification(id, order)
+    if (buyerNotification) {
+      await enqueueAuctionNotification(payload, buyerNotification, req)
+    }
     await notifyAuctionEventInTx(db, { type: 'settled', productId: product, auctionId: id })
     return { order, productId: product }
   })
@@ -366,50 +366,113 @@ export async function settleAuction(
       productId: settled.productId,
     })
     if (options?.sendEmails !== false) {
-      await sendOrderCreatedEmails(payload, settled.order, { auction: true })
+      await processPendingAuctionNotifications(payload, { auctionId: id })
     }
     return settled.order
   }
   return null
 }
 
+export type SettleDueAuctionsResult = {
+  settledCount: number
+  settledIds: number[]
+  failedIds: number[]
+  delayedCount: number
+  oldestDelaySeconds: number
+  notifications: ProcessNotificationsResult
+}
+
 export async function settleDueAuctions(
   payload: Payload,
-  options?: { skipIds?: ReadonlySet<number> },
-): Promise<{ settledCount: number; settledIds: number[]; failedIds: number[] }> {
-  const due = await payload.find({
-    collection: 'auctions',
-    sort: 'endsAt',
-    limit: 100,
-    depth: 0,
-    where: {
-      status: { equals: 'scheduled' },
-      endsAt: { less_than_equal: new Date().toISOString() },
-    },
-  })
+  options?: {
+    skipIds?: ReadonlySet<number>
+    batchSize?: number
+    maxBatches?: number
+    delayedThresholdMs?: number
+    processNotifications?: boolean
+  },
+): Promise<SettleDueAuctionsResult> {
+  const batchSize = Math.max(1, Math.min(200, options?.batchSize ?? 100))
+  const maxBatches = Math.max(1, Math.min(200, options?.maxBatches ?? 50))
+  const excluded = new Set<number>(options?.skipIds ?? [])
   const settledIds: number[] = []
   const failedIds: number[] = []
-  const orders: Order[] = []
+  const nowIso = new Date().toISOString()
 
-  for (const { id } of due.docs) {
-    if (options?.skipIds?.has(id)) continue
-    try {
-      const order = await settleAuction(payload, id, { sendEmails: false })
-      settledIds.push(id)
-      if (order) orders.push(order)
-    } catch (error) {
-      failedIds.push(id)
-      payload.logger.error({ event: 'auction.settlement_failed', auctionId: id, err: error })
+  for (let batch = 0; batch < maxBatches; batch += 1) {
+    const due = await payload.find({
+      collection: 'auctions',
+      sort: 'endsAt',
+      limit: batchSize,
+      depth: 0,
+      where: {
+        status: { equals: 'scheduled' },
+        endsAt: { less_than_equal: nowIso },
+        ...(excluded.size > 0 ? { id: { not_in: [...excluded] } } : {}),
+      },
+    })
+
+    if (due.docs.length === 0) break
+
+    for (const { id } of due.docs) {
+      excluded.add(id)
+      try {
+        await settleAuction(payload, id, { sendEmails: false })
+        settledIds.push(id)
+      } catch (error) {
+        failedIds.push(id)
+        payload.logger.error({ event: 'auction.settlement_failed', auctionId: id, err: error })
+      }
     }
+
+    if (due.docs.length < batchSize) break
   }
 
-  if (orders.length) {
-    void Promise.allSettled(
-      orders.map((order) => sendOrderCreatedEmails(payload, order, { auction: true })),
+  const delayThresholdMs =
+    options?.delayedThresholdMs ??
+    parsePositiveInt(process.env.AUCTION_SETTLEMENT_DELAY_ALERT_MS, 120_000)
+  const delayedBefore = new Date(Date.now() - delayThresholdMs).toISOString()
+  const delayed = await payload.find({
+    collection: 'auctions',
+    sort: 'endsAt',
+    limit: 20,
+    depth: 0,
+    select: { endsAt: true, label: true },
+    where: {
+      status: { equals: 'scheduled' },
+      endsAt: { less_than_equal: delayedBefore },
+    },
+  })
+
+  let oldestDelaySeconds = 0
+  if (delayed.totalDocs > 0) {
+    const oldest = delayed.docs[0]
+    oldestDelaySeconds = Math.max(0, Math.round((Date.now() - Date.parse(oldest.endsAt)) / 1000))
+    payload.logger.error(
+      {
+        event: 'auction.settlement_delayed',
+        delayedCount: delayed.totalDocs,
+        oldestAuctionId: oldest.id,
+        oldestDelaySeconds,
+        sampleAuctionIds: delayed.docs.map((doc) => doc.id),
+      },
+      'One or more due auctions have delayed settlement',
     )
   }
 
-  return { settledCount: settledIds.length, settledIds, failedIds }
+  const notifications =
+    options?.processNotifications === false
+      ? { claimed: 0, sent: 0, retried: 0, failed: 0 }
+      : await drainAuctionNotifications(payload)
+
+  return {
+    settledCount: settledIds.length,
+    settledIds,
+    failedIds,
+    delayedCount: delayed.totalDocs,
+    oldestDelaySeconds,
+    notifications,
+  }
 }
 
 export async function requestApproval(

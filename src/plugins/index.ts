@@ -16,7 +16,12 @@ import { sendServerPurchase } from '@/lib/ga4MeasurementProtocol'
 import { markOrderItemsSold, restoreOrderItems } from '@/lib/inventoryReservation'
 import { sendOrderStatusChangedEmail } from '@/lib/orderNotifications'
 import { ORDER_STATUS_OPTIONS } from '@/lib/orderStatus'
-import { createRateLimiter, getClientIpFromHeaders, parsePositiveInt } from '@/lib/rateLimit'
+import {
+  checkSharedRateLimit,
+  createRateLimiter,
+  getClientIpFromHeaders,
+  parsePositiveInt,
+} from '@/lib/rateLimit'
 import type { Page, Product } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
 
@@ -56,13 +61,19 @@ export const plugins: Plugin[] = [
       },
       hooks: {
         beforeValidate: [
-          ({ data, req }) => {
+          async ({ data, req }) => {
             if (req.headers && process.env.DISABLE_FORM_RATE_LIMIT !== 'true') {
               const defaultMax = process.env.NODE_ENV === 'production' ? 10 : 100
               const maxRequests = parsePositiveInt(process.env.FORM_RATE_LIMIT_MAX, defaultMax)
               const windowMs = parsePositiveInt(process.env.FORM_RATE_LIMIT_WINDOW_MS, 60_000)
               const ip = getClientIpFromHeaders(req.headers)
-              const rate = formRateLimiter.check(`form:${ip}`, maxRequests, windowMs)
+              const rate = await checkSharedRateLimit(
+                req.payload,
+                formRateLimiter,
+                `form:${ip}`,
+                maxRequests,
+                windowMs,
+              )
               if (!rate.allowed) {
                 throw new APIError('Muitas mensagens enviadas. Aguarde um instante.', 429)
               }
