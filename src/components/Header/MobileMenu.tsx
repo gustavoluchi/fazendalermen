@@ -84,6 +84,9 @@ export function MobileMenu({ menu }: Props) {
                 <Link href="/pedidos">Pedidos</Link>
               </li>
               <li>
+                <Link href="/minha-conta/leiloes">Meus leilões</Link>
+              </li>
+              <li>
                 <Link href="/minha-conta">Gerenciar conta</Link>
               </li>
               {Array.isArray(user.roles) && user.roles.includes('admin') ? (

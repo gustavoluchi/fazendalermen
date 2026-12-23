@@ -29,6 +29,7 @@ export const Search: React.FC<Props> = ({ className }) => {
     } else {
       newParams.delete('q')
     }
+    newParams.delete('page')
 
     router.push(createUrl('/loja', newParams), { scroll: false })
   }
@@ -42,7 +43,7 @@ export const Search: React.FC<Props> = ({ className }) => {
         key={searchParams?.get('q')}
         aria-label="Buscar produtos"
         name="search"
-        placeholder="Buscar produtos..."
+        placeholder="Buscar por nome, tatuagem, registro ou genealogia..."
         type="text"
       />
       <button

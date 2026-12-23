@@ -1,4 +1,4 @@
-@import '@payloadcms/ui/scss';
+@import "@payloadcms/ui/scss";
 
 .dashboard .before-dashboard {
   margin-bottom: base(1.5);
@@ -31,12 +31,53 @@
     opacity: 0.85;
   }
 
-  &__analytics {
+  &__analytics,
+  &__inbox {
     margin: base(0.75) 0;
     padding: base(0.75) base(1);
     border: 1px solid var(--theme-elevation-150);
     border-radius: 6px;
     background: var(--theme-elevation-50);
+  }
+
+  &__inbox-group {
+    margin-top: base(0.5);
+
+    & ul {
+      list-style: none;
+      margin: base(0.25) 0 0;
+      padding: 0;
+    }
+
+    & li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: base(0.5);
+      padding: 3px 0;
+      font-size: 0.88rem;
+      border-top: 1px solid var(--theme-elevation-100);
+    }
+  }
+
+  &__inbox-heading {
+    font-size: 0.82rem;
+    color: var(--theme-elevation-700);
+  }
+
+  &__inbox-wa {
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &__kpi--link {
+    text-decoration: none;
+    color: inherit;
+
+    &:hover {
+      border-color: var(--theme-elevation-350);
+    }
   }
 
   &__analytics-title {

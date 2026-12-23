@@ -60,10 +60,14 @@ export function AuctionPanel({
     nonce: string
   }>()
   const [busy, setBusy] = useState(false)
+  const [extendedNotice, setExtendedNotice] = useState('')
   const inFlight = useRef(false)
   const confirmationRef = useRef<HTMLElement | null>(null)
   const amountInputRef = useRef<HTMLInputElement | null>(null)
   const snapshotRef = useRef<AuctionSnapshot | undefined>(initialSnapshot)
+  const previousEndsAtRef = useRef<{ id: number; endsAt: string } | null>(
+    initialSnapshot ? { id: initialSnapshot.id, endsAt: initialSnapshot.endsAt } : null,
+  )
   const serverOffset = useRef(initialSnapshot ? initialSnapshot.now - Date.now() : 0)
   const lastZeroRefreshKey = useRef('')
   const terminalFetched = useRef(false)
@@ -300,6 +304,22 @@ export function AuctionPanel({
     }
   }, [hasConfirmation])
 
+  const snapshotId = snapshot?.id
+  useEffect(() => {
+    if (!snapshotId || !endsAt) return
+    const prev = previousEndsAtRef.current
+    if (prev && prev.id === snapshotId) {
+      if (phase === 'open' && Date.parse(endsAt) > Date.parse(prev.endsAt)) {
+        setExtendedNotice('Prazo estendido em 2 minutos por lance nos instantes finais.')
+      } else if (isTerminal(phase)) {
+        setExtendedNotice('')
+      }
+    } else {
+      setExtendedNotice('')
+    }
+    previousEndsAtRef.current = { id: snapshotId, endsAt }
+  }, [snapshotId, endsAt, phase])
+
   function cancelConfirmation() {
     setConfirmation(undefined)
     window.requestAnimationFrame(() => {
@@ -427,6 +447,11 @@ export function AuctionPanel({
                 </p>
               )}
               <p>Um lance nos últimos 2 minutos reinicia a contagem em 2 minutos.</p>
+              {extendedNotice && snapshot.phase === 'open' ? (
+                <p role="status" aria-live="polite" className="mt-1 font-medium text-amber-700">
+                  {extendedNotice}
+                </p>
+              ) : null}
             </div>
           )}
           {canApply && snapshot.approval === 'pending' && (
@@ -514,14 +539,32 @@ export function AuctionPanel({
                     </section>
                   ) : (
                     <div className="space-y-3">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={seconds === 0}
-                        onClick={() => prepareAmount(snapshot.minimum)}
-                      >
-                        Dar lance mínimo ({currency.format(snapshot.minimum / 100)})
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={seconds === 0}
+                          onClick={() => prepareAmount(snapshot.minimum)}
+                        >
+                          Lance mínimo ({currency.format(snapshot.minimum / 100)})
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={seconds === 0}
+                          onClick={() => prepareAmount(snapshot.minimum + snapshot.increment)}
+                        >
+                          +1× ({currency.format((snapshot.minimum + snapshot.increment) / 100)})
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={seconds === 0}
+                          onClick={() => prepareAmount(snapshot.minimum + snapshot.increment * 2)}
+                        >
+                          +2× ({currency.format((snapshot.minimum + snapshot.increment * 2) / 100)})
+                        </Button>
+                      </div>
                       <form onSubmit={prepare} className="space-y-2">
                         <label className="block text-sm" htmlFor={amountId}>
                           Seu lance em reais

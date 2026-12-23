@@ -4,15 +4,32 @@ import type React from 'react'
 import { TrackedProductLink } from '@/components/analytics/TrackedLink'
 import { Media } from '@/components/Media'
 import { Price } from '@/components/Price'
+import type { AuctionCardSummary, AuctionPhase } from '@/lib/auctions/service'
 import { AVAILABILITY_LABELS } from '@/lib/livestock'
 import { getOffers } from '@/lib/offers'
 import type { Product } from '@/payload-types'
 
 type Props = {
   product: Partial<Product>
+  auctionSummary?: AuctionCardSummary
 }
 
-export const ProductGridItem: React.FC<Props> = ({ product }) => {
+const AUCTION_PHASE_LABELS: Record<AuctionPhase, string> = {
+  upcoming: 'Em breve',
+  open: 'Leilão aberto',
+  settling: 'Encerrando',
+  sold: 'Arrematado',
+  noBids: 'Encerrado',
+  cancelled: 'Cancelado',
+}
+
+const shortDateFormatter = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+})
+
+export const ProductGridItem: React.FC<Props> = ({ product, auctionSummary }) => {
   const { gallery, title, livestock, availability, featured, negotiablePrice } = product
 
   const { low: price, high } = getOffers(product)
@@ -20,12 +37,31 @@ export const ProductGridItem: React.FC<Props> = ({ product }) => {
   const image =
     gallery?.[0]?.image && typeof gallery[0]?.image !== 'string' ? gallery[0]?.image : false
 
+  const auctionBadgeLabel =
+    product.auctionOnly && auctionSummary ? AUCTION_PHASE_LABELS[auctionSummary.phase] : null
+
   const statusBadge =
     availability === 'sold' || availability === 'reserved'
       ? AVAILABILITY_LABELS[availability]
-      : featured
-        ? 'Destaque'
-        : null
+      : auctionBadgeLabel
+        ? auctionBadgeLabel
+        : featured
+          ? 'Destaque'
+          : null
+
+  const badgeTone =
+    availability === 'sold'
+      ? 'bg-destructive text-destructive-foreground'
+      : availability === 'reserved'
+        ? 'bg-amber-600 text-white'
+        : auctionBadgeLabel && auctionSummary?.phase === 'open'
+          ? 'bg-emerald-700 text-white'
+          : auctionBadgeLabel &&
+              (auctionSummary?.phase === 'sold' ||
+                auctionSummary?.phase === 'noBids' ||
+                auctionSummary?.phase === 'cancelled')
+            ? 'bg-muted text-muted-foreground'
+            : 'bg-primary text-primary-foreground'
 
   return (
     <TrackedProductLink
@@ -55,11 +91,7 @@ export const ProductGridItem: React.FC<Props> = ({ product }) => {
           <span
             className={clsx(
               'absolute top-3 left-3 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium tracking-wider uppercase',
-              availability === 'sold'
-                ? 'bg-destructive text-destructive-foreground'
-                : availability === 'reserved'
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-primary text-primary-foreground',
+              badgeTone,
             )}
           >
             {statusBadge}
@@ -79,7 +111,21 @@ export const ProductGridItem: React.FC<Props> = ({ product }) => {
           <div>{title}</div>
 
           {product.auctionOnly ? (
-            <span className="text-right text-sm">Leilão online</span>
+            auctionSummary && auctionSummary.phase !== 'cancelled' ? (
+              <div className="shrink-0 text-right font-mono text-sm">
+                <span className="text-muted-foreground block text-[11px]">
+                  {auctionSummary.amount !== null ? 'Maior lance' : 'Lance inicial'}
+                </span>
+                <Price amount={auctionSummary.amount ?? auctionSummary.openingBid} />
+                {auctionSummary.bidCount > 0 ? (
+                  <span className="text-muted-foreground block text-[11px]">
+                    {auctionSummary.bidCount} {auctionSummary.bidCount === 1 ? 'lance' : 'lances'}
+                  </span>
+                ) : null}
+              </div>
+            ) : (
+              <span className="text-right text-sm">Leilão online</span>
+            )
           ) : (
             typeof price === 'number' && (
               <div className="shrink-0 text-right font-mono text-sm">
@@ -92,6 +138,15 @@ export const ProductGridItem: React.FC<Props> = ({ product }) => {
             )
           )}
         </div>
+        {product.auctionOnly &&
+        auctionSummary &&
+        (auctionSummary.phase === 'upcoming' || auctionSummary.phase === 'open') ? (
+          <p className="text-muted-foreground text-xs">
+            {auctionSummary.phase === 'upcoming'
+              ? `Abre em ${shortDateFormatter.format(new Date(auctionSummary.startsAt))}`
+              : `Encerra em ${shortDateFormatter.format(new Date(auctionSummary.endsAt))}`}
+          </p>
+        ) : null}
       </div>
     </TrackedProductLink>
   )

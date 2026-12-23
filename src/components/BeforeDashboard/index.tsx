@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 import { isDestructiveSeedAllowed } from '@/lib/security'
 import { AnalyticsSummaryCard } from './AnalyticsSummaryCard'
 import { AuctionHealthAlert } from './AuctionHealthAlert'
+import { OperationalInbox } from './OperationalInbox'
 import { SeedButton } from './SeedButton'
 import './index.scss'
 
@@ -18,6 +19,9 @@ export const BeforeDashboard: React.FC = () => {
       </Banner>
       <Suspense fallback={null}>
         <AuctionHealthAlert />
+      </Suspense>
+      <Suspense fallback={null}>
+        <OperationalInbox />
       </Suspense>
       <Suspense fallback={null}>
         <AnalyticsSummaryCard />

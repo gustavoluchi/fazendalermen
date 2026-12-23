@@ -69,6 +69,223 @@ export async function buyerApproval(payload: Payload, buyer: number) {
   ).docs[0]
 }
 
+export type AuctionPhase = 'upcoming' | 'open' | 'settling' | 'sold' | 'noBids' | 'cancelled'
+
+export type AuctionCardSummary = {
+  id: number
+  phase: AuctionPhase
+  openingBid: number
+  amount: number | null
+  bidCount: number
+  startsAt: string
+  endsAt: string
+}
+
+export type BuyerAuctionActivityItem = {
+  auctionId: number
+  productId: number | null
+  productTitle: string
+  productSlug: string | null
+  phase: AuctionPhase
+  startsAt: string
+  endsAt: string
+  openingBid: number
+  currentAmount: number | null
+  userHighestBid: number
+  leading: boolean
+  orderId: number | null
+  orderCancelled: boolean
+}
+
+export type BuyerAuctionActivity = {
+  approvalStatus: 'unverified' | 'unrequested' | 'pending' | 'approved' | 'declined' | 'revoked'
+  items: BuyerAuctionActivityItem[]
+}
+
+function computeAuctionPhase(auction: Auction, nowMs: number): AuctionPhase {
+  const status = auction.status ?? 'scheduled'
+  if (status !== 'scheduled') return status
+  if (nowMs < Date.parse(auction.startsAt)) return 'upcoming'
+  if (nowMs >= Date.parse(auction.endsAt)) return 'settling'
+  return 'open'
+}
+
+export async function latestAuctionSummaries(
+  payload: Payload,
+  productIds: number[],
+): Promise<Map<number, AuctionCardSummary>> {
+  const map = new Map<number, AuctionCardSummary>()
+  const uniqueProductIds = Array.from(
+    new Set(productIds.filter((id) => Number.isFinite(id) && id > 0)),
+  )
+  if (uniqueProductIds.length === 0) return map
+
+  const auctionsResult = await payload.find({
+    collection: 'auctions',
+    where: { product: { in: uniqueProductIds } },
+    sort: '-id',
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  const latestByProduct = new Map<number, Auction>()
+  for (const auction of auctionsResult.docs) {
+    if (!auction.product) continue
+    const pid = relatedID(auction.product)
+    if (!latestByProduct.has(pid)) {
+      latestByProduct.set(pid, auction)
+    }
+  }
+
+  const auctionIds = Array.from(latestByProduct.values()).map((a) => a.id)
+  const bidStats = new Map<number, { maxAmount: number; count: number }>()
+
+  if (auctionIds.length > 0) {
+    const bidsResult = await payload.find({
+      collection: 'auction-bids',
+      where: { auction: { in: auctionIds } },
+      pagination: false,
+      depth: 0,
+      select: { auction: true, amount: true },
+      overrideAccess: true,
+    })
+
+    for (const bid of bidsResult.docs) {
+      if (!bid.auction) continue
+      const aid = relatedID(bid.auction)
+      const prev = bidStats.get(aid)
+      if (!prev) {
+        bidStats.set(aid, { maxAmount: bid.amount, count: 1 })
+      } else {
+        bidStats.set(aid, {
+          maxAmount: Math.max(prev.maxAmount, bid.amount),
+          count: prev.count + 1,
+        })
+      }
+    }
+  }
+
+  const now = Date.now()
+  for (const [productId, auction] of latestByProduct.entries()) {
+    const stats = bidStats.get(auction.id)
+    map.set(productId, {
+      id: auction.id,
+      phase: computeAuctionPhase(auction, now),
+      openingBid: auction.openingBid,
+      amount: stats ? stats.maxAmount : null,
+      bidCount: stats ? stats.count : 0,
+      startsAt: auction.startsAt,
+      endsAt: auction.endsAt,
+    })
+  }
+
+  return map
+}
+
+export async function buyerAuctionActivity(
+  payload: Payload,
+  user: User,
+): Promise<BuyerAuctionActivity> {
+  const [approval, userBidsResult] = await Promise.all([
+    buyerApproval(payload, user.id),
+    payload.find({
+      collection: 'auction-bids',
+      where: { buyer: { equals: user.id } },
+      sort: '-amount',
+      pagination: false,
+      depth: 0,
+      select: { auction: true, amount: true, createdAt: true },
+      overrideAccess: true,
+    }),
+  ])
+
+  const approvalStatus: BuyerAuctionActivity['approvalStatus'] = user.emailVerified
+    ? (approval?.status ?? 'unrequested')
+    : 'unverified'
+
+  const userHighestByAuction = new Map<number, number>()
+  for (const bid of userBidsResult.docs) {
+    if (!bid.auction) continue
+    const aid = relatedID(bid.auction)
+    const prev = userHighestByAuction.get(aid)
+    if (prev === undefined || bid.amount > prev) {
+      userHighestByAuction.set(aid, bid.amount)
+    }
+  }
+
+  const auctionIds = Array.from(userHighestByAuction.keys())
+  if (auctionIds.length === 0) {
+    return { approvalStatus, items: [] }
+  }
+
+  const [auctionsResult, allBidsResult] = await Promise.all([
+    payload.find({
+      collection: 'auctions',
+      where: { id: { in: auctionIds } },
+      pagination: false,
+      depth: 1,
+      overrideAccess: true,
+    }),
+    payload.find({
+      collection: 'auction-bids',
+      where: { auction: { in: auctionIds } },
+      sort: '-amount',
+      pagination: false,
+      depth: 0,
+      select: { auction: true, buyer: true, amount: true },
+      overrideAccess: true,
+    }),
+  ])
+
+  const leaderByAuction = new Map<number, { buyerId: number; amount: number }>()
+  for (const bid of allBidsResult.docs) {
+    if (!bid.auction || !bid.buyer) continue
+    const aid = relatedID(bid.auction)
+    const prev = leaderByAuction.get(aid)
+    if (!prev || bid.amount > prev.amount) {
+      leaderByAuction.set(aid, { buyerId: relatedID(bid.buyer), amount: bid.amount })
+    }
+  }
+
+  const now = Date.now()
+  const activePhases = new Set<AuctionPhase>(['open', 'upcoming', 'settling'])
+  const items: BuyerAuctionActivityItem[] = auctionsResult.docs.map((auction) => {
+    const productObj =
+      auction.product && typeof auction.product === 'object' ? auction.product : null
+    const orderObj = auction.order && typeof auction.order === 'object' ? auction.order : null
+    const orderId = auction.order ? relatedID(auction.order) : null
+    const orderCancelled = orderObj?.status === 'cancelled' || orderObj?.status === 'refunded'
+    const leader = leaderByAuction.get(auction.id)
+    const leading = Boolean(leader && leader.buyerId === user.id)
+
+    return {
+      auctionId: auction.id,
+      productId: auction.product ? relatedID(auction.product) : null,
+      productTitle: productObj?.title ?? `Leilão #${auction.id}`,
+      productSlug: productObj?.slug ?? null,
+      phase: computeAuctionPhase(auction, now),
+      startsAt: auction.startsAt,
+      endsAt: auction.endsAt,
+      openingBid: auction.openingBid,
+      currentAmount: leader?.amount ?? null,
+      userHighestBid: userHighestByAuction.get(auction.id) ?? 0,
+      leading,
+      orderId: leading && orderId && !orderCancelled ? orderId : null,
+      orderCancelled,
+    }
+  })
+
+  items.sort((a, b) => {
+    const aActive = activePhases.has(a.phase) ? 0 : 1
+    const bActive = activePhases.has(b.phase) ? 0 : 1
+    if (aActive !== bActive) return aActive - bActive
+    return Date.parse(b.endsAt) - Date.parse(a.endsAt)
+  })
+
+  return { approvalStatus, items }
+}
+
 export async function auctionSnapshot(payload: Payload, auction: Auction, user: User | null) {
   const [recentResult, bidCountResult, approval, orderDoc] = await Promise.all([
     payload.find({

@@ -10,6 +10,7 @@ import { trackViewItem } from '@/lib/analytics'
 import type { AuctionSnapshot } from '@/lib/auctions/service'
 import { AVAILABILITY_LABELS, formatAnimalAge, PREGNANCY_LABELS, SEX_LABELS } from '@/lib/livestock'
 import { getOffers } from '@/lib/offers'
+import { parseVideoEmbedUrl } from '@/lib/videoEmbed'
 import type { Media, Product } from '@/payload-types'
 import { formatDateTime } from '@/utilities/formatDateTime'
 import { AuctionPanel } from './AuctionPanel'
@@ -208,6 +209,27 @@ export function ProductDescription({
                 )
               }
               if (item.externalUrl) {
+                const embed = parseVideoEmbedUrl(item.externalUrl)
+                if (embed) {
+                  return (
+                    <figure key={item.id ?? index} className="space-y-1">
+                      {item.title ? (
+                        <figcaption className="text-sm font-medium">{item.title}</figcaption>
+                      ) : null}
+                      <div className="aspect-video w-full overflow-hidden rounded-lg border">
+                        <iframe
+                          className="size-full"
+                          src={embed.embedUrl}
+                          title={item.title || 'Vídeo do animal'}
+                          loading="lazy"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          referrerPolicy="strict-origin-when-cross-origin"
+                        />
+                      </div>
+                    </figure>
+                  )
+                }
                 return (
                   <a
                     key={item.id ?? index}

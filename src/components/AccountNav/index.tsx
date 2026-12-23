@@ -41,6 +41,19 @@ export const AccountNav: React.FC<Props> = ({ canManageMcp = false, className })
           </Button>
         </li>
 
+        <li>
+          <Button
+            asChild
+            variant="link"
+            className={clsx('text-primary/50 hover:text-primary hover:no-underline', {
+              'text-primary':
+                pathname === '/minha-conta/leiloes' || pathname.startsWith('/minha-conta/leiloes/'),
+            })}
+          >
+            <Link href="/minha-conta/leiloes">Meus leilões</Link>
+          </Button>
+        </li>
+
         {canManageMcp ? (
           <li>
             <Button
