@@ -22,13 +22,13 @@ export async function Footer() {
   return (
     <footer className="text-muted-foreground text-sm">
       <div className="container">
-        <div className="border-border flex w-full flex-col gap-6 border-t py-12 text-sm md:flex-row md:gap-12">
-          <div className="max-w-xs space-y-2">
-            <Link className="text-foreground flex items-center gap-2.5 md:pt-1" href="/">
-              <LogoIcon className="size-7" />
+        <div className="border-border grid grid-cols-2 items-start gap-x-5 gap-y-8 border-t py-10 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-10 md:py-12 lg:gap-x-16">
+          <div className="col-span-full max-w-sm space-y-3 md:col-span-1">
+            <Link className="text-foreground flex w-fit items-center gap-2.5" href="/">
+              <LogoIcon className="size-7 shrink-0" />
               <span className="text-base font-semibold tracking-tight">Fazenda Lermen</span>
             </Link>
-            <p className="text-muted-foreground text-xs leading-relaxed">
+            <p className="leading-relaxed">
               Empresa familiar administrada por Renato Lermen. Pecuária Angus e Red Angus PO, ovinos
               Texel afixo REAL, cavalo Crioulo afixo GILAR e agricultura de arroz e soja.
             </p>
@@ -36,7 +36,7 @@ export async function Footer() {
           </div>
           <Suspense
             fallback={
-              <div className="flex h-[188px] w-[200px] flex-col gap-2">
+              <div className="flex w-full max-w-40 flex-col gap-2">
                 <div className={skeleton} />
                 <div className={skeleton} />
                 <div className={skeleton} />
@@ -48,8 +48,8 @@ export async function Footer() {
           >
             <FooterMenu menu={menu} />
           </Suspense>
-          <nav aria-label="Informações e políticas" className="flex flex-col gap-2 text-sm">
-            <p className="text-foreground font-medium">Informações</p>
+          <nav aria-label="Informações e políticas" className="flex flex-col items-start gap-2">
+            <p className="text-foreground flex min-h-7 items-center font-medium">Informações</p>
             <Link className="underline-offset-4 hover:underline" href="/como-comprar">
               Como comprar
             </Link>
