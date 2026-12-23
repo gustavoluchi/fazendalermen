@@ -8,6 +8,7 @@ import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { GA_MEASUREMENT_ID } from '@/lib/analytics'
+import { brandIcons } from '@/lib/brandIcons'
 import { email as farmEmail, phone as farmPhone } from '@/lib/farmContact'
 import { Providers } from '@/providers'
 import { getServerSideURL } from '@/utilities/getURL'
@@ -44,6 +45,7 @@ const twitterSite = TWITTER_SITE ? ensureStartsWith(TWITTER_SITE, 'https://') : 
 } */
 
 export const metadata = {
+  icons: brandIcons,
   metadataBase: new URL(getServerSideURL()),
   title: {
     default: 'Fazenda Lermen — Genética Angus, Texel REAL & Crioulo GILAR',
@@ -74,7 +76,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <head>
         <InitConsent />
-        <link href="/favicon.ico" rel="icon" sizes="32x32" />
         <script
           // biome-ignore lint/security/noDangerouslySetInnerHtml: Escaped JSON-LD structured data for SEO
           dangerouslySetInnerHTML={{

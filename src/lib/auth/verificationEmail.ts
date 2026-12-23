@@ -46,7 +46,7 @@ export function verificationEmail(baseURL: string, token: string, verificationUR
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#faf8f0;border-radius:16px">
 <tr><td align="center" style="padding:32px 24px 24px">
-<img src="${link.origin}/sol-lermen.png" width="60" height="48" alt="" style="display:block">
+<img src="${link.origin}/simbolo-lermen.png" width="48" height="48" alt="" style="display:block">
 <div style="font:bold 22px Georgia,serif;margin:8px 0 28px">Fazenda Lermen</div>
 <div style="color:#895825;font:bold 11px Arial,sans-serif;letter-spacing:2px">MINHA CONTA</div>
 <h1 style="font:32px/1.2 Georgia,serif;margin:10px 0 16px">Confirme seu e-mail</h1>

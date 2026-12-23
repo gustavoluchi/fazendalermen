@@ -3,7 +3,7 @@
   border-radius: unset;
 
   &::after {
-    content: '';
+    content: "";
     position: absolute;
     bottom: -2px;
     left: 0;
@@ -50,7 +50,7 @@
 }
 .farm-brand {
   font:
-    34px/0.94 Georgia,
+    34px / 0.94 Georgia,
     serif;
   letter-spacing: -1px;
 }
@@ -58,7 +58,7 @@
   display: block;
   text-transform: uppercase;
   font:
-    500 10px/1.6 var(--font-geist-sans),
+    500 10px / 1.6 var(--font-geist-sans),
     sans-serif;
   letter-spacing: 4px;
   text-align: center;
@@ -139,7 +139,7 @@
   .farm-brand small {
     font-size: 8px;
   }
-  .farm-brand svg {
+  .farm-brand img {
     width: 44px;
   }
   .farm-tools button,

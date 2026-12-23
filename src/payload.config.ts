@@ -30,6 +30,7 @@ import { Users } from '@/collections/Users'
 import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
 import { betterAuthOptions, buildBetterAuthOptions, getAuthBaseURL } from '@/lib/auth/options'
+import { brandIcons } from '@/lib/brandIcons'
 import { createEmailAdapter } from '@/lib/emailAdapter'
 import { isFirstUserAdminAllowed } from '@/lib/security'
 import { createPayloadLogger } from '@/utilities/logger'
@@ -67,6 +68,7 @@ const betterAuthCollectionLabels: Record<string, { singular: string; plural: str
 
 export default buildConfig({
   admin: {
+    meta: { icons: brandIcons },
     components: {
       // The `BeforeLogin` component renders a message that you see while logging into your admin panel.
       // Feel free to delete this at any time. Simply remove the line below and the import `BeforeLogin` statement on line 15.
