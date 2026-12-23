@@ -1,0 +1,15 @@
+[Unit]
+Description=Fazenda Lermen auction worker and application checks
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/fazenda-monitor.env
+StateDirectory=fazenda-monitor
+ExecStart=/usr/local/sbin/fazenda-monitor
+TimeoutStartSec=150
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

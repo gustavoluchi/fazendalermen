@@ -97,7 +97,23 @@ ssh -N -L 127.0.0.1:15080:127.0.0.1:5080 usuario@servidor
 
 ### Topologia de implantação
 
-O `compose.coolify.yaml` sobe três serviços:
+Em produção o Coolify usa o Dockerfile da branch `deploy/production`. O host ARM executa o timer `fazenda-monitor.timer` a cada minuto. Ele acompanha a imagem do contêiner web saudável e cria o `fazenda-auction-worker` na rede `coolify`, sem portas publicadas. O Docker reinicia o processo se ele sair. O monitor substitui o contêiner quando o heartbeat falha ou quando o Coolify troca a instância web.
+
+Para reinstalar, copie `scripts/production/` ao host. Em `/etc/fazenda-monitor.env` (root, modo 0600), defina `WEB_UUID` com o UUID do app, `DB_PREFIX` com o prefixo do contêiner PostgreSQL incluindo o hífen final e `ALERT_TO` com o e-mail do operador. O monitor lê as variáveis do Docker localmente. Restrinja a instalação ao administrador do host.
+
+```sh
+sudo install -m 0755 monitor.py /usr/local/sbin/fazenda-monitor
+sudo install -m 0644 fazenda-monitor.service fazenda-monitor.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now fazenda-monitor.timer
+sudo systemctl start fazenda-monitor.service
+sudo journalctl -u fazenda-monitor.service -n 10
+sudo docker exec fazenda-auction-worker node scripts/auction-worker-health.cjs
+```
+
+O monitor verifica atrasos de encerramento superiores a dois minutos, falhas definitivas, notificações atrasadas por cinco minutos e erros dos últimos cinco minutos no OpenObserve. Envia e-mail via Resend na mudança de estado e repete falhas persistentes a cada hora. A queda completa do host ou do Resend exige monitoramento externo. Para manutenção, desative o timer antes de parar o worker. Para voltar ao Compose, desative o timer e remova o worker gerenciado antes de ativar outro consumidor.
+
+O `compose.coolify.yaml` oferece uma implantação alternativa com três serviços:
 
 - `app`: servidor Next.js + Payload CMS (porta interna `3000`, executa `pnpm payload migrate` na subida).
 - `auction-worker`: processo dedicado executando `pnpm exec tsx scripts/close-auctions.ts`, responsável por encerrar leilões vencidos com paginação segura (filtrando IDs em backoff antes do `LIMIT`) e drenar a fila persistente `auction-notifications`.
@@ -142,7 +158,7 @@ Configure alertas para os seguintes eventos estruturados:
    - Pelo painel: abra `/admin/collections/auction-notifications`, filtre por `status = Falha definitiva`, leia o campo `Último erro`, altere `Situação` de `Falha definitiva` para `Pendente` e salve (o sistema zera `attempts` e `lastError` automaticamente).
 3. **Verificar proxy reverso e rate limiting**:
    - Confirme no Caddy/Traefik do Coolify que `X-Forwarded-For` e/ou `X-Real-IP` são sobrescritos/acrescentados na borda pública.
-   - Se houver CDN na frente do proxy (ex.: Cloudflare), ajuste `RATE_LIMIT_TRUSTED_PROXY_HOPS=2` ou defina `RATE_LIMIT_IP_HEADER=cf-connecting-ip`.
+   - Na origem restrita à Cloudflare, use `RATE_LIMIT_IP_HEADER=cf-connecting-ip`. Revalide a origem antes de abrir outra rota de entrada. Determine a quantidade de proxies pelo caminho efetivo do cabeçalho.
    - Inspecione contadores ativos no banco: `SELECT key, count, reset_at FROM rate_limit_buckets ORDER BY reset_at DESC LIMIT 20;`.
 
 ### Responsáveis por falhas de encerramento e venda
