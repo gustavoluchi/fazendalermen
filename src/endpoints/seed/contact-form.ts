@@ -1,7 +1,9 @@
 import type { RequiredDataFromCollectionSlug } from 'payload'
+import { email } from '../../lib/farmContact'
 import { heading, paragraph, richText } from './richText'
 
 export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = () => {
+  const emailFrom = `Fazenda Lermen <${email}>`
   return {
     confirmationMessage: richText([
       heading('h2', 'Mensagem enviada com sucesso!'),
@@ -12,7 +14,7 @@ export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = ()
     confirmationType: 'message',
     emails: [
       {
-        emailFrom: '"Fazenda Lermen" <contato@fazendalermen.com.br>',
+        emailFrom,
         emailTo: '{{email}}',
         message: richText([
           paragraph(
@@ -22,8 +24,8 @@ export const contactFormData: () => RequiredDataFromCollectionSlug<'forms'> = ()
         subject: 'Recebemos sua mensagem — Fazenda Lermen',
       },
       {
-        emailFrom: '"Fazenda Lermen" <contato@fazendalermen.com.br>',
-        emailTo: 'fazendalermen@hotmail.com',
+        emailFrom,
+        emailTo: email,
         message: richText([
           paragraph('Nova mensagem recebida pelo formulário de contato do site:'),
           paragraph('Nome: {{full-name}}'),

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { contactFormData } from '@/endpoints/seed/contact-form'
+import { email } from '@/lib/farmContact'
 import {
   createEmailAdapter,
   DEFAULT_EMAIL_FROM_ADDRESS,
@@ -58,5 +60,18 @@ describe('createEmailAdapter', () => {
     expect(nodemailer.name).toBe('nodemailer')
     expect(nodemailer.defaultFromAddress).toBe('pedidos@fazendalermen.com.br')
     expect(nodemailer.defaultFromName).toBe('Equipe Fazenda Lermen')
+  })
+})
+
+describe('farm contact emails', () => {
+  it('sends a receipt to the visitor and a notification to the public farm address', () => {
+    expect(email).toBe('contato@fazendalermen.com.br')
+    expect(DEFAULT_EMAIL_FROM_ADDRESS).toBe(email)
+    expect(DEFAULT_EMAIL_FROM_NAME).toBe('Fazenda Lermen')
+    const emailFrom = `Fazenda Lermen <${email}>`
+    expect(contactFormData().emails).toMatchObject([
+      { emailFrom, emailTo: '{{email}}' },
+      { emailFrom, emailTo: email },
+    ])
   })
 })

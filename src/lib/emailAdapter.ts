@@ -1,8 +1,9 @@
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { resendAdapter } from '@payloadcms/email-resend'
 import type { Config } from 'payload'
+import { email } from './farmContact'
 
-export const DEFAULT_EMAIL_FROM_ADDRESS = 'contato@fazendalermen.com.br'
+export const DEFAULT_EMAIL_FROM_ADDRESS = email
 export const DEFAULT_EMAIL_FROM_NAME = 'Fazenda Lermen'
 
 export function createEmailAdapter(

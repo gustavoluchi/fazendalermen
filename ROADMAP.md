@@ -153,7 +153,7 @@ Prioridade crítica. Os contatos públicos já são exibidos.
 
 | Canal | Situação |
 |---|---|
-| fazendalermen@hotmail.com | ✅ Adicionado |
+| contato@fazendalermen.com.br | ✅ Adicionado |
 | (51) 99328-0193 | ✅ Adicionado |
 | WhatsApp | ✅ Adicionado |
 | Formulário de contato | 🟡 Parcialmente configurado |
@@ -161,7 +161,7 @@ Prioridade crítica. Os contatos públicos já são exibidos.
 | Notificações de pedidos | ⬜ Pendente |
 
 - [ ] Configurar credenciais SMTP de produção.
-- [x] Enviar mensagens do formulário para fazendalermen@hotmail.com.
+- [x] Enviar mensagens do formulário para contato@fazendalermen.com.br.
 - [ ] Verificar o domínio remetente e a autenticação de e-mail.
 - [ ] Testar e-mails de recuperação de senha.
 - [ ] Testar e-mails de confirmação aos clientes.

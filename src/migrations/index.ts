@@ -9,6 +9,7 @@ import * as migration_20261222_210000_revise_farm_content from './20261222_21000
 import * as migration_20261222_213000_add_ga4_attribution from './20261222_213000_add_ga4_attribution'
 import * as migration_20261222_220000_add_user_phone from './20261222_220000_add_user_phone'
 import * as migration_20261223_150000_auction_reliability from './20261223_150000_auction_reliability'
+import * as migration_20261223_160000_farm_email from './20261223_160000_farm_email'
 
 export const migrations = [
   {
@@ -65,5 +66,10 @@ export const migrations = [
     up: migration_20261223_150000_auction_reliability.up,
     down: migration_20261223_150000_auction_reliability.down,
     name: '20261223_150000_auction_reliability',
+  },
+  {
+    up: migration_20261223_160000_farm_email.up,
+    down: migration_20261223_160000_farm_email.down,
+    name: '20261223_160000_farm_email',
   },
 ]
