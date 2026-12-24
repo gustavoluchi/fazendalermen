@@ -67,7 +67,7 @@ export default async function Page({ params }: Args) {
   if (slug === 'home' && hero.type === 'highImpact') return <FarmHome hero={hero} layout={layout} />
 
   const isFarm = slug === 'a-fazenda'
-  const blocks = layout
+  const rawBlocks = layout
     .filter((block) => !(slug === 'contato' && block.blockType === 'formBlock'))
     .filter((block) => !(isFarm && block.blockType === 'mediaBlock'))
     .map((block) => {
@@ -77,6 +77,34 @@ export default async function Page({ params }: Args) {
         links: block.links?.filter(({ link }) => link.label !== 'Falar com Renato Lermen'),
       }
     })
+
+  // Keep `forms` admin-only on the REST API while rendering FormBlocks on published pages without exposing email configs.
+  const needsFormLookup = rawBlocks.some(
+    (block) => block.blockType === 'formBlock' && typeof block.form === 'number',
+  )
+  const formPayload = needsFormLookup ? await getPayload({ config: configPromise }) : null
+  const blocks = await Promise.all(
+    rawBlocks.map(async (block) => {
+      if (block.blockType !== 'formBlock') return block
+      const formDoc =
+        typeof block.form === 'number' && formPayload
+          ? await formPayload.findByID({
+              collection: 'forms',
+              id: block.form,
+              depth: 0,
+              disableErrors: true,
+              overrideAccess: true,
+            })
+          : block.form && typeof block.form === 'object'
+            ? block.form
+            : null
+      if (!formDoc) return block
+      return {
+        ...block,
+        form: { ...formDoc, emails: undefined },
+      }
+    }),
+  )
 
   return (
     <article

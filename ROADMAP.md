@@ -295,8 +295,8 @@ Prioridade crítica.
 - [ ] Remover usuários, pedidos e transações de demonstração.
 - [x] Criar o administrador inicial antes de abrir o cadastro público.
 - [ ] Revisar permissões de coleções e campos do Payload.
-- [ ] Verificar se clientes acessam somente suas próprias informações.
-- [ ] Verificar restrições de acesso a pedidos de visitantes.
+- [x] Verificar se clientes acessam somente suas próprias informações (`tests/int/securityIsolation.int.spec.ts` e `tests/e2e/recovery-and-security.e2e.spec.ts`).
+- [x] Verificar restrições de acesso a pedidos de visitantes (`tests/e2e/recovery-and-security.e2e.spec.ts`).
 - [x] Revisar autenticação de administradores e opções de autenticação multifator.
 - [x] Limitar a frequência de requisições de autenticação e formulários públicos.
 - [x] Revisar restrições de envio de arquivos.
@@ -354,8 +354,8 @@ Prioridade crítica. O repositório já contém testes de integração e Playwri
 - [ ] Verificar pagamentos aprovados e recusados.
 - [ ] Verificar o tratamento de pagamentos duplicados.
 - [x] Verificar cadastro e acesso dos clientes.
-- [ ] Verificar recuperação de senha.
-- [ ] Verificar entrega das mensagens do formulário.
+- [x] Verificar recuperação de senha (`tests/e2e/recovery-and-security.e2e.spec.ts`).
+- [x] Verificar entrega das mensagens do formulário (`tests/int/orderNotificationsAndForms.int.spec.ts` e `tests/e2e/recovery-and-security.e2e.spec.ts`; entrega real via Resend/SMTP ainda deve ser validada em produção).
 - [x] Verificar a gestão de produtos pelo administrador.
 - [x] Verificar navegação e compra em dispositivos móveis.
 - [x] Testar Chrome, Firefox e Safari (matriz Playwright focada em leilões: `auction-mobile`, `auction-firefox`, `auction-webkit`).

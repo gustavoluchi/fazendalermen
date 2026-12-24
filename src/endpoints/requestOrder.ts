@@ -281,7 +281,7 @@ export const requestOrder: Endpoint = {
       authenticated: Boolean(req.user),
     })
 
-    void sendOrderCreatedEmails(req.payload, order)
+    await sendOrderCreatedEmails(req.payload, order, { req })
 
     return Response.json({
       id: order.id,

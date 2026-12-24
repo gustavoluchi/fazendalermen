@@ -305,7 +305,7 @@ test.describe('GA4 & LGPD Consent Mode v2', () => {
       })
 
       await page.goto(`/produtos/${slug}`)
-      await page.getByRole('button', { name: /Dar lance mínimo \(R\$\s*1\.000,00\)/ }).click()
+      await page.getByRole('button', { name: /Lance mínimo \(R\$\s*1\.000,00\)/ }).click()
       await expect(page.getByText(/Confirme seu lance de R\$\s*1\.000,00\./)).toBeVisible()
       await page.getByRole('button', { name: 'Confirmar lance' }).click()
 

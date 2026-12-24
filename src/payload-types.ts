@@ -1184,7 +1184,7 @@ export interface AuctionBid {
   createdAt: string;
 }
 /**
- * Fila persistente de e-mails de leilão (superação de lance, arrematação e habilitação). Altere itens em "Falha definitiva" para "Pendente" para reenviar manualmente.
+ * Fila persistente de e-mails de leilões e pedidos da loja (criação, atualização de status, superação de lance, arrematação e habilitação). Altere itens em "Falha definitiva" para "Pendente" para reenviar manualmente.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "auction-notifications".
@@ -1192,7 +1192,15 @@ export interface AuctionBid {
 export interface AuctionNotification {
   id: number;
   dedupeKey: string;
-  kind: 'outbid' | 'won_buyer' | 'won_farm' | 'approval_requested' | 'approval_decision';
+  kind:
+    | 'outbid'
+    | 'won_buyer'
+    | 'won_farm'
+    | 'approval_requested'
+    | 'approval_decision'
+    | 'order_created_farm'
+    | 'order_created_buyer'
+    | 'order_status_changed';
   status: 'pending' | 'processing' | 'sent' | 'failed';
   recipient: string;
   subject: string;

@@ -1,123 +1,108 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
-import { email as farmEmail } from '@/lib/farmContact'
-import { ORDER_STATUS_LABELS, type OrderStatusValue } from '@/lib/orderStatus'
+import {
+  buildOrderCreatedBuyerNotification,
+  buildOrderCreatedFarmNotification,
+  buildOrderStatusChangedNotification,
+  enqueueAuctionNotification,
+  extractNumericId,
+  processPendingAuctionNotifications,
+} from '@/lib/auctions/notifications'
+import { getPayloadPgPool } from '@/lib/auctions/notify'
 import type { Order } from '@/payload-types'
-import { getServerSideURL } from '@/utilities/getURL'
 
-const brlFormatter = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-})
+function scheduleDelivery(
+  payload: Payload,
+  orderId: number | null,
+  req?: Pick<PayloadRequest, 'transactionID'>,
+): void {
+  const run = () => {
+    void processPendingAuctionNotifications(
+      payload,
+      orderId !== null ? { orderId } : undefined,
+    ).catch(() => undefined)
+  }
 
-function formatAmount(cents?: number | null): string {
-  if (typeof cents !== 'number' || !Number.isFinite(cents)) return 'Sob consulta'
-  return brlFormatter.format(cents / 100)
-}
+  if (req?.transactionID != null) {
+    setTimeout(run, 250).unref?.()
+    return
+  }
 
-function getStatusLabel(status?: string | null): string {
-  if (!status) return 'Atualizado'
-  return ORDER_STATUS_LABELS[status as OrderStatusValue] ?? status
+  run()
 }
 
 export async function sendOrderCreatedEmails(
   payload: Payload,
   order: Partial<Order> & { id: number | string },
-  options?: { auction: boolean },
+  options?: { auction?: boolean; req?: Pick<PayloadRequest, 'transactionID'> },
 ): Promise<void> {
   if (process.env.DISABLE_ORDER_EMAILS === 'true') return
-  if (typeof payload?.sendEmail !== 'function') return
+  if (!getPayloadPgPool(payload) && typeof payload?.sendEmail !== 'function') return
 
-  const totalText = formatAmount(order.amount)
-  const buyerName = order.buyerName?.trim() || 'Cliente'
+  const req = options?.req
+  const numericOrderId = extractNumericId(order.id)
 
-  // Alert farm team
   try {
-    await payload.sendEmail({
-      to: farmEmail,
-      subject: options?.auction
-        ? `Leilão encerrado — Pedido #${order.id}`
-        : `Novo pedido #${order.id} — Fazenda Lermen`,
-      text: [
-        `Novo pedido pendente de aprovação registrado no site.`,
-        `Pedido: #${order.id}`,
-        `Comprador: ${buyerName}`,
-        order.customerEmail ? `E-mail: ${order.customerEmail}` : null,
-        order.buyerPhone ? `Celular: ${order.buyerPhone}` : null,
-        `Total: ${totalText}`,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    })
+    await enqueueAuctionNotification(payload, buildOrderCreatedFarmNotification(order), req)
   } catch (error) {
-    payload.logger?.warn?.(
-      { event: 'order.email_failed', kind: 'farm_new_order', orderId: order.id, err: error },
-      'Failed to send new order email to farm',
+    payload.logger?.error?.(
+      {
+        event: 'order.email_enqueue_failed',
+        kind: 'order_created_farm',
+        orderId: order.id,
+        err: error,
+      },
+      'Failed to enqueue new order notification email for farm',
     )
   }
 
-  // Send confirmation to buyer when email is available
-  if (order.customerEmail) {
+  const buyerNotification = buildOrderCreatedBuyerNotification(order)
+  if (buyerNotification) {
     try {
-      await payload.sendEmail({
-        to: order.customerEmail,
-        subject: options?.auction
-          ? `Você venceu o leilão — Pedido #${order.id}`
-          : `Pedido #${order.id} registrado — Fazenda Lermen`,
-        text: [
-          `Olá, ${buyerName}!`,
-          options?.auction
-            ? `Você venceu o leilão da Fazenda Lermen. Consulte o Pedido #${order.id} para combinar os próximos passos.
-${getServerSideURL()}/pedidos/${order.id}`
-            : `Recebemos sua solicitação de compra na Fazenda Lermen (Pedido #${order.id}).`,
-          `Total do pedido: ${totalText} (frete por conta do comprador).`,
-          `Status atual: ${getStatusLabel(order.status)}.`,
-          `Em breve entraremos em contato para confirmar a disponibilidade e combinar os próximos passos.`,
-        ].join('\n\n'),
-      })
+      await enqueueAuctionNotification(payload, buyerNotification, req)
     } catch (error) {
-      payload.logger?.warn?.(
-        { event: 'order.email_failed', kind: 'customer_new_order', orderId: order.id, err: error },
-        'Failed to send order confirmation email to customer',
+      payload.logger?.error?.(
+        {
+          event: 'order.email_enqueue_failed',
+          kind: 'order_created_buyer',
+          orderId: order.id,
+          err: error,
+        },
+        'Failed to enqueue order confirmation email for customer',
       )
     }
   }
+
+  scheduleDelivery(payload, numericOrderId, req)
 }
 
 export async function sendOrderStatusChangedEmail(
   payload: Payload,
   order: Partial<Order> & { id: number | string },
   previousStatus?: string | null,
+  req?: Pick<PayloadRequest, 'transactionID'>,
 ): Promise<void> {
   if (process.env.DISABLE_ORDER_EMAILS === 'true') return
-  if (typeof payload?.sendEmail !== 'function') return
+  if (!getPayloadPgPool(payload) && typeof payload?.sendEmail !== 'function') return
   if (!order.customerEmail) return
 
-  const newLabel = getStatusLabel(order.status)
-  const prevLabel = getStatusLabel(previousStatus)
-  const buyerName = order.buyerName?.trim() || 'Cliente'
+  const notification = buildOrderStatusChangedNotification(order, previousStatus)
+  if (!notification) return
 
   try {
-    await payload.sendEmail({
-      to: order.customerEmail,
-      subject: `Atualização do pedido #${order.id}: ${newLabel} — Fazenda Lermen`,
-      text: [
-        `Olá, ${buyerName}!`,
-        `O status do seu pedido #${order.id} na Fazenda Lermen foi atualizado.`,
-        `De: ${prevLabel}`,
-        `Para: ${newLabel}`,
-        `Em caso de dúvidas, responda este e-mail ou fale conosco pelo WhatsApp.`,
-      ].join('\n\n'),
-    })
+    await enqueueAuctionNotification(payload, notification, req)
   } catch (error) {
-    payload.logger?.warn?.(
+    payload.logger?.error?.(
       {
-        event: 'order.email_failed',
-        kind: 'customer_status_update',
+        event: 'order.email_enqueue_failed',
+        kind: 'order_status_changed',
         orderId: order.id,
         err: error,
       },
-      'Failed to send order status update email',
+      'Failed to enqueue order status update email',
     )
+    return
   }
+
+  scheduleDelivery(payload, extractNumericId(order.id), req)
 }

@@ -58,6 +58,9 @@ export const Users: CollectionConfig = {
     ],
     beforeChange: [
       async ({ data, originalDoc, req }) => {
+        if (typeof data.roles === 'string' && data.roles.trim()) {
+          data.roles = [data.roles.trim()]
+        }
         if (originalDoc && data.email && data.email !== originalDoc.email)
           data.emailVerified = false
         if ('phone' in data) {

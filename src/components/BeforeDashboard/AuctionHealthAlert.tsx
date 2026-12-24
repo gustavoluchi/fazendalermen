@@ -34,7 +34,7 @@ export async function AuctionHealthAlert(): Promise<React.JSX.Element | null> {
     return (
       <Banner className="before-dashboard__auction-alert" type="error">
         <div>
-          <strong>Atenção operacional nos leilões online</strong>
+          <strong>Atenção operacional (e-mails e leilões)</strong>
           <ul className="before-dashboard__auction-alert-list">
             {failedNotifications.totalDocs > 0 ? (
               <li>

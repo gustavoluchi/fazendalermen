@@ -269,9 +269,11 @@ test.describe('Product improvements E2E', () => {
     const iframe = page.locator('iframe[src*="youtube-nocookie.com/embed/dQw4w9WgXcQ"]')
     await expect(iframe).toBeVisible()
 
-    const ogMeta = page.locator('meta[property="og:image"]').first()
-    await expect(ogMeta).toHaveAttribute('content', /opengraph-image/)
-    const ogUrl = await ogMeta.getAttribute('content')
+    const ogMetas = await page
+      .locator('meta[property="og:image"][content*="opengraph-image"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('content')).filter(Boolean))
+    expect(ogMetas.length).toBeGreaterThanOrEqual(1)
+    const ogUrl = ogMetas[0]
     if (!ogUrl) throw new Error('Missing og:image content attribute')
 
     const ogResponse = await request.get(ogUrl)

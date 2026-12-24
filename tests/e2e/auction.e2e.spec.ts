@@ -227,7 +227,7 @@ test('closes without bids, lists in auction filter, and displays cancellation on
 }) => {
   const slug = `leilao-sem-lances-${crypto.randomUUID()}`
   const { payload, product, auction, cart } = await createLot(slug)
-  await page.goto('/loja?auction=true')
+  await page.goto(`/loja?auction=true&q=${encodeURIComponent(product.title)}`)
   await expect(page.locator(`a[href="/produtos/${slug}"]`)).toBeVisible()
 
   const checkout = await page.request.post('/api/request-order', {
@@ -325,7 +325,7 @@ test('logs in as an existing approved buyer and places a bid', async ({ page }) 
   await expect(page.getByText('Sua conta está habilitada para dar lances.')).toBeVisible()
   await page.getByRole('link', { name: 'Voltar ao leilão' }).click()
 
-  await page.getByRole('button', { name: /Dar lance mínimo \(R\$\s*1\.000,00\)/ }).click()
+  await page.getByRole('button', { name: /Lance mínimo \(R\$\s*1\.000,00\)/ }).click()
   await expect(page.getByText(/Confirme seu lance de R\$\s*1\.000,00\./)).toBeVisible()
   await page.getByRole('button', { name: 'Confirmar lance' }).click()
 
@@ -578,7 +578,7 @@ test('shows failed auction notifications alert in admin dashboard and allows man
   try {
     await login({ page, user: testUser })
     await page.goto('/admin')
-    await expect(page.getByText('Atenção operacional nos leilões online')).toBeVisible()
+    await expect(page.getByText('Atenção operacional (e-mails e leilões)')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Revisar e reenviar' })).toBeVisible()
 
     await page.goto(`/admin/collections/auction-notifications/${notification.id}`)

@@ -31,6 +31,7 @@
     "test:e2e": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test --config=playwright.config.ts",
     "test:e2e:flows": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test tests/e2e/flows.e2e.spec.ts tests/e2e/admin.e2e.spec.ts --config=playwright.config.ts",
     "test:e2e:auction-matrix": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test tests/e2e/auction-cross-browser.e2e.spec.ts --config=playwright.config.ts",
+    "test:e2e:recovery": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test tests/e2e/recovery-and-security.e2e.spec.ts --config=playwright.config.ts",
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts",
     "format": "biome format --write .",
     "format:check": "biome format ."

@@ -88,6 +88,7 @@ jobs:
           pnpm lint
           pnpm exec next typegen
           pnpm exec tsc --noEmit
+          python3 -m unittest discover -s scripts/production -p 'test_*.py' -v
           pnpm payload migrate
           pnpm test:int --hookTimeout=30000
           wait "$build_pid"
@@ -109,8 +110,71 @@ jobs:
           done
           exit 1
 
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fazendalermen
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: fazendalermen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fazendalermen -d fazendalermen"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fazendalermen:ci-password@127.0.0.1:5432/fazendalermen
+      PAYLOAD_SECRET: ci-payload-secret-placeholder-min-32-chars
+      PREVIEW_SECRET: ci-preview-secret-placeholder
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://localhost:3000
+      DISABLE_ORDER_EMAILS: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: Migrate and build
+        run: |
+          pnpm payload migrate
+          pnpm build
+
+      - name: Run Playwright auction matrix and recovery/security E2E tests
+        run: |
+          pnpm test:e2e:auction-matrix
+          pnpm test:e2e:recovery
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
   deploy:
-    needs: verify
+    needs: [verify, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

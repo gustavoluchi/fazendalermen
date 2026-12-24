@@ -205,7 +205,7 @@ export const plugins: Plugin[] = [
                 void sendServerPurchase(req.payload, doc)
               }
 
-              void sendOrderStatusChangedEmail(req.payload, doc, previousDoc?.status)
+              await sendOrderStatusChangedEmail(req.payload, doc, previousDoc?.status, req)
               return doc
             },
           ],

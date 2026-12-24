@@ -14,7 +14,7 @@ type PgQueryable = {
 }
 
 export function getPayloadPgPool(payload: Payload): PgQueryable | undefined {
-  return (payload.db as unknown as { pool?: PgQueryable }).pool
+  return (payload?.db as unknown as { pool?: PgQueryable } | undefined)?.pool
 }
 
 /**

@@ -225,6 +225,7 @@ describe('Admin MCP server tools', () => {
       'get_store_summary',
       'get_storefront_analytics',
       'list_auction_approvals',
+      'list_auction_notifications',
       'list_auctions',
       'list_categories',
       'list_form_submissions',
@@ -233,6 +234,7 @@ describe('Admin MCP server tools', () => {
       'list_orders',
       'list_products',
       'list_variant_types',
+      'retry_auction_notifications',
       'review_auction_approval',
       'settle_auction',
       'settle_due_auctions',
@@ -729,6 +731,123 @@ describe('Admin MCP server tools', () => {
     })
     expect(completed.isError).toBe(false)
     expect(completed.parsed.status).toBe('completed')
+  })
+
+  it('lists and retries durable notifications via MCP with proper scopes', async () => {
+    const order = await payload.create({
+      collection: 'orders',
+      data: {
+        buyerName: 'Comprador Notificação MCP',
+        customerEmail: 'notif-mcp@example.com',
+        amount: 320000,
+        currency: 'BRL',
+        status: 'pending',
+        checkoutKey: `mcp-notif-${Date.now()}`,
+      },
+      overrideAccess: true,
+    })
+    createdOrderIds.push(order.id)
+
+    const notification = await payload.create({
+      collection: 'auction-notifications',
+      overrideAccess: true,
+      context: { auctionNotificationWorker: true },
+      data: {
+        dedupeKey: `mcp-test-failed:${order.id}:${Date.now()}`,
+        kind: 'order_created_buyer',
+        status: 'failed',
+        recipient: 'notif-mcp@example.com',
+        subject: `Falha MCP Pedido #${order.id}`,
+        body: 'Mensagem de teste MCP.',
+        order: order.id,
+        attempts: 5,
+        maxAttempts: 5,
+        nextAttemptAt: new Date().toISOString(),
+        lastError: 'Simulated permanent failure',
+      },
+    })
+
+    const noReadToken = await mintAccessToken({
+      sub: String(adminUserId),
+      scope: 'products:write',
+    })
+    const listDenied = await callTool(noReadToken, 'list_auction_notifications', {
+      orderId: order.id,
+    })
+    expect(listDenied.status).toBe(403)
+
+    const readToken = await mintAccessToken({
+      sub: String(adminUserId),
+      scope: 'mcp:read',
+    })
+    const listRes = await callTool(readToken, 'list_auction_notifications', {
+      status: 'failed',
+      kind: 'order_created_buyer',
+      orderId: order.id,
+    })
+    expect(listRes.isError).toBe(false)
+    const docs = listRes.parsed.docs as Array<{
+      id: number
+      status: string
+      kind: string
+      order: number | null
+      lastError: string | null
+    }>
+    expect(docs).toHaveLength(1)
+    expect(docs[0]).toMatchObject({
+      id: notification.id,
+      status: 'failed',
+      kind: 'order_created_buyer',
+      order: order.id,
+      lastError: 'Simulated permanent failure',
+    })
+
+    const retryDenied = await callTool(readToken, 'retry_auction_notifications', {
+      ids: [notification.id],
+      processNow: false,
+    })
+    expect(retryDenied.isError).toBe(true)
+    expect(retryDenied.parsed.error).toBe('insufficient_scope')
+
+    const approveToken = await mintAccessToken({
+      sub: String(adminUserId),
+      scope: 'mcp:read orders:approve',
+    })
+    const infoSpy = vi.spyOn(payload.logger, 'info')
+    try {
+      const retryRes = await callTool(approveToken, 'retry_auction_notifications', {
+        ids: [notification.id],
+        processNow: false,
+      })
+      expect(retryRes.isError).toBe(false)
+      expect(retryRes.parsed).toMatchObject({
+        requeued: 1,
+        claimed: 0,
+        sent: 0,
+        retried: 0,
+        failed: 0,
+      })
+      expect(infoSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'mcp.tool_call',
+          adminId: adminUserId,
+          tool: 'retry_auction_notifications',
+          outcome: 'ok',
+        }),
+        'MCP tool executed',
+      )
+    } finally {
+      infoSpy.mockRestore()
+    }
+
+    const updated = await payload.findByID({
+      collection: 'auction-notifications',
+      id: notification.id,
+      overrideAccess: true,
+    })
+    expect(updated.status).toBe('pending')
+    expect(updated.attempts).toBe(0)
+    expect(updated.lastError ?? null).toBeNull()
   })
 
   it('returns unconfigured metadata from get_storefront_analytics with mcp:read scope', async () => {

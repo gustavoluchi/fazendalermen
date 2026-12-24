@@ -413,7 +413,7 @@ export const AuctionBids: CollectionConfig = {
 
 export const AuctionNotifications: CollectionConfig = {
   slug: 'auction-notifications',
-  labels: { singular: 'Notificação de leilão', plural: 'Notificações de leilão' },
+  labels: { singular: 'Notificação de e-mail', plural: 'Notificações de e-mail' },
   admin: {
     group: 'Loja',
     useAsTitle: 'subject',
@@ -427,7 +427,7 @@ export const AuctionNotifications: CollectionConfig = {
       'updatedAt',
     ],
     description:
-      'Fila persistente de e-mails de leilão (superação de lance, arrematação e habilitação). Altere itens em "Falha definitiva" para "Pendente" para reenviar manualmente.',
+      'Fila persistente de e-mails de leilões e pedidos da loja (criação, atualização de status, superação de lance, arrematação e habilitação). Altere itens em "Falha definitiva" para "Pendente" para reenviar manualmente.',
   },
   access: { read: adminOnly, create: () => false, update: adminOnly, delete: () => false },
   indexes: [
@@ -500,6 +500,9 @@ export const AuctionNotifications: CollectionConfig = {
         { value: 'won_farm', label: 'Arrematação (fazenda)' },
         { value: 'approval_requested', label: 'Solicitação de habilitação' },
         { value: 'approval_decision', label: 'Decisão de habilitação' },
+        { value: 'order_created_farm', label: 'Novo pedido (fazenda)' },
+        { value: 'order_created_buyer', label: 'Novo pedido (comprador)' },
+        { value: 'order_status_changed', label: 'Atualização de pedido' },
       ],
     },
     {

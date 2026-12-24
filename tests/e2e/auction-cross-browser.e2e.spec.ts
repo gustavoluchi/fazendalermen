@@ -83,8 +83,9 @@ test.describe('Auction cross-browser, reconnect and accessibility', () => {
     await page.goto(`/produtos/${slug}`)
     const section = page.getByRole('region', { name: 'Leilão online' })
     await expect(section).toBeVisible()
-    await expect(section.getByRole('status').first()).toHaveAttribute('aria-live', 'polite')
-    await expect(section.getByRole('status').first()).toContainText('Leilão aberto')
+    const phaseStatus = section.getByRole('status').filter({ hasText: 'Leilão aberto' })
+    await expect(phaseStatus).toHaveAttribute('aria-live', 'polite')
+    await expect(phaseStatus).toBeVisible()
     const timer = section.getByRole('timer')
     await expect(timer).toHaveAttribute('aria-live', 'off')
 
@@ -155,7 +156,7 @@ test.describe('Auction cross-browser, reconnect and accessibility', () => {
     await expect(amountInput).toBeFocused()
 
     // Confirm via keyboard using the quick minimum bid button
-    const minBidButton = page.getByRole('button', { name: /Dar lance mínimo/ })
+    const minBidButton = page.getByRole('button', { name: /Lance mínimo/ })
     await minBidButton.focus()
     await page.keyboard.press('Enter')
     await expect(confirmRegion).toBeFocused()
@@ -169,7 +170,7 @@ test.describe('Auction cross-browser, reconnect and accessibility', () => {
     await expect(page.getByText('Seu lance foi superado.')).toBeVisible({ timeout: 15_000 })
 
     // 5. Buyer counter-bids and auction settles to final winning order result
-    await page.getByRole('button', { name: /Dar lance mínimo \(R\$\s*1\.100,00\)/ }).click()
+    await page.getByRole('button', { name: /Lance mínimo \(R\$\s*1\.100,00\)/ }).click()
     await page.getByRole('button', { name: 'Confirmar lance' }).click()
     await expect(page.getByText('Seu lance está na frente.')).toBeVisible()
 
@@ -185,6 +186,6 @@ test.describe('Auction cross-browser, reconnect and accessibility', () => {
     await expect(page.getByText('Você venceu o leilão.', { exact: false })).toBeVisible()
     await page.getByRole('link', { name: 'Ver pedido' }).click()
     await expect(page).toHaveURL(/\/pedidos\/\d+$/)
-    await expect(page.getByText('R$ 1.100,00').first()).toBeVisible()
+    await expect(page.getByRole('listitem').getByText('R$ 1.100,00')).toBeVisible()
   })
 })

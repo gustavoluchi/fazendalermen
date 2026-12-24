@@ -4,6 +4,10 @@ import { z } from 'zod'
 
 import { ALLOWED_MEDIA_MIME_TYPES } from '@/collections/Media'
 import { getGAMeasurementId } from '@/lib/analytics'
+import {
+  drainAuctionNotifications,
+  requeueFailedAuctionNotifications,
+} from '@/lib/auctions/notifications'
 import { settleAuction, settleDueAuctions } from '@/lib/auctions/service'
 import type { McpScope } from '@/lib/auth/options'
 import { expireStaleReservations } from '@/lib/expireReservations'
@@ -2755,6 +2759,134 @@ export function createAdminMcpServer(context: McpAuthenticatedContext): McpServe
         return jsonToolResult(result)
       } catch (error) {
         return errorToolResult(error, 'Failed to settle due auctions.')
+      }
+    }),
+  )
+
+  server.registerTool(
+    'list_auction_notifications',
+    {
+      description:
+        '[scope: mcp:read] List durable email notifications for auctions and storefront orders with optional status, kind, auction, or order filters.',
+      annotations: READ_TOOL_ANNOTATIONS,
+      inputSchema: {
+        status: z
+          .enum(['pending', 'processing', 'sent', 'failed'])
+          .optional()
+          .describe('Filter by notification status'),
+        kind: z
+          .enum([
+            'outbid',
+            'won_buyer',
+            'won_farm',
+            'approval_requested',
+            'approval_decision',
+            'order_created_farm',
+            'order_created_buyer',
+            'order_status_changed',
+          ])
+          .optional()
+          .describe('Filter by notification kind'),
+        auctionId: z.number().int().positive().optional().describe('Filter by auction ID'),
+        orderId: z.number().int().positive().optional().describe('Filter by order ID'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Max docs per page (default 20)'),
+        page: z.number().int().min(1).optional().describe('Page number (default 1)'),
+      },
+    },
+    withAuditLog(
+      'list_auction_notifications',
+      async ({ status, kind, auctionId, orderId, limit = 20, page = 1 }) => {
+        const denied = requireScope(scopes, 'mcp:read')
+        if (denied) return denied
+
+        try {
+          const conditions: Where[] = []
+          if (status) conditions.push({ status: { equals: status } })
+          if (kind) conditions.push({ kind: { equals: kind } })
+          if (auctionId !== undefined) conditions.push({ auction: { equals: auctionId } })
+          if (orderId !== undefined) conditions.push({ order: { equals: orderId } })
+
+          const result = await payload.find({
+            collection: 'auction-notifications',
+            where: conditions.length > 0 ? { and: conditions } : undefined,
+            depth: 0,
+            limit,
+            page,
+            sort: '-updatedAt',
+            user,
+            overrideAccess: false,
+          })
+
+          return jsonToolResult({
+            totalDocs: result.totalDocs,
+            page: result.page,
+            totalPages: result.totalPages,
+            docs: result.docs.map((doc) => ({
+              id: doc.id,
+              kind: doc.kind,
+              status: doc.status,
+              recipient: doc.recipient,
+              subject: doc.subject,
+              auction: extractNumericId(doc.auction),
+              order: extractNumericId(doc.order),
+              buyer: extractNumericId(doc.buyer),
+              attempts: doc.attempts,
+              maxAttempts: doc.maxAttempts,
+              nextAttemptAt: doc.nextAttemptAt,
+              sentAt: doc.sentAt ?? null,
+              lastError: doc.lastError ?? null,
+              createdAt: doc.createdAt,
+              updatedAt: doc.updatedAt,
+            })),
+          })
+        } catch (error) {
+          return errorToolResult(error, 'Failed to list auction notifications.')
+        }
+      },
+    ),
+  )
+
+  server.registerTool(
+    'retry_auction_notifications',
+    {
+      description:
+        '[scope: orders:approve] SENSITIVE WRITE: Requeue failed durable email notifications (all failed or specific IDs) and optionally drain the queue immediately.',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      inputSchema: {
+        ids: z
+          .array(z.number().int().positive())
+          .max(100)
+          .optional()
+          .describe('Optional notification IDs to retry (defaults to all failed notifications)'),
+        processNow: z
+          .boolean()
+          .optional()
+          .describe('Whether to immediately process pending notifications after requeueing (default true)'),
+      },
+    },
+    withAuditLog('retry_auction_notifications', async ({ ids, processNow = true }) => {
+      const denied = requireScope(scopes, 'orders:approve')
+      if (denied) return denied
+
+      try {
+        const requeued = await requeueFailedAuctionNotifications(payload, { ids })
+        const processed = processNow
+          ? await drainAuctionNotifications(payload)
+          : { claimed: 0, sent: 0, retried: 0, failed: 0 }
+        return jsonToolResult({ requeued, ...processed })
+      } catch (error) {
+        return errorToolResult(error, 'Failed to retry auction notifications.')
       }
     }),
   )

@@ -54,14 +54,23 @@ O sucesso do job indica que o GitHub atualizou a referência. Confira no Coolify
 0 3 * * * DATABASE_URL="postgres://..." AGE_PUBLIC_KEY="age1..." BACKUP_RCLONE_REMOTE="remote:fazendalermen-backups" BACKUP_ALERT_WEBHOOK_URL="https://..." /app/scripts/backup-prod.sh >> /var/log/fazenda-backup.log 2>&1
 ```
 
+Quando a versão de `pg_dump`/`pg_restore` do host divergir da versão do PostgreSQL em execução (ex.: Ubuntu com cliente PG 16 e contêiner PG 19), defina `PG_CONTAINER="<nome-do-container-postgres>"` para executar as ferramentas dentro do próprio contêiner (sem expor senhas na linha de comando).
+
 O script gera um arquivo `.tar.gz.age` com dump do PostgreSQL (`pg_dump --format=custom`) + `public/media`, criptografado com `age`, envia para armazenamento externo se `BACKUP_RCLONE_REMOTE` estiver definido, e mantém 14 dias localmente (`BACKUP_RETENTION_DAYS`).
 
 ### Teste periódico de restauração
 
 ```bash
 AGE_KEY_FILE=/caminho/seguro/recovery.key \
+PG_CONTAINER="<nome-do-container-postgres>" \
 RESTORE_TEST_DATABASE_URL="postgres://.../restore_test" \
 ./scripts/restore-test.sh /caminho/fazendalermen-backup-YYYYMMDDTHHMMSSZ.tar.gz.age
+```
+
+Sugestão de agendamento semanal (`cron`) para verificar o backup mais recente:
+
+```bash
+30 4 * * 0 LATEST="$(ls -1t /caminho/backups/fazendalermen-backup-*.tar.gz.age | head -n 1)" && AGE_KEY_FILE=/caminho/seguro/recovery.key PG_CONTAINER="<nome-do-container-postgres>" RESTORE_TEST_DATABASE_URL="postgres://.../restore_test" /app/scripts/restore-test.sh "$LATEST" >> /var/log/fazenda-restore-test.log 2>&1
 ```
 
 ## 4. Expiração automática de reservas
@@ -116,7 +125,7 @@ O monitor verifica atrasos de encerramento superiores a dois minutos, falhas def
 O `compose.coolify.yaml` oferece uma implantação alternativa com três serviços:
 
 - `app`: servidor Next.js + Payload CMS (porta interna `3000`, executa `pnpm payload migrate` na subida).
-- `auction-worker`: processo dedicado executando `pnpm exec tsx scripts/close-auctions.ts`, responsável por encerrar leilões vencidos com paginação segura (filtrando IDs em backoff antes do `LIMIT`) e drenar a fila persistente `auction-notifications`.
+- `auction-worker`: processo dedicado executando `pnpm exec tsx scripts/close-auctions.ts`, responsável por encerrar leilões vencidos com paginação segura (filtrando IDs em backoff antes do `LIMIT`) e drenar a fila persistente `auction-notifications` (que cobre e-mails de leilões **e** pedidos comuns da loja: criação e atualização de status).
 - `postgres`: PostgreSQL com volume persistente (`postgres-data`), também usado como armazenamento compartilhado de rate limiting (`rate_limit_buckets`) e sinalização em tempo real (`LISTEN/NOTIFY` no canal `auction_events`).
 
 Variáveis operacionais relevantes:
@@ -131,8 +140,8 @@ Variáveis operacionais relevantes:
 
 - **App**: `scripts/health.cjs` (Coolify/Docker `HEALTHCHECK`).
 - **Auction Worker**: `scripts/auction-worker-health.cjs` verifica `/tmp/auction-worker-heartbeat` (deve ser atualizado a cada ciclo de 15s; acima de 60s retorna código `1`).
-- **Painel Admin (`/admin`)**: o componente `BeforeDashboard` exibe um banner de erro sempre que houver:
-  - notificações em `auction-notifications` com `status = "failed"`, ou
+- **Painel Admin (`/admin`)**: o componente `BeforeDashboard` exibe um banner de erro (`Atenção operacional (e-mails e leilões)`) sempre que houver:
+  - notificações em `auction-notifications` (de leilões ou pedidos comuns) com `status = "failed"`, ou
   - leilões em `auctions` com `status = "scheduled"` vencidos há mais de `AUCTION_SETTLEMENT_DELAY_ALERT_MS`.
 
 ### Alertas recomendados (OpenObserve + webhook)

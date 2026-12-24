@@ -14,6 +14,9 @@ export type AuctionNotificationKind =
   | 'won_farm'
   | 'approval_requested'
   | 'approval_decision'
+  | 'order_created_farm'
+  | 'order_created_buyer'
+  | 'order_status_changed'
 
 export type EnqueueAuctionNotificationInput = {
   dedupeKey: string
@@ -57,6 +60,24 @@ function truncateError(error: unknown): string {
   const message =
     error instanceof Error ? error.stack || error.message : typeof error === 'string' ? error : String(error)
   return message.slice(0, MAX_ERROR_LENGTH)
+}
+
+export function extractNumericId(
+  value: number | string | { id?: number | string | null } | null | undefined,
+): number | null {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value > 0 ? value : null
+  }
+  if (typeof value === 'string') {
+    const parsed = Number(value)
+    return Number.isSafeInteger(parsed) && parsed > 0 && String(parsed) === value.trim()
+      ? parsed
+      : null
+  }
+  if (value && typeof value === 'object' && 'id' in value) {
+    return extractNumericId(value.id)
+  }
+  return null
 }
 
 export function buildOutbidNotification(params: {
@@ -198,6 +219,85 @@ export function buildApprovalDecisionBuyerNotification(params: {
     subject: 'Habilitação para leilões — Fazenda Lermen',
     body: `Sua habilitação para dar lances foi ${statusLabel}. Acompanhe a situação em Minha conta na Fazenda Lermen.`,
     buyer: params.buyerId,
+  }
+}
+
+export function buildOrderCreatedFarmNotification(
+  order: Partial<Order> & { id: number | string },
+): EnqueueAuctionNotificationInput {
+  const totalText = formatAmount(order.amount)
+  const buyerName = order.buyerName?.trim() || 'Cliente'
+
+  return {
+    dedupeKey: `order-created-farm:${order.id}`,
+    kind: 'order_created_farm',
+    recipient: farmEmail,
+    subject: `Novo pedido #${order.id} — Fazenda Lermen`,
+    body: [
+      'Novo pedido pendente de aprovação registrado no site.',
+      `Pedido: #${order.id}`,
+      `Comprador: ${buyerName}`,
+      order.customerEmail ? `E-mail: ${order.customerEmail}` : null,
+      order.buyerPhone ? `Celular: ${order.buyerPhone}` : null,
+      `Total: ${totalText}`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    order: extractNumericId(order.id),
+    buyer: extractNumericId(order.customer),
+  }
+}
+
+export function buildOrderCreatedBuyerNotification(
+  order: Partial<Order> & { id: number | string },
+): EnqueueAuctionNotificationInput | null {
+  if (!order.customerEmail) return null
+
+  const totalText = formatAmount(order.amount)
+  const buyerName = order.buyerName?.trim() || 'Cliente'
+
+  return {
+    dedupeKey: `order-created-buyer:${order.id}`,
+    kind: 'order_created_buyer',
+    recipient: order.customerEmail,
+    subject: `Pedido #${order.id} registrado — Fazenda Lermen`,
+    body: [
+      `Olá, ${buyerName}!`,
+      `Recebemos sua solicitação de compra na Fazenda Lermen (Pedido #${order.id}).`,
+      `Total do pedido: ${totalText} (frete por conta do comprador).`,
+      `Status atual: ${getStatusLabel(order.status)}.`,
+      'Em breve entraremos em contato para confirmar a disponibilidade e combinar os próximos passos.',
+    ].join('\n\n'),
+    order: extractNumericId(order.id),
+    buyer: extractNumericId(order.customer),
+  }
+}
+
+export function buildOrderStatusChangedNotification(
+  order: Partial<Order> & { id: number | string },
+  previousStatus?: string | null,
+): EnqueueAuctionNotificationInput | null {
+  if (!order.customerEmail) return null
+
+  const newLabel = getStatusLabel(order.status)
+  const prevLabel = getStatusLabel(previousStatus)
+  const buyerName = order.buyerName?.trim() || 'Cliente'
+  const stamp = order.updatedAt ?? Date.now()
+
+  return {
+    dedupeKey: `order-status:${order.id}:${previousStatus ?? 'none'}->${order.status ?? 'unknown'}:${stamp}`,
+    kind: 'order_status_changed',
+    recipient: order.customerEmail,
+    subject: `Atualização do pedido #${order.id}: ${newLabel} — Fazenda Lermen`,
+    body: [
+      `Olá, ${buyerName}!`,
+      `O status do seu pedido #${order.id} na Fazenda Lermen foi atualizado.`,
+      `De: ${prevLabel}`,
+      `Para: ${newLabel}`,
+      'Em caso de dúvidas, responda este e-mail ou fale conosco pelo WhatsApp.',
+    ].join('\n\n'),
+    order: extractNumericId(order.id),
+    buyer: extractNumericId(order.customer),
   }
 }
 
@@ -352,6 +452,7 @@ export async function processPendingAuctionNotifications(
   options?: {
     limit?: number
     auctionId?: number
+    orderId?: number
     ids?: number[]
     retryBaseMs?: number
     staleProcessingMs?: number
@@ -384,6 +485,11 @@ export async function processPendingAuctionNotifications(
   if (options?.auctionId !== undefined) {
     params.push(options.auctionId)
     conditions.push(`auction_id = $${params.length}`)
+  }
+
+  if (options?.orderId !== undefined) {
+    params.push(options.orderId)
+    conditions.push(`order_id = $${params.length}`)
   }
 
   if (options?.ids !== undefined) {
@@ -523,7 +629,13 @@ export async function processPendingAuctionNotifications(
 
 export async function drainAuctionNotifications(
   payload: Payload,
-  options?: { batchSize?: number; maxBatches?: number; auctionId?: number; retryBaseMs?: number },
+  options?: {
+    batchSize?: number
+    maxBatches?: number
+    auctionId?: number
+    orderId?: number
+    retryBaseMs?: number
+  },
 ): Promise<ProcessNotificationsResult> {
   const batchSize = options?.batchSize ?? 25
   const maxBatches = options?.maxBatches ?? 10
@@ -533,6 +645,7 @@ export async function drainAuctionNotifications(
     const batch = await processPendingAuctionNotifications(payload, {
       limit: batchSize,
       auctionId: options?.auctionId,
+      orderId: options?.orderId,
       retryBaseMs: options?.retryBaseMs,
     })
     totals.claimed += batch.claimed
