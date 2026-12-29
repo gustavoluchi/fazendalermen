@@ -165,6 +165,9 @@ jobs:
           pnpm test:e2e:auction-matrix
           pnpm test:e2e:recovery
 
+      - name: Run browser monitoring E2E tests
+        run: BROWSER_MONITORING_ENABLED=true pnpm test:e2e --project chromium tests/e2e/browser-monitoring.e2e.spec.ts
+
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -1,67 +1,50 @@
 'use client'
 
-import type React from 'react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-
 import { Button } from '@/components/ui/button'
 import {
-  CONSENT_STORAGE_KEY,
-  type ConsentStatus,
   GA_MEASUREMENT_ID,
   OPEN_COOKIE_PREFERENCES_EVENT,
   updateAnalyticsConsent,
 } from '@/lib/analytics'
+import {
+  type ConsentStatus,
+  getAnalyticsConsent,
+  setAnalyticsConsent,
+  subscribeAnalyticsConsent,
+} from '@/lib/analyticsConsent'
 
-const listeners = new Set<() => void>()
-
-function subscribe(callback: () => void) {
-  listeners.add(callback)
-  window.addEventListener('storage', callback)
-  return () => {
-    listeners.delete(callback)
-    window.removeEventListener('storage', callback)
-  }
-}
-
-function getClientSnapshot(): ConsentStatus | 'unset' {
-  try {
-    const stored = window.localStorage.getItem(CONSENT_STORAGE_KEY)
-    if (stored === 'granted' || stored === 'denied') return stored
-  } catch {
-    // Ignore storage errors in restricted browsing modes
-  }
-  return 'unset'
-}
-
-function getServerSnapshot(): ConsentStatus | 'unset' {
-  return 'denied'
-}
-
-export const CookieConsentBanner: React.FC = () => {
-  const consent = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot)
+export function CookieConsentBanner({
+  browserMonitoringEnabled,
+}: {
+  browserMonitoringEnabled: boolean
+}) {
+  const consent = useSyncExternalStore(
+    subscribeAnalyticsConsent,
+    getAnalyticsConsent,
+    () => 'denied',
+  )
   const [reopened, setReopened] = useState(false)
 
   useEffect(() => {
     const handleOpen = () => setReopened(true)
     window.addEventListener(OPEN_COOKIE_PREFERENCES_EVENT, handleOpen)
-    return () => {
-      window.removeEventListener(OPEN_COOKIE_PREFERENCES_EVENT, handleOpen)
-    }
+    return () => window.removeEventListener(OPEN_COOKIE_PREFERENCES_EVENT, handleOpen)
   }, [])
 
-  if (!GA_MEASUREMENT_ID || (consent !== 'unset' && !reopened)) return null
+  useEffect(() => {
+    if (!GA_MEASUREMENT_ID) return
+    return subscribeAnalyticsConsent(() => {
+      updateAnalyticsConsent(getAnalyticsConsent() === 'granted' ? 'granted' : 'denied')
+    })
+  }, [])
+
+  if (!reopened && (consent !== 'unset' || (!GA_MEASUREMENT_ID && !browserMonitoringEnabled)))
+    return null
 
   function handleDecision(status: ConsentStatus) {
-    try {
-      window.localStorage.setItem(CONSENT_STORAGE_KEY, status)
-    } catch {
-      // Ignore storage failures in restricted browsing modes
-    }
-    updateAnalyticsConsent(status)
+    setAnalyticsConsent(status)
     setReopened(false)
-    listeners.forEach((listener) => {
-      listener()
-    })
   }
 
   return (
@@ -71,9 +54,8 @@ export const CookieConsentBanner: React.FC = () => {
     >
       <div className="container flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-muted-foreground max-w-2xl text-sm">
-          Utilizamos cookies de análise (Google Analytics) para entender como o site é utilizado e
-          melhorar sua experiência, em conformidade com a LGPD. Nenhum dado pessoal identificável é
-          enviado.
+          Com sua autorização, usamos cookies de análise (Google Analytics) e métricas de desempenho
+          para melhorar a loja e o painel administrativo.
           {reopened && consent !== 'unset' ? (
             <span className="text-foreground ml-1 font-medium">
               Preferência atual: {consent === 'granted' ? 'Aceito' : 'Recusado'}.

@@ -102,6 +102,25 @@ Acesso à interface do OpenObserve apenas por túnel SSH:
 ssh -N -L 127.0.0.1:15080:127.0.0.1:5080 usuario@servidor
 ```
 
+### Monitoramento do navegador
+
+Importe [Fazenda Lermen · Navegador](openobserve-browser-dashboard.json) em **Dashboards → Import → Custom** no OpenObserve. O painel mostra erros por categoria de página e p75 com número de amostras para LCP, INP e CLS. LCP e INP estão em milissegundos. CLS não tem unidade. As medições representam apenas visitantes que optaram por compartilhar métricas.
+
+Na loja e no painel, relatórios de falha contêm categorias de página e de erro e podem incluir a localização em um arquivo de código compilado. O envio de Core Web Vitals usa a mesma preferência dos cookies de análise do Google Analytics. A escolha vale para a loja e o painel. Ao aceitar, recarregue a página para medir a navegação com consentimento desde o início.
+
+1. Atualize o `/usr/local/sbin/fazenda-monitor` com a versão deste repositório e confirme a exclusão de `browser.error` na consulta de alertas operacionais. Aplique o mesmo filtro a qualquer alerta do OpenObserve que conte erros do aplicativo pelo nível de severidade.
+2. No Coolify, ative `BROWSER_MONITORING_ENABLED=true` na aplicação web. Mantenha `NEXT_PUBLIC_SERVER_URL` apontando para a origem pública efetiva. Confirme que uma falha de teste e um LCP com consentimento aparecem no painel em cada área. Verifique que a consulta do monitor operacional ignora as falhas do navegador.
+3. Para desativar a ingestão, defina `BROWSER_MONITORING_ENABLED=false` e reimplante a aplicação web. Confirme que o endpoint retorna `404`.
+
+Para validar localmente, inicie o banco e o OpenObserve, rode o build e execute as jornadas com vídeo.
+
+```sh
+pnpm db:up
+pnpm obs:up
+sops exec-env secrets.enc.json 'pnpm build'
+sops exec-env secrets.enc.json 'env CI=1 BROWSER_MONITORING_ENABLED=true pnpm test:e2e --project chromium tests/e2e/browser-monitoring.e2e.spec.ts'
+```
+
 ## 6. Leilões online, worker de encerramento e fila de notificações
 
 ### Topologia de implantação

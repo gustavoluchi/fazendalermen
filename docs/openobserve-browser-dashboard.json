@@ -1,0 +1,149 @@
+{
+  "version": 8,
+  "title": "Fazenda Lermen · Navegador",
+  "description": "Falhas e Core Web Vitals na loja e no painel administrativo.",
+  "tabs": [
+    {
+      "tabId": "browser",
+      "name": "Navegador",
+      "panels": [
+        {
+          "id": "browser_errors",
+          "type": "table",
+          "title": "Erros do navegador",
+          "description": "Registros deduplicados por carregamento de página.",
+          "config": {
+            "show_legends": false
+          },
+          "queryType": "sql",
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 64,
+            "h": 8,
+            "i": 0
+          },
+          "queries": [
+            {
+              "query": "SELECT surface, route, count(*) AS error_count FROM \"default\" WHERE body = 'browser.error' GROUP BY surface, route ORDER BY error_count DESC",
+              "vrlFunctionQuery": null,
+              "customQuery": true,
+              "fields": {
+                "stream": "default",
+                "stream_type": "logs",
+                "x": [
+                  {
+                    "label": "Área",
+                    "alias": "surface",
+                    "column": "surface",
+                    "type": "custom",
+                    "color": null
+                  },
+                  {
+                    "label": "Categoria da página",
+                    "alias": "route",
+                    "column": "route",
+                    "type": "custom",
+                    "color": null
+                  },
+                  {
+                    "label": "Erros",
+                    "alias": "error_count",
+                    "column": "error_count",
+                    "type": "custom",
+                    "color": null
+                  }
+                ],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": ""
+              }
+            }
+          ]
+        },
+        {
+          "id": "browser_vitals",
+          "type": "table",
+          "title": "Core Web Vitals",
+          "description": "LCP e INP em ms. CLS é uma pontuação sem unidade. As amostras dependem de consentimento.",
+          "config": {
+            "show_legends": false
+          },
+          "queryType": "sql",
+          "layout": {
+            "x": 0,
+            "y": 8,
+            "w": 64,
+            "h": 8,
+            "i": 1
+          },
+          "queries": [
+            {
+              "query": "SELECT surface, route, metric, approx_percentile_cont(CAST(\"value\" AS DOUBLE), 0.75) AS p75, count(*) AS samples FROM \"default\" WHERE body = 'browser.vital' GROUP BY surface, route, metric ORDER BY surface, route, metric",
+              "vrlFunctionQuery": null,
+              "customQuery": true,
+              "fields": {
+                "stream": "default",
+                "stream_type": "logs",
+                "x": [
+                  {
+                    "label": "Área",
+                    "alias": "surface",
+                    "column": "surface",
+                    "type": "custom",
+                    "color": null
+                  },
+                  {
+                    "label": "Categoria da página",
+                    "alias": "route",
+                    "column": "route",
+                    "type": "custom",
+                    "color": null
+                  },
+                  {
+                    "label": "Métrica",
+                    "alias": "metric",
+                    "column": "metric",
+                    "type": "custom",
+                    "color": null
+                  },
+                  {
+                    "label": "p75",
+                    "alias": "p75",
+                    "column": "p75",
+                    "type": "custom",
+                    "color": null
+                  },
+                  {
+                    "label": "Amostras",
+                    "alias": "samples",
+                    "column": "samples",
+                    "type": "custom",
+                    "color": null
+                  }
+                ],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": ""
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

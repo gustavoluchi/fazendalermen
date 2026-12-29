@@ -4,6 +4,7 @@ import { GeistSans } from 'geist/font/sans'
 import type { ReactNode } from 'react'
 import { CookieConsentBanner } from '@/components/analytics/CookieConsentBanner'
 import { InitConsent } from '@/components/analytics/InitConsent'
+import { BrowserVitals } from '@/components/browserMonitoring/BrowserVitals'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
@@ -85,13 +86,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body>
+        <BrowserVitals />
         <Providers>
           <LivePreviewListener />
 
           <Header />
           <main>{children}</main>
           <Footer />
-          <CookieConsentBanner />
+          <CookieConsentBanner
+            browserMonitoringEnabled={process.env.BROWSER_MONITORING_ENABLED === 'true'}
+          />
         </Providers>
         {GA_MEASUREMENT_ID ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null}
       </body>

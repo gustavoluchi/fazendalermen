@@ -76,6 +76,8 @@ export default buildConfig({
   admin: {
     meta: { icons: brandIcons },
     components: {
+      afterNavLinks: ['@/components/analytics/AdminAnalyticsPreference#AdminAnalyticsPreference'],
+      providers: ['@/components/browserMonitoring/BrowserVitals#AdminBrowserMonitoring'],
       // The `BeforeLogin` component renders a message that you see while logging into your admin panel.
       // Feel free to delete this at any time. Simply remove the line below and the import `BeforeLogin` statement on line 15.
       beforeLogin: ['@/components/BeforeLogin#BeforeLogin'],

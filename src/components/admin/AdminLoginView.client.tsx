@@ -6,6 +6,7 @@ import { createAuthClient } from 'better-auth/react'
 import { useRouter } from 'next/navigation'
 import type React from 'react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { AdminAnalyticsPreference } from '@/components/analytics/AdminAnalyticsPreference'
 
 export type AdminLoginViewClientProps = {
   afterLoginPath?: string
@@ -244,8 +245,7 @@ export function AdminLoginViewClient({
       if (result?.error) {
         const errorCode = 'code' in result.error ? result.error.code : undefined
         const isCancelled =
-          errorCode === 'AUTH_CANCELLED' ||
-          result.error.message?.toLowerCase().includes('cancel')
+          errorCode === 'AUTH_CANCELLED' || result.error.message?.toLowerCase().includes('cancel')
         setError(
           isCancelled
             ? 'O uso da chave de acesso foi cancelado ou negado.'
@@ -547,6 +547,9 @@ export function AdminLoginViewClient({
           .
         </p>
 
+        <p style={{ fontSize: 'var(--font-size-small)', marginBottom: 'var(--base)' }}>
+          <AdminAnalyticsPreference />
+        </p>
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 'var(--base)' }}>
             <label htmlFor={emailId} style={labelStyle}>

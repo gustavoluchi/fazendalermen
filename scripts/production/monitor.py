@@ -100,6 +100,7 @@ def check_logs(issues):
     now = int(time.time() * 1e6)
     query = {"sql": """SELECT _timestamp FROM "default"
       WHERE service_name IN ('fazendalermen','fazendalermen-worker')
+      AND COALESCE(body, '') <> 'browser.error'
       AND (severity_number >= 17 OR body IN ('order.email_failed','rate_limit.store_fallback'))
       LIMIT 1""", "start_time": now - 300000000, "end_time": now, "size": 1}
     req = urllib.request.Request("http://127.0.0.1:5080/api/default/_search?type=logs",

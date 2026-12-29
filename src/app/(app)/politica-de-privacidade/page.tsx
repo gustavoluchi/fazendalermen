@@ -32,6 +32,17 @@ export default function PrivacyPolicyPage() {
           <strong>Métricas de acesso (opcional):</strong> cookies de análise são ativados apenas
           após o seu consentimento no banner de cookies.
         </li>
+        <li>
+          <strong>Diagnóstico de falhas:</strong> recebemos relatórios técnicos do navegador para
+          identificar erros na loja e no painel. Eles incluem a categoria da página e o tipo de
+          falha, sem mensagens de erro, endereço completo da página ou identificadores da sua conta.
+        </li>
+        <li>
+          <strong>Desempenho (opcional):</strong> com sua autorização, recebemos medições de
+          carregamento, resposta às interações e estabilidade visual. Essas medições usam a mesma
+          autorização dos cookies de análise. Você pode alterar a preferência no rodapé da loja ou
+          no painel administrativo.
+        </li>
       </ul>
 
       <h2>2. Finalidade do uso</h2>

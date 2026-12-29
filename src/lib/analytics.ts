@@ -1,13 +1,13 @@
 import { sendGAEvent } from '@next/third-parties/google'
 
 import type { CartItem } from '@/components/Cart'
+import { type ConsentStatus, getAnalyticsConsent } from '@/lib/analyticsConsent'
 import { getOffers } from '@/lib/offers'
 import type { Product, Variant } from '@/payload-types'
 
-export const CONSENT_STORAGE_KEY = 'fazendalermen_cookie_consent'
 export const OPEN_COOKIE_PREFERENCES_EVENT = 'fazendalermen:open-cookie-preferences'
 
-export type ConsentStatus = 'granted' | 'denied'
+export { CONSENT_STORAGE_KEY, type ConsentStatus } from '@/lib/analyticsConsent'
 
 const GA_ID_PATTERN = /^G-[A-Z0-9]+$/i
 export const GA_CLIENT_ID_PATTERN = /^\d{1,20}\.\d{1,20}$/
@@ -33,11 +33,7 @@ export function parseGAClientIdFromCookie(cookieString: string): string | undefi
 
 export function getGAClientId(): string | undefined {
   if (typeof window === 'undefined' || !getGAMeasurementId()) return undefined
-  try {
-    if (window.localStorage.getItem(CONSENT_STORAGE_KEY) !== 'granted') return undefined
-  } catch {
-    return undefined
-  }
+  if (getAnalyticsConsent() !== 'granted') return undefined
   return parseGAClientIdFromCookie(document.cookie)
 }
 
@@ -323,7 +319,10 @@ export function trackFindOrder(isAuthenticated: boolean): void {
 // --- Online Auctions Funnel ---
 
 export function trackAuctionApprovalRequested(params?: { lotSlug?: string }): void {
-  trackEvent('auction_approval_requested', params?.lotSlug ? { lot_slug: params.lotSlug } : undefined)
+  trackEvent(
+    'auction_approval_requested',
+    params?.lotSlug ? { lot_slug: params.lotSlug } : undefined,
+  )
 }
 
 export function trackPlaceBid(params: {
