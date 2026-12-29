@@ -1,1 +1,1 @@
-FROM ghcr.io/gustavoluchi/fazendalermen@sha256:c834068687483ffe6be36fbf2c8ac534a6656f7a573fd501a7cc472dc3841bd4
+FROM ghcr.io/gustavoluchi/fazendalermen@sha256:d32e1b29dab206bb17bf229cf4f33d042d7ac935c34c3407cc5f1d53c01fd8c4
