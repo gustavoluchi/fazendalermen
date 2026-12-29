@@ -12,6 +12,7 @@ import type { User } from '@/payload-types'
 import config from '@/payload.config'
 
 let payload: Payload
+let bootstrapAdminId: number | undefined
 let customerA: User
 let customerB: User
 let orderAId: number
@@ -29,6 +30,17 @@ describe('Customer row-level isolation and admin endpoint guards', () => {
   beforeAll(async () => {
     payload = await getPayload({ config })
     const run = crypto.randomUUID()
+
+    // A fresh database grants its first user the admin role.
+    const bootstrapAdmin = await payload.create({
+      collection: 'users',
+      overrideAccess: true,
+      data: {
+        email: `iso-admin-${run}@example.com`,
+        roles: ['admin'],
+      },
+    })
+    bootstrapAdminId = bootstrapAdmin.id
 
     customerA = await payload.create({
       collection: 'users',
@@ -196,8 +208,11 @@ describe('Customer row-level isolation and admin endpoint guards', () => {
     await payload.delete({ collection: 'addresses', id: addressBId, overrideAccess: true }).catch(() => undefined)
     await payload.delete({ collection: 'orders', id: orderAId, overrideAccess: true }).catch(() => undefined)
     await payload.delete({ collection: 'orders', id: orderBId, overrideAccess: true }).catch(() => undefined)
-    await payload.delete({ collection: 'users', id: customerA.id, overrideAccess: true }).catch(() => undefined)
-    await payload.delete({ collection: 'users', id: customerB.id, overrideAccess: true }).catch(() => undefined)
+    for (const id of [customerA?.id, customerB?.id, bootstrapAdminId]) {
+      if (id !== undefined) {
+        await payload.delete({ collection: 'users', id, overrideAccess: true }).catch(() => undefined)
+      }
+    }
   })
 
   it('isolates users records and prevents self privilege escalation', async () => {
