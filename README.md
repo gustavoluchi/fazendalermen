@@ -56,7 +56,9 @@ Open http://localhost:3000 and follow the prompts to create your first admin use
 
 ### Local database
 
-PostgreSQL 19 listens on `127.0.0.1:54328`. Stop it with `pnpm db:down`. The password is applied when the volume is first initialized.
+PostgreSQL 18.7 listens on `127.0.0.1:54328`. Stop it with `pnpm db:down`. The password is applied when the volume is first initialized.
+
+The `postgres-18-data` volume keeps PostgreSQL 18 data separate from the previous PostgreSQL 19 volume. To reuse an existing local database, export it with `pg_dump` from PostgreSQL 19 and restore it into PostgreSQL 18.7.
 
 ## How it works
 

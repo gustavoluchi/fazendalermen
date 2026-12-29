@@ -10,28 +10,13 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     outputs:
       digest: ${{ steps.publish.outputs.digest }}
     permissions:
       contents: read
       packages: write
-
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
-        env:
-          POSTGRES_USER: fazendalermen
-          POSTGRES_PASSWORD: ci-password
-          POSTGRES_DB: fazendalermen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fazendalermen -d fazendalermen"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
 
     env:
       DATABASE_URL: postgres://fazendalermen:ci-password@127.0.0.1:5432/fazendalermen
@@ -41,6 +26,14 @@ jobs:
       DISABLE_ORDER_EMAILS: 'true'
 
     steps:
+      - name: Start PostgreSQL 18
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres \
+            -c "CREATE ROLE fazendalermen WITH LOGIN PASSWORD 'ci-password'" \
+            -c "CREATE DATABASE fazendalermen OWNER fazendalermen"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'SHOW server_version'
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -111,22 +104,8 @@ jobs:
           exit 1
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
-        env:
-          POSTGRES_USER: fazendalermen
-          POSTGRES_PASSWORD: ci-password
-          POSTGRES_DB: fazendalermen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fazendalermen -d fazendalermen"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
     env:
       DATABASE_URL: postgres://fazendalermen:ci-password@127.0.0.1:5432/fazendalermen
       PAYLOAD_SECRET: ci-payload-secret-placeholder-min-32-chars
@@ -135,6 +114,14 @@ jobs:
       BETTER_AUTH_URL: http://localhost:3000
       DISABLE_ORDER_EMAILS: 'true'
     steps:
+      - name: Start PostgreSQL 18
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres \
+            -c "CREATE ROLE fazendalermen WITH LOGIN PASSWORD 'ci-password'" \
+            -c "CREATE DATABASE fazendalermen OWNER fazendalermen"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'SHOW server_version'
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -166,7 +153,7 @@ jobs:
           pnpm test:e2e:recovery
 
       - name: Run browser monitoring E2E tests
-        run: BROWSER_MONITORING_ENABLED=true pnpm test:e2e --project chromium tests/e2e/browser-monitoring.e2e.spec.ts
+        run: BROWSER_MONITORING_ENABLED=true pnpm test:e2e --project=chromium tests/e2e/browser-monitoring.e2e.spec.ts
 
       - name: Upload Playwright report on failure
         if: failure()
