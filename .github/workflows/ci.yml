@@ -20,7 +20,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: fazendalermen
           POSTGRES_PASSWORD: ci-password
@@ -115,7 +115,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: fazendalermen
           POSTGRES_PASSWORD: ci-password
