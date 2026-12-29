@@ -14,10 +14,34 @@ export type AuctionWorkerCycleOptions = {
   nowFn?: () => number
 }
 
-const DEFAULT_BASE_INTERVAL_MS = 15_000
+export const DEFAULT_BASE_INTERVAL_MS = 15_000
+export const DEFAULT_IDLE_MAX_INTERVAL_MS = 60_000
 const DEFAULT_MAX_BACKOFF_MS = 15 * 60_000
 const DEFAULT_REPEATED_FAILURE_THRESHOLD = 3
 const DEFAULT_ALERT_COOLDOWN_MS = 15 * 60_000
+
+export function isWorkerCycleIdle(result: SettleDueAuctionsResult): boolean {
+  return (
+    result.settledCount === 0 &&
+    result.failedIds.length === 0 &&
+    result.delayedCount === 0 &&
+    result.notifications.claimed === 0 &&
+    result.notifications.retried === 0
+  )
+}
+
+export function computeNextPollIntervalMs(
+  currentIntervalMs: number,
+  result: SettleDueAuctionsResult,
+  options?: { baseIntervalMs?: number; idleMaxIntervalMs?: number },
+): number {
+  const baseIntervalMs = options?.baseIntervalMs ?? DEFAULT_BASE_INTERVAL_MS
+  const idleMaxIntervalMs = options?.idleMaxIntervalMs ?? DEFAULT_IDLE_MAX_INTERVAL_MS
+  if (!isWorkerCycleIdle(result)) {
+    return baseIntervalMs
+  }
+  return Math.min(Math.max(currentIntervalMs, baseIntervalMs) * 2, idleMaxIntervalMs)
+}
 
 export function createAuctionWorkerCycle(payload: Payload, options?: AuctionWorkerCycleOptions) {
   const baseIntervalMs = options?.baseIntervalMs ?? DEFAULT_BASE_INTERVAL_MS
@@ -27,16 +51,12 @@ export function createAuctionWorkerCycle(payload: Payload, options?: AuctionWork
   const alertCooldownMs = options?.alertCooldownMs ?? DEFAULT_ALERT_COOLDOWN_MS
   const fetchFn = options?.fetchFn ?? globalThis.fetch
   const nowFn = options?.nowFn ?? Date.now
-  const webhookUrl =
-    options?.alertWebhookUrl ?? process.env.AUCTION_ALERT_WEBHOOK_URL?.trim() ?? ''
+  const webhookUrl = options?.alertWebhookUrl ?? process.env.AUCTION_ALERT_WEBHOOK_URL?.trim() ?? ''
 
   const backoff = new Map<number, { attempts: number; nextRetryAt: number }>()
   const lastAlertSentAt = new Map<string, number>()
 
-  async function maybeSendAlert(
-    alertType: string,
-    body: Record<string, unknown>,
-  ): Promise<void> {
+  async function maybeSendAlert(alertType: string, body: Record<string, unknown>): Promise<void> {
     if (!webhookUrl || typeof fetchFn !== 'function') return
     const now = nowFn()
     const previous = lastAlertSentAt.get(alertType) ?? 0

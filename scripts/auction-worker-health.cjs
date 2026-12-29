@@ -1,7 +1,7 @@
 const { readFileSync } = require('node:fs')
 
 const HEARTBEAT_PATH = '/tmp/auction-worker-heartbeat'
-const MAX_STALE_MS = 60_000
+const MAX_STALE_MS = 150_000
 
 try {
   const raw = readFileSync(HEARTBEAT_PATH, 'utf8').trim()

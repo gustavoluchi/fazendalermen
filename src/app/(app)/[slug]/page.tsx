@@ -1,18 +1,19 @@
-import { FarmGallery } from '@/components/FarmGallery'
-import { FarmContact } from '@/components/FarmContact'
-import { FarmHome } from '@/components/FarmHome'
-import type { Metadata } from 'next'
-
-import { RenderBlocks } from '@/blocks/RenderBlocks'
-import { RenderHero } from '@/heros/RenderHero'
-import { generateMeta } from '@/utilities/generateMeta'
 import configPromise from '@payload-config'
-import { getPayload } from 'payload'
+import type { Metadata } from 'next'
+import { unstable_cache } from 'next/cache'
 import { draftMode } from 'next/headers'
+import { notFound } from 'next/navigation'
+import { getPayload } from 'payload'
+import { cache } from 'react'
+import { RenderBlocks } from '@/blocks/RenderBlocks'
+import { FarmContact } from '@/components/FarmContact'
+import { FarmGallery } from '@/components/FarmGallery'
+import { FarmHome } from '@/components/FarmHome'
 import { homeStaticData } from '@/endpoints/seed/home-static'
+import { RenderHero } from '@/heros/RenderHero'
 
 import type { Page } from '@/payload-types'
-import { notFound } from 'next/navigation'
+import { generateMeta } from '@/utilities/generateMeta'
 
 export async function generateStaticParams() {
   // Dev runs this in separate workers, each initializing another Payload pool and schema sync.
@@ -132,28 +133,63 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
   return generateMeta({ doc: page })
 }
 
-const queryPageBySlug = async ({ slug }: { slug: string }) => {
+const fetchPublishedPageBySlug = (slug: string) =>
+  unstable_cache(
+    async () => {
+      const payload = await getPayload({ config: configPromise })
+
+      const result = await payload.find({
+        collection: 'pages',
+        draft: false,
+        limit: 1,
+        overrideAccess: false,
+        pagination: false,
+        where: {
+          and: [
+            {
+              slug: {
+                equals: slug,
+              },
+            },
+            {
+              _status: {
+                equals: 'published',
+              },
+            },
+          ],
+        },
+      })
+
+      return result.docs?.[0] || null
+    },
+    ['page', slug],
+    {
+      revalidate: 60,
+      tags: [`page_${slug}`, 'pages'],
+    },
+  )()
+
+const queryPageBySlug = cache(async ({ slug }: { slug: string }) => {
   const { isEnabled: draft } = await draftMode()
+
+  if (!draft) {
+    return fetchPublishedPageBySlug(slug)
+  }
 
   const payload = await getPayload({ config: configPromise })
 
   const result = await payload.find({
     collection: 'pages',
-    draft,
+    draft: true,
     limit: 1,
-    overrideAccess: draft,
+    overrideAccess: true,
     pagination: false,
     where: {
-      and: [
-        {
-          slug: {
-            equals: slug,
-          },
-        },
-        ...(draft ? [] : [{ _status: { equals: 'published' } }]),
-      ],
+      slug: {
+        equals: slug,
+      },
     },
   })
 
   return result.docs?.[0] || null
-}
+})

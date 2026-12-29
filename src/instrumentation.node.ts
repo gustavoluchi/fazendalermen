@@ -1,5 +1,3 @@
-import pino from 'pino'
-import { createPayloadLogger } from './utilities/logger'
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http'
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
@@ -10,6 +8,8 @@ import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs'
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
 import { NodeSDK } from '@opentelemetry/sdk-node'
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
+import pino from 'pino'
+import { createPayloadLogger } from './utilities/logger'
 
 const globalForOtel = globalThis as typeof globalThis & {
   __fazendalermenOtelSdk?: NodeSDK
@@ -56,7 +56,12 @@ export function registerOpenTelemetry() {
       new HttpInstrumentation({
         ignoreIncomingRequestHook: (req) => {
           const url = req.url || ''
-          return url.startsWith('/_next/static') || url === '/favicon.ico'
+          return (
+            url.startsWith('/_next/static') ||
+            url === '/favicon.ico' ||
+            url === '/api/health' ||
+            url.startsWith('/api/health?')
+          )
         },
       }),
       new PgInstrumentation(),

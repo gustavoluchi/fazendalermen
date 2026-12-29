@@ -19,5 +19,5 @@ ARG CI_TYPECHECKED=0
 RUN --mount=type=cache,target=/app/.next/cache,uid=1000,gid=1000,sharing=locked \
     --network=none CI_TYPECHECKED="$CI_TYPECHECKED" RAYON_NUM_THREADS=2 SKIP_STATIC_PAGES=1 PAYLOAD_SECRET="$(node -p "require('crypto').randomBytes(32).toString('hex')")" MCP_RESOURCE_URL=https://fazendalermen.com.br/api/mcp pnpm build
 SHELL ["/bin/sh", "-c"]
-HEALTHCHECK --interval=5s --timeout=5s --start-period=45s --retries=4 CMD ["node", "/app/scripts/health.cjs"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=4 CMD ["node", "/app/scripts/health.cjs"]
 CMD ["sh","-ec","pnpm payload migrate; exec pnpm start"]

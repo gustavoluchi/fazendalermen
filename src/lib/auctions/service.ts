@@ -615,6 +615,7 @@ export async function settleDueAuctions(
   const settledIds: number[] = []
   const failedIds: number[] = []
   const nowIso = new Date().toISOString()
+  let hadDueDocs = false
 
   for (let batch = 0; batch < maxBatches; batch += 1) {
     const due = await payload.find({
@@ -630,6 +631,7 @@ export async function settleDueAuctions(
     })
 
     if (due.docs.length === 0) break
+    hadDueDocs = true
 
     for (const { id } of due.docs) {
       excluded.add(id)
@@ -649,17 +651,21 @@ export async function settleDueAuctions(
     options?.delayedThresholdMs ??
     parsePositiveInt(process.env.AUCTION_SETTLEMENT_DELAY_ALERT_MS, 120_000)
   const delayedBefore = new Date(Date.now() - delayThresholdMs).toISOString()
-  const delayed = await payload.find({
-    collection: 'auctions',
-    sort: 'endsAt',
-    limit: 20,
-    depth: 0,
-    select: { endsAt: true, label: true },
-    where: {
-      status: { equals: 'scheduled' },
-      endsAt: { less_than_equal: delayedBefore },
-    },
-  })
+  // When no auctions were excluded and none were due at `nowIso`, none can be delayed either.
+  const delayed =
+    hadDueDocs || excluded.size > 0
+      ? await payload.find({
+          collection: 'auctions',
+          sort: 'endsAt',
+          limit: 20,
+          depth: 0,
+          select: { endsAt: true, label: true },
+          where: {
+            status: { equals: 'scheduled' },
+            endsAt: { less_than_equal: delayedBefore },
+          },
+        })
+      : { totalDocs: 0, docs: [] as Array<{ id: number; endsAt: string }> }
 
   let oldestDelaySeconds = 0
   if (delayed.totalDocs > 0) {

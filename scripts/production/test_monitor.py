@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -58,6 +59,32 @@ class MonitorTest(unittest.TestCase):
             monitor.notify(config, [])
             self.assertEqual(send.call_count, 2)
             self.assertIn(b"Recuper", send.call_args.args[0].data)
+
+    @patch.object(monitor, "notify")
+    @patch.object(monitor, "check_logs", side_effect=TimeoutError)
+    @patch.object(monitor, "check_queue", side_effect=RuntimeError)
+    @patch.object(monitor, "reconcile")
+    @patch.object(monitor, "inspect", return_value=[{
+        "Config": {"Env": []},
+        "State": {"Running": True, "Health": {"Status": "healthy"}},
+    }])
+    @patch("builtins.print")
+    def test_query_failure_is_logged_without_an_email_alert(
+        self, log, inspect, reconcile, check_queue, check_logs, notify
+    ):
+        monitor.main()
+        log.assert_any_call("OpenObserve", "TimeoutError")
+        notify.assert_called_once_with({}, ["falha ao consultar banco"], False)
+
+    @patch("urllib.request.urlopen")
+    def test_retired_query_alert_does_not_send_a_recovery_email(self, send):
+        with TemporaryDirectory() as tmp, patch.object(monitor, "STATE", Path(tmp) / "alerts"):
+            monitor.STATE.write_text(json.dumps({
+                "sent": 0,
+                "issues": ["falha ao consultar OpenObserve"],
+            }))
+            monitor.notify({}, [])
+            send.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ import urllib.request
 WEB = os.environ["WEB_UUID"]
 WORKER = "fazenda-auction-worker"
 STATE = Path("/var/lib/fazenda-monitor/alerts.json")
+LEGACY_OPENOBSERVE_QUERY_ALERT = "falha ao consultar OpenObserve"
 KEYS = """DATABASE_URL NODE_ENV PAYLOAD_SECRET BETTER_AUTH_SECRET NEXT_PUBLIC_SERVER_URL
 PAYLOAD_PUBLIC_SERVER_URL MCP_RESOURCE_URL COMPANY_NAME SITE_NAME RESEND_API_KEY
 EMAIL_FROM_ADDRESS EMAIL_FROM_NAME SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS
@@ -113,8 +114,10 @@ def check_logs(issues):
 
 def notify(config, issues, test=False):
     previous = json.loads(STATE.read_text()) if STATE.exists() else {}
+    previous_issues = [issue for issue in previous.get("issues", [])
+                       if issue != LEGACY_OPENOBSERVE_QUERY_ALERT]
     now = int(time.time())
-    if not test and previous.get("issues", []) == issues:
+    if not test and previous_issues == issues:
         if not issues or now - previous["sent"] < 3600:
             return
     subject = "[TESTE] Monitor ativo" if test else ("Alerta" if issues else "Recuperação")
@@ -150,12 +153,14 @@ def main():
         except Exception as exc:
             print("worker:", type(exc).__name__)
             issues.append("falha ao iniciar worker")
-    for check, label in [(check_queue, "banco"), (check_logs, "OpenObserve")]:
+    for check, label, alert in [(check_queue, "banco", "falha ao consultar banco"),
+                                (check_logs, "OpenObserve", None)]:
         try:
             check(issues)
         except Exception as exc:
             print(label, type(exc).__name__)
-            issues.append("falha ao consultar " + label)
+            if alert:
+                issues.append(alert)
     print(issues or "OK")
     notify(config, issues, "--test" in sys.argv)
 
